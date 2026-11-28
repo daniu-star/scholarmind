@@ -43,6 +43,7 @@ PUBLIC_STATUS_URL = os.environ.get(
 BACKEND_SERVICE = os.environ.get("WATCHDOG_BACKEND_SERVICE", "ScholarmindBackend")
 TUNNEL_SERVICE = os.environ.get("WATCHDOG_TUNNEL_SERVICE", "ScholarmindTunnel")
 INTERVAL_SECONDS = int(os.environ.get("WATCHDOG_INTERVAL_SECONDS", "120"))
+FAST_SECONDS = int(os.environ.get("WATCHDOG_FAST_SECONDS", "20"))
 TUNNEL_DEAD_LIMIT = int(os.environ.get("WATCHDOG_TUNNEL_DEAD_LIMIT", "2"))
 VC_SH = os.environ.get("WATCHDOG_VC_SH", "C:/vtmp/vc.sh")
 # Plain ``bash`` resolves to C:\Windows\System32\bash.exe (WSL) inside a Windows
@@ -143,27 +144,44 @@ def current_tunnel_url() -> str | None:
     entries in the log stay behind, so we probe newest-first and return the first
     one that actually answers through the edge.
     """
-    try:
-        text = TUNNEL_LOG.read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return None
-    for candidate in reversed(URL_RE.findall(text)):
-        if not candidate:
-            continue
-        url = _normalize(candidate.rstrip("/"))
-        if probe(url):
-            return url
+    candidates = tunnel_url_candidates()
+    for candidate in candidates:
+        if probe(candidate):
+            return candidate
     return None
 
 
+def tunnel_url_candidates() -> list[str]:
+    """Every tunnel URL seen in the log, newest first."""
+    try:
+        text = TUNNEL_LOG.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return []
+    seen: list[str] = []
+    for match in reversed(URL_RE.findall(text)):
+        url = _normalize(match.rstrip("/"))
+        if url not in seen:
+            seen.append(url)
+    return seen
+
+
+TRIGGER_FILE = Path(os.environ.get("WATCHDOG_RESTART_TRIGGER", str(REPO / "tmp" / "restart-tunnel.trigger")))
+
+
 def restart_tunnel() -> None:
-    """Restart the WSL systemd serveo unit (the tunnel lives in WSL, not in NSSM)."""
-    log("tunnel is dead -> restarting scholarmind-serveo.service in WSL")
-    code, output = run(
-        ["wsl.exe", "-d", "Ubuntu", "-u", "root", "systemctl", "restart", "scholarmind-serveo.service"],
-        timeout=120,
-    )
-    log(f"wsl restart rc={code} {(output or '').strip()[:160]}")
+    """Ask WSL to restart the serveo unit via a filesystem trigger.
+
+    The watchdog itself runs under WSL interop, so calling ``wsl.exe`` from inside a
+    WSL-launched Windows process fails with ``Wsl/E_ACCESSDENIED`` (nested WSL);
+    touching a trigger file that a ``systemd.path`` unit watches sidesteps that.
+    """
+    log("tunnel is dead -> asking systemd to restart scholarmind-serveo.service")
+    try:
+        TRIGGER_FILE.parent.mkdir(parents=True, exist_ok=True)
+        TRIGGER_FILE.write_text(now(), encoding="utf-8")
+        log(f"restart trigger written: {TRIGGER_FILE}")
+    except OSError as exc:
+        log(f"restart trigger failed: {exc!r}")
 
 
 def read_state() -> dict:
@@ -190,8 +208,30 @@ def restart_backend() -> None:
     service_action(BACKEND_SERVICE, "start")
 
 
+def verify_public() -> bool:
+    code, output = run(["curl.exe", "-sS", "--max-time", "30", PUBLIC_STATUS_URL], timeout=60)
+    ok = code == 0 and '"backend":"ok"' in (output or "").replace(" ", "")
+    log(f"public platform-status ok={ok} {(output or '').strip()[:200]}")
+    return ok
+
+
 def republish(new_url: str) -> bool:
+    """Repoint Vercel at the new tunnel URL.
+
+    Fast path: rewrite the local ``.vercel/output`` bundle and run
+    ``deploy --prebuilt`` only (no vite rebuild) so the public-API outage stays short.
+    Falls back to a full rebuild when the prebuilt output is missing or stale.
+    """
     log(f"tunnel URL changed -> {new_url}; repointing frontend")
+    code, output = run([sys.executable, "scripts/point_backend.py", new_url, "--prebuilt"], timeout=120)
+    log(f"point_backend --prebuilt rc={code} {(output or '').strip()[-200:]}")
+    if code == 0:
+        code, output = run([BASH_BIN, VC_SH, "deploy", "--prebuilt", "--prod", "--yes"], timeout=600)
+        log(f"vc deploy (fast path) rc={code} {(output or '').strip()[-200:]}")
+        if code == 0 and verify_public():
+            return True
+        log("fast path deploy did not verify; falling back to a full rebuild")
+
     code, output = run([sys.executable, "scripts/point_backend.py", new_url], timeout=120)
     log(f"point_backend rc={code} {(output or '').strip()[:200]}")
     if code != 0:
@@ -208,51 +248,58 @@ def republish(new_url: str) -> bool:
         if code != 0:
             return False
 
-    code, output = run(["curl.exe", "-sS", "--max-time", "30", PUBLIC_STATUS_URL], timeout=60)
-    ok = code == 0 and '"backend":"ok"' in (output or "").replace(" ", "")
-    log(f"public platform-status ok={ok} {(output or '').strip()[:200]}")
-    return ok
+    return verify_public()
 
 
 def main() -> int:
     _reconfigure_streams()
-    log(f"watchdog starting (interval={INTERVAL_SECONDS}s, repo={REPO})")
+    log(f"watchdog starting (fast={FAST_SECONDS}s, interval={INTERVAL_SECONDS}s, repo={REPO})")
     failures = 0
     dead = 0
+    last_slow = 0.0
+
+    def slow_pass() -> None:
+        """Backend health + dead-tunnel escalation (expensive, runs every ``interval``)."""
+        nonlocal failures, dead
+        healthy = check_health()
+        failures = 0 if healthy else failures + 1
+        if failures >= 2:
+            restart_backend()
+            failures = 0
+            return
+        url = current_tunnel_url()
+        if not url:
+            dead += 1
+            log(f"no live tunnel URL (attempt {dead}/{TUNNEL_DEAD_LIMIT})")
+            if dead >= TUNNEL_DEAD_LIMIT:
+                restart_tunnel()
+                dead = 0
+        else:
+            dead = 0
+
     while True:
         try:
-            healthy = check_health()
-            failures = 0 if healthy else failures + 1
-            if failures >= 2:
-                restart_backend()
-                failures = 0
-                time.sleep(20)
-
-            url = current_tunnel_url()
+            candidates = tunnel_url_candidates()
+            newest = candidates[0] if candidates else None
             state = read_state()
-            if not url:
-                dead += 1
-                log(f"no live tunnel URL (attempt {dead}/{TUNNEL_DEAD_LIMIT})")
-                if dead >= TUNNEL_DEAD_LIMIT:
-                    restart_tunnel()
-                    dead = 0
-                    time.sleep(15)
-            else:
-                dead = 0
-                if url != state.get("tunnel_url"):
-                    deployed = republish(url)
-                    if deployed:
-                        state["tunnel_url"] = url
+            if newest and newest != state.get("tunnel_url"):
+                # A reconnect happened: republish immediately instead of waiting for
+                # the slow health cycle, then confirm the new URL really answers.
+                if probe(newest):
+                    if republish(newest):
+                        state["tunnel_url"] = newest
                         state["deployed_at"] = now()
                         write_state(state)
                     else:
                         log("republish failed; will retry next cycle")
                 else:
-                    state.setdefault("deployed_at", now())
-                    write_state(state)
+                    log(f"newest tunnel URL not live yet: {newest}")
+            if time.monotonic() - last_slow >= INTERVAL_SECONDS:
+                last_slow = time.monotonic()
+                slow_pass()
         except Exception as exc:  # noqa: BLE001 - watchdog must never die
             log(f"unexpected error: {type(exc).__name__}: {exc}")
-        time.sleep(INTERVAL_SECONDS)
+        time.sleep(FAST_SECONDS)
 
 
 if __name__ == "__main__":

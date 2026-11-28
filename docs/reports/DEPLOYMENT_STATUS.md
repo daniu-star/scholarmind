@@ -155,8 +155,9 @@ m08838 提的问题「后端部署在我这上面的方法，因为这样子会�
 | --- | --- | --- |
 | Windows | NSSM `ScholarmindBackend` | `C:\smapp\.venv\Scripts\python.exe -m uvicorn src.backend.app:create_app --factory --host 127.0.0.1 --port 8020`，AppDirectory `C:\smapp`（指向仓库的 ASCII junction，规避中文路径在提权脚本里的编码问题），`AppExit Default Restart` |
 | WSL | `scholarmind-forward.service` | `scripts/tcp_forward.py` 监听 `0.0.0.0:8021` → `127.0.0.1:8020`（WSL2 非 mirrored，WSL 访问不到 Windows loopback） |
-| WSL | `scholarmind-serveo.service` | `/usr/bin/ssh -T -R 80:192.168.208.1:8021 serveo.net`，`Restart=always`，日志 `/mnt/c/vtmp/logs/serveo.log` |
-| WSL | `scholarmind-watchdog.service` | `scripts/local_watchdog.py`，每 180 s 巡检，`Restart=always` |
+| WSL | `scholarmind-serveo.service` | Windows OpenSSH 经 interop：`ssh.exe -o ExitOnForwardFailure=yes -R 80:127.0.0.1:8020 serveo.net`（interop 下 `127.0.0.1` 就是 Windows 本机，绕开 WSL 网关），`Restart=always`，日志 `/mnt/c/vtmp/logs/serveo.log` |
+| WSL | `scholarmind-restart-tunnel.timer` | 每 20 s 轮询 `C:/smapp/tmp/restart-tunnel.trigger`，存在则重启 serveo 单元（`/mnt/c` 是 drvfs，`systemd.path` 拿不到 inotify 事件） |
+| WSL | `scholarmind-watchdog.service` | `scripts/local_watchdog.py`，10 s 快轮询 URL、120 s 慢轮询健康，`Restart=always` |
 
 关键约束：**Cloudflare 快速隧道在本机不可用**。本机透明代理把 `*.trycloudflare.com` 与 `region*.v2.argotunnel.com` 解析成 `198.18.x` 假 IP，用 DoH 真实边缘 IP（198.41.192.77/47/57/27、198.41.200.113/53/43/233）写进 `/etc/hosts` 后 TCP 7844 可连但 TLS 握手一律 EOF —— 边缘 TLS 被中间设备拦截，无法绕过。因此公网入口改用 **serveo SSH 反代**。
 
@@ -164,12 +165,20 @@ m08838 提的问题「后端部署在我这上面的方法，因为这样子会�
 
 - `probe(url)`：`curl.exe --resolve <host>:443:37.27.37.254 https://<host>/api/v1/health` 期望 200（本机 DNS 对 serveo 域名同样给假 IP，必须 pin 真实 IP `37.27.37.254`）。
 - `current_tunnel_url()`：从 `C:/vtmp/logs/serveo.log` 提取所有 URL，**从新到旧逐个 probe**，返回第一个活着的（早期版本取「日志最后一个 URL」会误选已死域名）。
-- URL 变化 → `republish()`：`point_backend.py` → `npm run build:frontend` → `vc.sh build --prod` → `deploy --prebuilt --prod --yes` → 校验公网 `"backend":"ok"`。
-- 本地健康连续 2 次失败 → `sc.exe stop/start ScholarmindBackend`；日志无活 URL → `TUNNEL_DEAD_LIMIT=2` 后 `systemctl restart scholarmind-serveo.service`。
+- 快轮询（`WATCHDOG_FAST_SECONDS=10`）：只读隧道日志取最新 URL，与状态文件比对，变化即 `republish()`，不再等慢轮询；慢轮询（`WATCHDOG_INTERVAL_SECONDS=120`）做本地健康与死隧道判定。
+- URL 变化 → `republish()` 两级路径：**快路径** `point_backend.py <url> --prebuilt`（同时改写 `vercel.json`、`api/platform-status.js` 与已构建的 `.vercel/output/config.json` 的 `routes[].dest`、`.vercel/output/functions/api/platform-status.func/api/platform-status.js`）→ 直接 `deploy --prebuilt --prod --yes`（省掉 vite 与 `vc build` 约 30 s）；校验公网失败则回落 **完整重建**（`npm run build:frontend` → `vc build --prod` → `deploy`）。
+- 本地健康连续 2 次失败 → `sc.exe stop/start ScholarmindBackend`；日志无活 URL 达 `TUNNEL_DEAD_LIMIT=2` → 写 `tmp/restart-tunnel.trigger`，由 WSL timer 消费并重启 serveo 单元（watchdog 自身跑在 WSL interop 里，嵌套 `wsl.exe` 会 `E_ACCESSDENIED`）。
 - 状态落盘 `tmp/watchdog-state.json`（`tmp/` 已 gitignore）。**踩坑**：`C:\vtmp\wd` 对 WSL-interop 的 Windows python 不可写（`PermissionError` 即使 `Everyone:(F)`），而 `C:\smapp\...` 可写；`bash` 在服务环境解析到 `C:\Windows\System32\bash.exe`（WSL）会使 `vc.sh` 报 `E_ACCESSDENIED`，必须 pin `C:/Program Files/Git/bin/bash.exe`。
 
 ### 8.4 已知限制
 
-- serveo 免费隧道约每 10–15 分钟被对端断开一次（`Connection to serveo.net closed by remote host.`），重连后域名变化 → 每次约 50–60 s 的 502 窗口（watchdog 自动重新部署，无需人工）。
+- serveo 免费隧道约每 10–15 分钟被对端断开一次（`Port forwarding for ... expired` / `Connection to serveo.net closed by remote host.`），重连后域名变化 → 一轮 `republish` 期间公网 `/api/*` 返回 502。实测（完整重建路径）窗口约 35–40 s；`--prebuilt` 快路径预期再省 ~30 s，但 2026-11-29 03:2x 因 Vercel CLI 凭据过期未能现场验证。
 - 彻底消除窗口需固定域名：在 <https://console.serveo.net/ssh/keys?add=...> 用 Google/GitHub 登录注册公钥 `/c/vtmp/id_sm.pub`，之后 `ssh -R scholarmind:80:...` 得 `scholarmind.serveo.net` 永久子域；或把后端迁到云主机。
 - 后端仍在本机：关机/断网即不可用；SQLite 单文件无备份。
+
+### 8.5 2026-11-29 03:2x Vercel CLI 凭据过期（当前阻塞）
+
+- 现象：watchdog 的 `vc deploy --prebuilt --prod --yes` 连续失败，日志先是 `Not able to create ~\AppData\Roaming\com.vercel.cli\Data\auth.json (operation not permitted)`，随后 `The value of "err" is out of range. It must be a negative integer. Received 1`。
+- 根因：Vercel 访问令牌过期（`api.vercel.com/v2/user` 返回 `{"code":"forbidden","invalidToken":true}`），CLI 判定无效后**删除了 `auth.json`**；备份 `/c/vtmp/auth.json.bak` 里的 refresh token 也已被轮换作废（`invalid_grant`）。无凭据即无法部署，自动重新部署链路停摆 → 公网 rewrite 仍指向已断的旧隧道，`/api/platform-status` 持续 502。
+- 恢复：`bash /c/vtmp/vc.sh login` 走设备码流程（打印 `https://vercel.com/oauth/device?user_code=...`，在浏览器确认即可），CLI 会重建 `auth.json`；随后 watchdog 下一轮自动 republish。若要在无人值守下长期稳定，建议在 Vercel 项目上改用 **Git 集成**或定期人工续期，避免再次静默失效。
+- 备注：`HOME`/`APPDATA` 在 systemd interop 下不稳定，已把可写副本放在 `C:/smapp/tmp/home/AppData/Roaming/com.vercel.cli/Data`，仅作兜底；正式 CLI 仍读 Windows 用户目录。
