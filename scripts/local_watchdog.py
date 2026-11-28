@@ -1,0 +1,259 @@
+"""Local hosting watchdog for ScholarMind.
+
+Runs as a Windows service (NSSM). Two duties:
+
+1. Keep the backend alive: if ``/api/v1/health`` fails twice in a row, restart the
+   ``ScholarmindBackend`` service.
+2. Keep the public frontend pointing at the *current* Cloudflare quick-tunnel URL:
+   quick tunnels get a new hostname every time the tunnel process restarts, so when
+   the URL changes we update ``vercel.json`` / ``api/platform-status.js`` via
+   ``scripts/point_backend.py`` and redeploy the static build.
+
+Design notes:
+- Everything is appended to ``C:/vtmp/logs/watchdog.log`` so the operator can audit
+  what happened overnight.
+- A JSON state file remembers the last deployed tunnel URL; a no-op loop does nothing.
+- Failures never crash the loop; the service restarts on its own if the process dies.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+LOG_DIR = Path(os.environ.get("WATCHDOG_LOG_DIR", "C:/vtmp/logs"))
+STATE_FILE = Path(os.environ.get("WATCHDOG_STATE_FILE", str(REPO / "tmp" / "watchdog-state.json")))
+TUNNEL_LOG = Path(os.environ.get("WATCHDOG_TUNNEL_LOG", "C:/vtmp/logs/serveo.log"))
+HEALTH_URL = os.environ.get("WATCHDOG_HEALTH_URL", "http://127.0.0.1:8020/api/v1/health")
+EDGE_IPS = [
+    ip.strip()
+    for ip in os.environ.get("WATCHDOG_EDGE_IPS", "37.27.37.254").split(",")
+    if ip.strip()
+]
+PUBLIC_STATUS_URL = os.environ.get(
+    "WATCHDOG_PUBLIC_STATUS_URL", "https://www.quannengyanjiu.cn/api/platform-status"
+)
+BACKEND_SERVICE = os.environ.get("WATCHDOG_BACKEND_SERVICE", "ScholarmindBackend")
+TUNNEL_SERVICE = os.environ.get("WATCHDOG_TUNNEL_SERVICE", "ScholarmindTunnel")
+INTERVAL_SECONDS = int(os.environ.get("WATCHDOG_INTERVAL_SECONDS", "120"))
+TUNNEL_DEAD_LIMIT = int(os.environ.get("WATCHDOG_TUNNEL_DEAD_LIMIT", "2"))
+VC_SH = os.environ.get("WATCHDOG_VC_SH", "C:/vtmp/vc.sh")
+# Plain ``bash`` resolves to C:\Windows\System32\bash.exe (WSL) inside a Windows
+# service, and WSL refuses ``/c/...`` paths with E_ACCESSDENIED -- pin MSYS bash.
+BASH_BIN = os.environ.get("WATCHDOG_BASH", "C:/Program Files/Git/bin/bash.exe")
+URL_RE = re.compile(r"https://[a-z0-9-]+\.serveousercontent\.com")
+
+
+def _reconfigure_streams() -> None:
+    """Windows service stdout defaults to the OEM codepage (GBK); logs contain non-ASCII."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[attr-defined]
+        except (AttributeError, ValueError):
+            pass
+
+
+def now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def log(message: str) -> None:
+    line = f"[{now()}] {message}"
+    try:
+        print(line, flush=True)
+    except UnicodeEncodeError:
+        pass
+    try:
+        LOG_DIR.mkdir(parents=True, exist_ok=True)
+        with (LOG_DIR / "watchdog.log").open("a", encoding="utf-8") as handle:
+            handle.write(line + "\n")
+    except OSError:
+        pass
+
+
+def run(argv: list[str], *, cwd: Path | None = None, timeout: int = 300) -> tuple[int, str]:
+    """Run a command, capture combined output, never raise."""
+    try:
+        completed = subprocess.run(
+            argv,
+            cwd=str(cwd or REPO),
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            encoding="utf-8",
+            errors="replace",
+        )
+        return completed.returncode, (completed.stdout or "") + (completed.stderr or "")
+    except FileNotFoundError as exc:
+        return 127, f"not found: {exc}"
+    except subprocess.TimeoutExpired:
+        return 124, f"timeout after {timeout}s: {argv[:2]}"
+
+
+def check_health() -> bool:
+    code, output = run(["curl.exe", "-sS", "-o", "NUL", "-w", "%{http_code}", "--max-time", "10", HEALTH_URL])
+    return code == 0 and output.strip().endswith("200")
+
+
+def _normalize(url: str) -> str:
+    return url if url.startswith("https://") else "https://" + url
+
+
+def probe(url: str) -> bool:
+    """Probe a tunnel URL through the real edge IP.
+
+    The local resolver hands out 198.18.x fake IPs for *.serveousercontent.com, so a
+    plain request fails even when the tunnel is healthy for real visitors; pinning the
+    DoH-discovered edge IP with ``--resolve`` makes the probe trustworthy.
+    """
+    host = re.sub(r"^https://", "", url).split("/")[0]
+    for edge in EDGE_IPS:
+        code, output = run(
+            [
+                "curl.exe",
+                "-sS",
+                "-o",
+                "NUL",
+                "-w",
+                "%{http_code}",
+                "--max-time",
+                "12",
+                "--resolve",
+                f"{host}:443:{edge}",
+                f"https://{host}/api/v1/health",
+            ],
+            timeout=40,
+        )
+        if code == 0 and output.strip().endswith("200"):
+            return True
+    return False
+
+
+def current_tunnel_url() -> str | None:
+    """Return the newest *live* tunnel URL from the serveo log.
+
+    ``serveo`` prints a fresh random hostname on every SSH (re)connect and older
+    entries in the log stay behind, so we probe newest-first and return the first
+    one that actually answers through the edge.
+    """
+    try:
+        text = TUNNEL_LOG.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    for candidate in reversed(URL_RE.findall(text)):
+        if not candidate:
+            continue
+        url = _normalize(candidate.rstrip("/"))
+        if probe(url):
+            return url
+    return None
+
+
+def restart_tunnel() -> None:
+    """Restart the WSL systemd serveo unit (the tunnel lives in WSL, not in NSSM)."""
+    log("tunnel is dead -> restarting scholarmind-serveo.service in WSL")
+    code, output = run(
+        ["wsl.exe", "-d", "Ubuntu", "-u", "root", "systemctl", "restart", "scholarmind-serveo.service"],
+        timeout=120,
+    )
+    log(f"wsl restart rc={code} {(output or '').strip()[:160]}")
+
+
+def read_state() -> dict:
+    try:
+        return json.loads(STATE_FILE.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def write_state(state: dict) -> None:
+    STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    STATE_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def service_action(service: str, action: str) -> None:
+    code, output = run(["sc.exe", action, service], timeout=60)
+    log(f"service {action} {service}: rc={code} {output.strip()[:160]}")
+
+
+def restart_backend() -> None:
+    log("health check failed twice -> restarting backend service")
+    service_action(BACKEND_SERVICE, "stop")
+    time.sleep(3)
+    service_action(BACKEND_SERVICE, "start")
+
+
+def republish(new_url: str) -> bool:
+    log(f"tunnel URL changed -> {new_url}; repointing frontend")
+    code, output = run([sys.executable, "scripts/point_backend.py", new_url], timeout=120)
+    log(f"point_backend rc={code} {(output or '').strip()[:200]}")
+    if code != 0:
+        return False
+
+    code, output = run(["npm.cmd", "run", "build:frontend"], timeout=300)
+    log(f"build:frontend rc={code} {(output or '').strip()[-200:]}")
+    if code != 0:
+        return False
+
+    for step in (["build", "--prod"], ["deploy", "--prebuilt", "--prod", "--yes"]):
+        code, output = run([BASH_BIN, VC_SH, *step], timeout=600)
+        log(f"vc {' '.join(step)} rc={code} {(output or '').strip()[-200:]}")
+        if code != 0:
+            return False
+
+    code, output = run(["curl.exe", "-sS", "--max-time", "30", PUBLIC_STATUS_URL], timeout=60)
+    ok = code == 0 and '"backend":"ok"' in (output or "").replace(" ", "")
+    log(f"public platform-status ok={ok} {(output or '').strip()[:200]}")
+    return ok
+
+
+def main() -> int:
+    _reconfigure_streams()
+    log(f"watchdog starting (interval={INTERVAL_SECONDS}s, repo={REPO})")
+    failures = 0
+    dead = 0
+    while True:
+        try:
+            healthy = check_health()
+            failures = 0 if healthy else failures + 1
+            if failures >= 2:
+                restart_backend()
+                failures = 0
+                time.sleep(20)
+
+            url = current_tunnel_url()
+            state = read_state()
+            if not url:
+                dead += 1
+                log(f"no live tunnel URL (attempt {dead}/{TUNNEL_DEAD_LIMIT})")
+                if dead >= TUNNEL_DEAD_LIMIT:
+                    restart_tunnel()
+                    dead = 0
+                    time.sleep(15)
+            else:
+                dead = 0
+                if url != state.get("tunnel_url"):
+                    deployed = republish(url)
+                    if deployed:
+                        state["tunnel_url"] = url
+                        state["deployed_at"] = now()
+                        write_state(state)
+                    else:
+                        log("republish failed; will retry next cycle")
+                else:
+                    state.setdefault("deployed_at", now())
+                    write_state(state)
+        except Exception as exc:  # noqa: BLE001 - watchdog must never die
+            log(f"unexpected error: {type(exc).__name__}: {exc}")
+        time.sleep(INTERVAL_SECONDS)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

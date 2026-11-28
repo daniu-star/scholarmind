@@ -142,3 +142,34 @@ curl -s https://www.quannengyanjiu.cn/api/platform-status
 - 后端跑在本机：**电脑关机/断网即不可用**；隧道地址重启会变，需要重新部署前端。
 - 数据是单文件 SQLite（`src/backend/data/scholarmind_orm.db`），无备份机制。
 - Vercel 项目未接 Git 集成，部署仍靠 CLI；CI（mypy/test/research-gate）仍红灯，属既有问题。
+
+## 8. Windows 服务化 + 常驻隧道 + 看门狗（2026-11-29）
+
+### 8.1 目标与选型
+
+m08838 提的问题「后端部署在我这上面的方法，因为这样子会导致整个服务非常不稳定」拆成四个不稳定源：快速隧道换域名、WSL interop 环境漂移、休眠/断电无自愈、SQLite 单写者无备份。选定 **A 方案：Windows 服务化 + 常驻隧道 + 自动重新部署**。
+
+### 8.2 进程结构
+
+| 层 | 单元 | 作用 |
+| --- | --- | --- |
+| Windows | NSSM `ScholarmindBackend` | `C:\smapp\.venv\Scripts\python.exe -m uvicorn src.backend.app:create_app --factory --host 127.0.0.1 --port 8020`，AppDirectory `C:\smapp`（指向仓库的 ASCII junction，规避中文路径在提权脚本里的编码问题），`AppExit Default Restart` |
+| WSL | `scholarmind-forward.service` | `scripts/tcp_forward.py` 监听 `0.0.0.0:8021` → `127.0.0.1:8020`（WSL2 非 mirrored，WSL 访问不到 Windows loopback） |
+| WSL | `scholarmind-serveo.service` | `/usr/bin/ssh -T -R 80:192.168.208.1:8021 serveo.net`，`Restart=always`，日志 `/mnt/c/vtmp/logs/serveo.log` |
+| WSL | `scholarmind-watchdog.service` | `scripts/local_watchdog.py`，每 180 s 巡检，`Restart=always` |
+
+关键约束：**Cloudflare 快速隧道在本机不可用**。本机透明代理把 `*.trycloudflare.com` 与 `region*.v2.argotunnel.com` 解析成 `198.18.x` 假 IP，用 DoH 真实边缘 IP（198.41.192.77/47/57/27、198.41.200.113/53/43/233）写进 `/etc/hosts` 后 TCP 7844 可连但 TLS 握手一律 EOF —— 边缘 TLS 被中间设备拦截，无法绕过。因此公网入口改用 **serveo SSH 反代**。
+
+### 8.3 watchdog 行为（`scripts/local_watchdog.py`）
+
+- `probe(url)`：`curl.exe --resolve <host>:443:37.27.37.254 https://<host>/api/v1/health` 期望 200（本机 DNS 对 serveo 域名同样给假 IP，必须 pin 真实 IP `37.27.37.254`）。
+- `current_tunnel_url()`：从 `C:/vtmp/logs/serveo.log` 提取所有 URL，**从新到旧逐个 probe**，返回第一个活着的（早期版本取「日志最后一个 URL」会误选已死域名）。
+- URL 变化 → `republish()`：`point_backend.py` → `npm run build:frontend` → `vc.sh build --prod` → `deploy --prebuilt --prod --yes` → 校验公网 `"backend":"ok"`。
+- 本地健康连续 2 次失败 → `sc.exe stop/start ScholarmindBackend`；日志无活 URL → `TUNNEL_DEAD_LIMIT=2` 后 `systemctl restart scholarmind-serveo.service`。
+- 状态落盘 `tmp/watchdog-state.json`（`tmp/` 已 gitignore）。**踩坑**：`C:\vtmp\wd` 对 WSL-interop 的 Windows python 不可写（`PermissionError` 即使 `Everyone:(F)`），而 `C:\smapp\...` 可写；`bash` 在服务环境解析到 `C:\Windows\System32\bash.exe`（WSL）会使 `vc.sh` 报 `E_ACCESSDENIED`，必须 pin `C:/Program Files/Git/bin/bash.exe`。
+
+### 8.4 已知限制
+
+- serveo 免费隧道约每 10–15 分钟被对端断开一次（`Connection to serveo.net closed by remote host.`），重连后域名变化 → 每次约 50–60 s 的 502 窗口（watchdog 自动重新部署，无需人工）。
+- 彻底消除窗口需固定域名：在 <https://console.serveo.net/ssh/keys?add=...> 用 Google/GitHub 登录注册公钥 `/c/vtmp/id_sm.pub`，之后 `ssh -R scholarmind:80:...` 得 `scholarmind.serveo.net` 永久子域；或把后端迁到云主机。
+- 后端仍在本机：关机/断网即不可用；SQLite 单文件无备份。
