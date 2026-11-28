@@ -257,6 +257,8 @@ def main() -> int:
     failures = 0
     dead = 0
     last_slow = 0.0
+    next_attempt = 0.0
+    backoff = 0
 
     def slow_pass() -> None:
         """Backend health + dead-tunnel escalation (expensive, runs every ``interval``)."""
@@ -282,7 +284,7 @@ def main() -> int:
             candidates = tunnel_url_candidates()
             newest = candidates[0] if candidates else None
             state = read_state()
-            if newest and newest != state.get("tunnel_url"):
+            if newest and newest != state.get("tunnel_url") and time.monotonic() >= next_attempt:
                 # A reconnect happened: republish immediately instead of waiting for
                 # the slow health cycle, then confirm the new URL really answers.
                 if probe(newest):
@@ -290,8 +292,12 @@ def main() -> int:
                         state["tunnel_url"] = newest
                         state["deployed_at"] = now()
                         write_state(state)
+                        backoff = 0
                     else:
-                        log("republish failed; will retry next cycle")
+                        backoff = min(backoff + 1, 4)
+                        delay = 60 * backoff
+                        next_attempt = time.monotonic() + delay
+                        log(f"republish failed; retrying in {delay}s (backoff {backoff}/4)")
                 else:
                     log(f"newest tunnel URL not live yet: {newest}")
             if time.monotonic() - last_slow >= INTERVAL_SECONDS:
