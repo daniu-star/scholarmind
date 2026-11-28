@@ -208,6 +208,12 @@ def restart_backend() -> None:
     service_action(BACKEND_SERVICE, "start")
 
 
+def vercel_credentials_present() -> bool:
+    """Cheap pre-check so an expired CLI login does not trigger endless rebuilds."""
+    home = Path(os.environ.get("USERPROFILE") or os.path.expanduser("~"))
+    return (home / "AppData" / "Roaming" / "com.vercel.cli" / "Data" / "auth.json").exists()
+
+
 def verify_public() -> bool:
     code, output = run(["curl.exe", "-sS", "--max-time", "30", PUBLIC_STATUS_URL], timeout=60)
     ok = code == 0 and '"backend":"ok"' in (output or "").replace(" ", "")
@@ -223,6 +229,9 @@ def republish(new_url: str) -> bool:
     Falls back to a full rebuild when the prebuilt output is missing or stale.
     """
     log(f"tunnel URL changed -> {new_url}; repointing frontend")
+    if not vercel_credentials_present():
+        log("no Vercel CLI credentials (auth.json missing); need `vc login` before republish")
+        return False
     code, output = run([sys.executable, "scripts/point_backend.py", new_url, "--prebuilt"], timeout=120)
     log(f"point_backend --prebuilt rc={code} {(output or '').strip()[-200:]}")
     if code == 0:
