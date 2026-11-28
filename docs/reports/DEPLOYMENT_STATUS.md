@@ -123,6 +123,8 @@ curl -s https://www.quannengyanjiu.cn/api/platform-status
 | `GET /api/v1/research/projects`（带 token） | 200，3 个历史项目（含 `公网验收 1795758280`） |
 | `GET /api/v1/research/tasks/task_962b3156c5394151adc92745c2ea7401` | 200，`status=succeeded`、`quality_verdict=issues_found` |
 | `GET …/findings` | 200，7 条历史诊断项 |
+| 真实浏览器（Playwright Chromium，`#auth` → 密码登录） | 登录成功，`localStorage.sm_token` 写入（140 字符），`sm_user = {"id":2,"plan":"monthly_pro"}`，跳转 `#homepage` |
+| 真实浏览器打开 `#research` | 「研究工作区」渲染，左侧项目列表含历史项目「公网验收 1795758280」，任务历史可见；除离线外链 jsdelivr 的资源加载失败外，无控制台错误 |
 
 ### 7.5 运维命令
 
