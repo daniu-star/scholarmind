@@ -45,6 +45,7 @@ TUNNEL_SERVICE = os.environ.get("WATCHDOG_TUNNEL_SERVICE", "ScholarmindTunnel")
 INTERVAL_SECONDS = int(os.environ.get("WATCHDOG_INTERVAL_SECONDS", "120"))
 FAST_SECONDS = int(os.environ.get("WATCHDOG_FAST_SECONDS", "20"))
 TUNNEL_DEAD_LIMIT = int(os.environ.get("WATCHDOG_TUNNEL_DEAD_LIMIT", "2"))
+PUBLIC_CHECK_SECONDS = int(os.environ.get("WATCHDOG_PUBLIC_CHECK_SECONDS", "30"))
 VC_SH = os.environ.get("WATCHDOG_VC_SH", "C:/vtmp/vc.sh")
 # Plain ``bash`` resolves to C:\Windows\System32\bash.exe (WSL) inside a Windows
 # service, and WSL refuses ``/c/...`` paths with E_ACCESSDENIED -- pin MSYS bash.
@@ -96,6 +97,21 @@ def run(argv: list[str], *, cwd: Path | None = None, timeout: int = 300) -> tupl
         return 127, f"not found: {exc}"
     except subprocess.TimeoutExpired:
         return 124, f"timeout after {timeout}s: {argv[:2]}"
+
+
+def public_backend_ok() -> bool | None:
+    """Ask the public status page whether the backend is healthy.
+
+    Returns ``None`` when the status page itself cannot be fetched (local network
+    problem), so a broken proxy never looks like a dead tunnel.
+    """
+    code, output = run(
+        ["curl.exe", "-sS", "--max-time", "12", PUBLIC_STATUS_URL],
+        timeout=40,
+    )
+    if code != 0 or not output.strip():
+        return None
+    return '"backend":"ok"' in output.replace(" ", "")
 
 
 def check_health() -> bool:
@@ -286,6 +302,7 @@ def main() -> int:
     dead_local = 0
     last_slow = 0.0
     next_attempt = 0.0
+    next_public_check = 0.0
     backoff = 0
 
     def slow_pass() -> None:
@@ -329,22 +346,29 @@ def main() -> int:
                 else:
                     log(f"newest tunnel URL not live yet: {newest}")
             # serveo sometimes expires the forward while the ssh session stays up, so
-            # no new URL ever shows up. Probe the URL we are currently pointing at and
-            # force a tunnel restart after two consecutive misses (~20s) instead of
-            # waiting for the two-minute slow pass.
+            # no new URL ever shows up. Use the *public* status as the signal: the
+            # direct edge probe is unreliable behind this machine's transparent proxy
+            # and produced false "not answering" readings while the site was healthy.
             live_url = state.get("tunnel_url")
-            if live_url and not probe(live_url):
-                dead_local += 1
-                log(f"current tunnel URL not answering ({dead_local}/{TUNNEL_DEAD_LIMIT}): {live_url}")
-                if dead_local >= TUNNEL_DEAD_LIMIT:
-                    restart_tunnel()
+            if live_url and time.monotonic() >= next_public_check:
+                next_public_check = time.monotonic() + PUBLIC_CHECK_SECONDS
+                backend_ok = public_backend_ok()
+                if backend_ok is None:
+                    log("public status unreachable (local network); skipping tunnel check")
+                elif backend_ok:
                     dead_local = 0
-                    # Keep ``tunnel_url`` in the state on purpose: with the registered
-                    # serveo key the hostname no longer rotates, so the reconnected
-                    # tunnel serves the very URL Vercel already points at and no
-                    # redeploy is needed.
-                    state["dead_since"] = now()
-                    write_state(state)
+                else:
+                    dead_local += 1
+                    log(f"public backend down ({dead_local}/{TUNNEL_DEAD_LIMIT}): {live_url}")
+                    if dead_local >= TUNNEL_DEAD_LIMIT:
+                        restart_tunnel()
+                        dead_local = 0
+                        # Keep ``tunnel_url`` in the state on purpose: with the registered
+                        # serveo key the hostname no longer rotates, so the reconnected
+                        # tunnel serves the very URL Vercel already points at and no
+                        # redeploy is needed.
+                        state["dead_since"] = now()
+                        write_state(state)
             else:
                 dead_local = 0
             if time.monotonic() - last_slow >= INTERVAL_SECONDS:
