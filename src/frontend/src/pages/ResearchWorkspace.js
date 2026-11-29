@@ -1568,6 +1568,8 @@ function sync() {
   renderDiagnosis();
   syncExport();
   syncNote();
+  // 选中文档后识别其中的数值表：否则数据笺面板会一直停在“此卷无表”。
+  void ensureNoteTable();
   // 顶层状态：未登录 / 加载 / 错误 覆盖整个工作区
   const showMain = s.status === 'ready';
   els.workspace.hidden = !showMain;
