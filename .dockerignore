@@ -1,0 +1,12 @@
+# keep the build context small: the image only needs src/backend
+.git
+.venv
+node_modules
+src/frontend
+docs
+tests
+tmp
+data
+*.db
+*.log
+.vercel
