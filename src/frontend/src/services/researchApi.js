@@ -90,6 +90,10 @@ export function getProject(projectId) {
   return api.get(`${RESEARCH}/projects/${encodeURIComponent(projectId)}`);
 }
 
+export function listProjectTasks(projectId, params = {}) {
+  return api.get(`${RESEARCH}/projects/${encodeURIComponent(projectId)}/tasks${queryString(params)}`);
+}
+
 export function updateProject(projectId, payload) {
   return api.patch(`${RESEARCH}/projects/${encodeURIComponent(projectId)}`, payload);
 }
@@ -115,6 +119,12 @@ export function getDocument(documentId) {
 export function getDocumentBlocks(documentId, params = {}) {
   return api.get(
     `${RESEARCH}/documents/${encodeURIComponent(documentId)}/blocks${queryString(params)}`
+  );
+}
+
+export function listDocumentTables(documentVersionId) {
+  return api.get(
+    `${RESEARCH}/documents/${encodeURIComponent(documentVersionId)}/tables`
   );
 }
 

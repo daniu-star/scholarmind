@@ -59,12 +59,16 @@
 | AT-052 隔离/指标聚合 | not_covered | 矩阵语义为"切换项目/用户、检索降级、指标聚合、埋点去重"；R2 只回归未新增证据 |
 | AT-053 同浏览器双账号 | **partial** | 已做双账号隔离：新注册账号 B 在 UI 中看不到账号 A 的项目，B 直连 A 的项目 ID 得统一 404（`NOT_FOUND`），见 §11.3；refresh≠access 的 token 混用仍由 R1 用例覆盖、未在浏览器里做 |
 | AT-054 删除撤权/迟到 worker | **partial** | 新增 `test_research_r2/test_deletion_revocation.py` 5 条：删除后读路径全 404 且不泄露文件名、已删版本建任务 404、版本与分块级联清理、非 owner 删除前后均 404、租约 `LEASE_HELD`、终态任务 `TASK_NOT_CLAIMABLE` 且迟到执行器不写事件；未覆盖事件重放泄露（需 Redis 生产环境） |
-| AT-055 R2 图表数据一致性 | partial | 摘要可独立复算、值域与表数据一致、PNG sha256/宽高互证、同输入字节一致、越权 404、失败不落 Artifact；缺口：输入格式收窄（D1）、单位校验未显式（D5 已补策略字段） |
+| AT-055 R2 图表数据一致性 | **主动下线（withdrawn）** | 架构 V2 决策：服务端图片渲染使 `create_app()` 常驻 259.7 MB，在 512 MB 免费档无法稳定跑研究任务。图表能力整体移除（`chart_render.py`/`chart_service.py`/`chart_functions/`/`POST /research/charts`/能力 `chart_generation`），由 `POST /research/data-notes` 取代——只返回「数」（JSON，含全量 digest、值域、清洗策略、来源版本），不产生任何二进制；图形改由浏览器内联 SVG 绘制，`create_app()` 降至 134.4 MB。原 partial 证据保留在 §3.1 作为历史记录，其中「摘要可独立复算、值域一致、越权 404、失败不落 Artifact」四项语义已由 `test_data_notes.py` 7 条用例继承 |
 | AT-056 R2 预算/20000 字对照 | partial | 越界→`partial`+`BUDGET_EXCEEDED` 且成果保留、未知费用 `None`/报表"未知"、事件按 sequence 去重；**已补真实 A/B**：同一篇真实论文只改预算三臂，默认 69/69 succeeded、tokens 收紧到 12,000 → 18/69 partial、调用收紧到 8 → 31/69 partial（`R2_BUDGET_AB.md`）；**流程增益对照已跑**（同一篇 20,017 码点论文：single 20 调用/47,943 tokens/109 条 → multi_role 40 调用/95,840 tokens/203 条，覆盖均 100%，见 `R2_FLOW_AB.md`）；缺口：单篇单次、P95 未统计、无真人标注 |
 
 ## 3. 关键证据
 
-### 3.1 图表数值保真（AT-055，`test_charts_api.py` + `test_charts_edges.py`）
+### 3.1 图表数值保真（AT-055 历史证据；2026-11-29 起该能力已下线）
+
+> 以下为 V2 之前的证据，保留用于说明「当时是什么状态」。相关实现与测试已在 V2 中删除，
+> 现由 `src/backend/tests/test_research/test_data_notes.py`（7 条）覆盖新的数据笺契约。
+
 
 - 成功路径独立复算：用 `load_table`+`select_columns` 重算 `data_digest` 与 `value_ranges`，与 API 返回一致；下载 PNG 的 sha256/IHDR 宽高与 validation 互证；同输入两次渲染字节级一致。
 - 失败语义：503（开关关闭）/422（无表、未知列、非数值含 `hint`、空数据、不支持类型）/413（超行数）/404（跨用户与项目版本不匹配）/500（渲染异常，`retryable=true`）——**每种失败都不落 Artifact**，不使用 `generate_chart` 的"图表生成失败"占位图。

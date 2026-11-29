@@ -18,7 +18,7 @@ import io
 import math
 import re
 from dataclasses import dataclass
-from typing import Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -27,7 +27,17 @@ from .contracts import Actor, text_hash
 from .errors import ResearchAPIError, invalid
 from .ownership import require_version
 
-__all__ = ["SeriesTable", "TableData", "load_series_table", "load_table", "select_columns", "select_series"]
+__all__ = [
+    "SeriesTable",
+    "TableData",
+    "load_document_tables",
+    "load_labeled_table",
+    "load_series_table",
+    "load_table",
+    "select_columns",
+    "select_series",
+    "summarize_tables",
+]
 
 #: 三反引号 / 三波浪线围栏（允许最多 3 个前导空格与 info string）
 _FENCE_RE = re.compile(r"^[ \t]{0,3}(?P<fence>`{3,}|~{3,})[ \t]*(?P<info>[^`~]*)$")
@@ -191,18 +201,23 @@ def _looks_like_numeric_csv(columns: Sequence[str], rows: Sequence[Sequence[str]
 # ── 候选表解析 ───────────────────────────────────────────
 
 
-def _parse_csv_block(block: Sequence[str]) -> Tuple[Tuple[str, ...], Tuple[Tuple[str, ...], ...], Optional[str]]:
-    """解析 CSV 行块，返回 ``(columns, rows, problem)``；空行按空白处理。"""
+def _parse_delimited_block(
+    block: Sequence[str],
+    *,
+    delimiter: str = ",",
+    label: str = "CSV",
+) -> Tuple[Tuple[str, ...], Tuple[Tuple[str, ...], ...], Optional[str]]:
+    """解析分隔符行块，返回 ``(columns, rows, problem)``；空行按空白处理。"""
     if not any(line.strip() for line in block):
         return (), (), None
     records: list[list[str]] = []
     try:
-        for record in csv.reader(io.StringIO("\n".join(block))):
+        for record in csv.reader(io.StringIO("\n".join(block)), delimiter=delimiter):
             if not record or all(not cell.strip() for cell in record):
                 continue
             records.append([cell.strip() for cell in record])
     except csv.Error as exc:  # 引号未闭合等
-        return (), (), f"CSV 解析失败：{exc}"
+        return (), (), f"{label} 解析失败：{exc}"
     if not records:
         return (), (), None
     columns = tuple(records[0])
@@ -212,10 +227,20 @@ def _parse_csv_block(block: Sequence[str]) -> Tuple[Tuple[str, ...], Tuple[Tuple
             return (
                 columns,
                 (),
-                f"CSV 第 {offset + 2} 条记录的字段数为 {len(record)}，与表头的 {len(columns)} 列不一致",
+                f"{label} 第 {offset + 2} 条记录的字段数为 {len(record)}，与表头的 {len(columns)} 列不一致",
             )
     problem = _header_problem(columns)
     return columns, body, problem
+
+
+def _parse_csv_block(block: Sequence[str]) -> Tuple[Tuple[str, ...], Tuple[Tuple[str, ...], ...], Optional[str]]:
+    """CSV 行块（逗号分隔）。"""
+    return _parse_delimited_block(block, delimiter=",", label="CSV")
+
+
+def _parse_tsv_block(block: Sequence[str]) -> Tuple[Tuple[str, ...], Tuple[Tuple[str, ...], ...], Optional[str]]:
+    """TSV 行块（制表符分隔）；Word 表格解析后即为这种形态。"""
+    return _parse_delimited_block(block, delimiter="\t", label="表格")
 
 
 def _fenced_candidate(block: Sequence[str], info: str, start_line: int) -> Optional[_Candidate]:
@@ -295,6 +320,33 @@ def _raw_csv_candidate(lines: Sequence[str], start: int) -> Optional[Tuple[_Cand
     return _Candidate(columns=columns, rows=rows, start_line=start + 1), end
 
 
+def _raw_tsv_candidate(lines: Sequence[str], start: int) -> Optional[Tuple[_Candidate, int]]:
+    """识别 Word 表格转成的制表符分隔行块。
+
+    ``document_parser._handle_docx_table`` 把 ``<w:tr>`` 里的每个单元格用
+    ``\t`` 连接成一行，因此真实论文的表格既不是 Markdown 管道表、也不是
+    CSV，必须单独识别，否则数据笺对这些文档恒报 ``NOTE_NO_TABLE``。
+    """
+    first = lines[start]
+    if "\t" not in first or "|" in first or not first.strip():
+        return None
+    end = start
+    while end < len(lines):
+        line = lines[end]
+        if not line.strip() or "\t" not in line or "|" in line or _FENCE_RE.match(line):
+            break
+        end += 1
+    if end - start < 2:
+        return None
+    columns, rows, problem = _parse_tsv_block(lines[start:end])
+    if problem is not None or len(columns) < 2 or not rows:
+        return None
+    # Word 表格的单元格常是「7 (3.5%)」这类文本，不能套用 CSV 的数值启发；
+    # 这里只要求结构一致，是否为数值列由 ``load_table`` 给出可解释的
+    # ``NOTE_NON_NUMERIC``（附列名与示例值），不静默丢表。
+    return _Candidate(columns=columns, rows=rows, start_line=start + 1), end
+
+
 def _find_fence_end(lines: Sequence[str], start: int, fence: str) -> Optional[int]:
     character = fence[0]
     needed = len(fence)
@@ -331,6 +383,12 @@ def _extract_candidates(text: str) -> list[_Candidate]:
         raw = _raw_csv_candidate(lines, index)
         if raw is not None:
             candidate, index = raw
+            candidates.append(candidate)
+            continue
+
+        tabbed = _raw_tsv_candidate(lines, index)
+        if tabbed is not None:
+            candidate, index = tabbed
             candidates.append(candidate)
             continue
 
@@ -372,7 +430,7 @@ async def _resolve_candidate(
     if not candidates:
         raise invalid(
             "NOTE_NO_TABLE",
-            "文档版本中没有可用数据表（需 Markdown 管道表或 CSV 块）。",
+            "文档版本中没有可用数据表（需 Markdown 管道表、CSV/TSV 块或 Word 表格）。",
             {"document_version_id": version.id, "tables_found": 0},
         )
     if index >= len(candidates):
@@ -405,6 +463,48 @@ async def _resolve_candidate(
             details={"table_index": index, "row_count": len(candidate.rows), "max_rows": max_rows},
         )
     return version, candidate, index
+
+
+def summarize_tables(text: str) -> List[Dict[str, Any]]:
+    """列出文档版本里的候选表（索引与 :func:`load_table` 完全一致）。
+
+    前端的数据笺面板必须用这套索引，否则「UI 里的第 2 张表」和「后端取出的
+    第 2 张表」可能是两张不同的表——Markdown 管道表、CSV/TSV 块、Word 表格
+    的识别顺序只有后端说了算。
+    """
+    summaries: List[Dict[str, Any]] = []
+    for index, candidate in enumerate(_extract_candidates(text or "")):
+        numeric_columns: List[bool] = []
+        for column in range(len(candidate.columns)):
+            values = [row[column] for row in candidate.rows if column < len(row)]
+            numeric_columns.append(
+                bool(values) and all(_parse_number(value) is not None for value in values)
+            )
+        summaries.append(
+            {
+                "table_index": index,
+                "columns": list(candidate.columns),
+                "row_count": len(candidate.rows),
+                "numeric_columns": numeric_columns,
+                "noteable": len(candidate.columns) >= 2
+                and bool(candidate.rows)
+                and any(numeric_columns[1:]),
+                "malformed": candidate.malformed,
+                "start_line": candidate.start_line,
+            }
+        )
+    return summaries
+
+
+async def load_document_tables(
+    db: AsyncSession,
+    actor: Actor,
+    *,
+    document_version_id: str,
+) -> List[Dict[str, Any]]:
+    """授权后列出文档版本的所有候选表（只读，不产生 Artifact）。"""
+    version = await require_version(db, actor, document_version_id)
+    return summarize_tables(version.text or "")
 
 
 async def load_table(
@@ -524,6 +624,129 @@ async def load_series_table(
         table_index=index,
         source_text_hash=version.content_hash or text_hash(text),
     )
+
+
+async def load_labeled_table(
+    db: AsyncSession,
+    actor: Actor,
+    *,
+    document_version_id: str,
+    table_index: int = 0,
+    x_column: Optional[str] = None,
+    y_columns: Optional[Sequence[str]] = None,
+) -> Tuple[SeriesTable, List[str]]:
+    """读取「分类首列 + 若干数值列」的混合表（真实论文表格的常态）。
+
+    与 :func:`load_series_table` 的区别：**自动跳过整列非数值的列**，并把跳过的
+    列名一并返回，供前端在笺注里如实列出——绝不把 ``65 (40.1%)`` 这类文本悄悄
+    转成 ``65``（那会伪造数值）。若调用方显式点名了某个 y 列，则该列必须整列
+    数值，否则仍然 422。
+    """
+    version, candidate, index = await _resolve_candidate(
+        db, actor, document_version_id=document_version_id, table_index=table_index
+    )
+    text = version.text or ""
+    available = list(candidate.columns)
+    if len(available) < 2:
+        raise invalid(
+            "NOTE_TABLE_INVALID",
+            f"表格只有 {len(available)} 列，至少需要 1 个分类 x 列与 1 个数值 y 列。",
+            {"table_index": index, "columns": available},
+        )
+
+    x_name = (x_column or "").strip() or available[0]
+    if x_name not in available:
+        raise invalid(
+            "NOTE_UNKNOWN_COLUMN",
+            f"未知列：{x_name}",
+            {"unknown": [x_name], "available": available},
+        )
+    x_position = available.index(x_name)
+
+    requested = [str(name).strip() for name in (y_columns or ()) if str(name).strip()]
+    candidates_y = [name for name in available if name != x_name]
+    if requested:
+        unknown = [name for name in requested if name not in available]
+        if unknown:
+            raise invalid(
+                "NOTE_UNKNOWN_COLUMN",
+                f"未知列：{'、'.join(unknown)}",
+                {"unknown": unknown, "available": available},
+            )
+        candidates_y = [name for name in requested if name != x_name]
+
+    labels: List[str] = []
+    rows: List[Tuple[float, ...]] = []
+    numeric_y: List[str] = []
+    skipped: List[str] = []
+
+    def column_values(name: str) -> List[str]:
+        position = available.index(name)
+        return [
+            (row[position] if position < len(row) else "")
+            for row in candidate.rows
+        ]
+
+    for name in candidates_y:
+        values = column_values(name)
+        if values and all(_parse_number(item) is not None for item in values):
+            numeric_y.append(name)
+        elif requested:
+            raise invalid(
+                "NOTE_NON_NUMERIC",
+                f"「{name}」列含有非数值单元格，无法作为数值轴。",
+                {
+                    "table_index": index,
+                    "column": name,
+                    "hint": "该列混有文本（如“65 (40.1%)”）。请改用纯数值列，或先在原文里拆分。",
+                },
+            )
+        else:
+            skipped.append(name)
+
+    if not numeric_y:
+        raise invalid(
+            "NOTE_NON_NUMERIC",
+            f"第 {index} 张表除「{x_name}」外没有整列都是数值的列，无法出数据笺。",
+            {
+                "table_index": index,
+                "columns": available,
+                "hint": "表格单元格常见混合写法（如“65 (40.1%)”）；请提供纯数值列。",
+            },
+        )
+
+    y_positions = [available.index(name) for name in numeric_y]
+    for offset, raw_row in enumerate(candidate.rows):
+        label = (raw_row[x_position] if x_position < len(raw_row) else "").strip()
+        if not label:
+            raise invalid(
+                "NOTE_NON_NUMERIC",
+                f"第 {offset + 1} 行的分类标签（「{x_name}」列）为空，无法作图。",
+                {
+                    "table_index": index,
+                    "column": x_name,
+                    "row": offset + 1,
+                    "hint": "分类轴必须有明确标签；空标签会伪造出一条无名类别。",
+                },
+            )
+        values: List[float] = []
+        for position in y_positions:
+            raw = raw_row[position] if position < len(raw_row) else ""
+            parsed = _parse_number(raw)
+            assert parsed is not None  # 已整列校验过
+            values.append(parsed)
+        labels.append(label)
+        rows.append(tuple(values))
+
+    series = SeriesTable(
+        x_name=x_name,
+        x_labels=tuple(labels),
+        y_columns=tuple(numeric_y),
+        rows=tuple(rows),
+        table_index=index,
+        source_text_hash=version.content_hash or text_hash(text),
+    )
+    return series, skipped
 
 
 def select_columns(

@@ -26,7 +26,8 @@ import {
   exportArtifact,
   downloadArtifact,
   createDataNote,
-  getDocumentBlocks,
+  listProjectTasks,
+  listDocumentTables,
   newIdempotencyKey,
 } from '../services/researchApi.js';
 import {
@@ -628,10 +629,68 @@ async function selectProject(projectId) {
     }
   } finally {
     s.projectLoadingId = null;
+    await restoreSceneState(projectId);
     renderProjects();
     renderDocs();
     sync();
     saveState();
+  }
+}
+
+function resetSceneState() {
+  s.review = { taskId: null, task: null, findings: [], loading: false, error: null };
+  s.revision = {
+    taskId: null, task: null, artifact: null, validation: null, markdown: '',
+    loading: false, error: null, applyState: 'idle', applyError: null, conflict: false,
+    applyResult: null,
+  };
+  s.selectedFindingIds = new Set();
+  s.activeTaskId = null;
+  s.streamSeq = null;
+  taskStream?.setTask(null);
+}
+
+/**
+ * 打开项目时恢复该项目最近一次诊断/修改现场。
+ *
+ * 以前只把 taskId 塞进全局 localStorage，换一个浏览器或清缓存后重开项目，
+ * 界面就退回「尚未读取到诊断项」，并把按钮标题写成「诊断任务尚未结束」——
+ * 用户看到的是「我的诊断结果没了」。任务本身一直在库里，缺的是一个
+ * 「按项目取任务」的入口，所以这里改为向服务端要现场。
+ */
+async function restoreSceneState(projectId) {
+  resetSceneState();
+  if (!projectId) return;
+  try {
+    const data = await listProjectTasks(projectId, { limit: 20 });
+    const tasks = Array.isArray(data?.items) ? data.items : [];
+    const review = tasks.find((item) => item.kind === 'review');
+    if (review) {
+      s.review.taskId = review.id;
+      s.review.task = review;
+      if (isTerminal(review.status)) {
+        await loadFindings();
+      } else {
+        s.activeTaskId = review.id;
+        taskStream?.setTask(review);
+        runStream(review.id);
+      }
+    }
+    const revision = tasks.find((item) => item.kind === 'revision');
+    if (revision) {
+      s.revision.taskId = revision.id;
+      s.revision.task = revision;
+      if (isTerminal(revision.status)) {
+        await loadProposal();
+      } else if (!s.activeTaskId) {
+        s.activeTaskId = revision.id;
+        taskStream?.setTask(revision);
+        runStream(revision.id);
+      }
+    }
+  } catch (err) {
+    if (isUnauthorizedError(err)) s.status = 'unauthorized';
+    else s.review.error = err;
   }
 }
 
@@ -1048,6 +1107,11 @@ async function handleApply() {
   }
 }
 
+function isChangeLogUnavailable(err) {
+  const code = err?.data?.error?.code || err?.data?.code || '';
+  return err?.status === 422 && code === 'EXPORT_SECTION_UNAVAILABLE';
+}
+
 async function handleExport() {
   const versionId = currentVersionId();
   if (!s.project?.id || !versionId) {
@@ -1065,15 +1129,28 @@ async function handleExport() {
   s.exportError = null;
   s.exportResult = null;
   sync();
+  const withChangeLog = Boolean(els.exportIncludeChangeLog?.checked);
+  const buildPayload = (includeChangeLog) => ({
+    project_id: s.project.id,
+    document_version_id: versionId,
+    format,
+    journal_style: 'generic',
+    include_report: Boolean(els.exportIncludeReport?.checked),
+    include_change_log: includeChangeLog,
+  });
   try {
-    const artifact = await exportArtifact({
-      project_id: s.project.id,
-      document_version_id: versionId,
-      format,
-      journal_style: 'generic',
-      include_report: Boolean(els.exportIncludeReport?.checked),
-      include_change_log: Boolean(els.exportIncludeChangeLog?.checked),
-    });
+    let artifact;
+    try {
+      artifact = await exportArtifact(buildPayload(withChangeLog));
+    } catch (err) {
+      // 「附带变更记录」只有在当前版本确实有已采纳提案时才有内容可核对。
+      // 后端拒绝静默忽略（422 EXPORT_SECTION_UNAVAILABLE）是正确的；这里
+      // 不该把用户卡死在一个必然失败的开关上，而是降级重试并说清楚原因。
+      if (!withChangeLog || !isChangeLogUnavailable(err)) throw err;
+      artifact = await exportArtifact(buildPayload(false));
+      if (els.exportIncludeChangeLog) els.exportIncludeChangeLog.checked = false;
+      showToast('该版本没有已采纳的修改提案，已按“不含变更记录”导出。', 'info', 6000);
+    }
     s.exportResult = artifact;
     showToast('导出成功，可点击下载。', 'success');
   } catch (err) {
@@ -1172,7 +1249,10 @@ function currentStep() {
   if (!s.review.taskId) return 2;
   if (!isTerminal(s.review.task?.status)) return 3;
   if (!s.review.findings.length) return 4;
-  if (!s.selectedFindingIds.size && !s.revision.taskId) return 5;
+  // 诊断项刚出来、还没勾选时，用户仍停在「问题与依据」；只有真的勾了目标
+  // 才进入「选择目标」，否则 4 号阶段永远不是当前步，诗笺也整体错位一格。
+  if (!s.selectedFindingIds.size && !s.revision.taskId) return 4;
+  if (!s.revision.taskId) return 5;
   if (!s.revision.applyResult) return 6;
   return 7;
 }
@@ -1370,15 +1450,13 @@ function renderScope() {
   els.scopeMeta.appendChild(pill(`模式：${s.mode === 'pro' ? 'pro（更充分）' : 'flash（更快）'}`, 'gray'));
 }
 
-function renderFindings() {
-  if (!els.findings) return;
+// 顶栏单独构建：勾选一项时只换顶栏与那张卡片，不重建 132 张卡片
+// （整表重建会丢焦点、丢滚动位置，也会和 Playwright 的点击竞争）。
+function findingsBar() {
   const findings = s.review.findings;
   const selected = s.selectedFindingIds;
   const revisionGate = gate(['task.engine', 'task.revision', 'model.llm']);
   const terminal = isTerminal(s.review.task?.status);
-
-  els.findings.replaceChildren();
-
   const bar = createElement('div', { className: 'rw-findings-bar' });
   bar.appendChild(createElement(
     'span',
@@ -1391,9 +1469,7 @@ function renderFindings() {
   if (selected.size) {
     barActions.appendChild(button('清除选择', {
       onClick: () => {
-        selected.clear();
-        renderFindings();
-        sync();
+        clearFindingSelection();
       },
     }));
   }
@@ -1407,7 +1483,37 @@ function renderFindings() {
   });
   barActions.appendChild(adoptBtn);
   bar.appendChild(barActions);
-  els.findings.appendChild(bar);
+  return bar;
+}
+
+function renderFindingsBar() {
+  const current = els.findings?.querySelector('.rw-findings-bar');
+  if (!current) return;
+  current.replaceWith(findingsBar());
+}
+
+function clearFindingSelection() {
+  s.selectedFindingIds.clear();
+  els.findings?.querySelectorAll('.rw-finding').forEach((card) => {
+    card.classList.remove('is-selected');
+    const box = card.querySelector('input[type=checkbox]');
+    if (box) box.checked = false;
+  });
+  renderFindingsBar();
+  sync();
+  saveState();
+}
+
+function renderFindings() {
+  if (!els.findings) return;
+  const findings = s.review.findings;
+  const selected = s.selectedFindingIds;
+  const revisionGate = gate(['task.engine', 'task.revision', 'model.llm']);
+  const terminal = isTerminal(s.review.task?.status);
+
+  els.findings.replaceChildren();
+
+  els.findings.appendChild(findingsBar());
 
   if (!terminal && s.review.taskId) {
     els.findings.appendChild(notice({
@@ -1435,7 +1541,13 @@ function renderFindings() {
       onToggle: (id, checked) => {
         if (checked) selected.add(id);
         else selected.delete(id);
-        renderFindings();
+        const card = list.children[index];
+        if (card) {
+          card.classList.toggle('is-selected', checked);
+          const box = card.querySelector('input[type=checkbox]');
+          if (box && box.checked !== checked) box.checked = checked;
+        }
+        renderFindingsBar();
         sync();
         saveState();
       },
@@ -1594,75 +1706,6 @@ function sync() {
   }
 }
 
-// ── 图表（T22）：只读当前版本里的第一张数值表，列名由用户确认 ──────────
-function _tableCells(line) {
-  return line
-    .replace(/^\s*\|/, '')
-    .replace(/\|\s*$/, '')
-    .split('|')
-    .map((cell) => cell.trim().replace(/\\\|/g, '|'));
-}
-
-function _isSeparatorRow(line) {
-  return /^\|(\s*:?-{2,}:?\s*\|)+$/.test(line.trim());
-}
-
-// 文档里可能有多张表（含分类表/文字表），逐表解析并标记"是否全数值"，
-// 默认选第一张全数值表：分类表交给后端只会 422 CHART_NON_NUMERIC。
-function _parseTables(blocks) {
-  const tables = [];
-  let current = null;
-  (blocks || []).forEach((block) => {
-    String(block?.text || '').split('\n').forEach((raw) => {
-      const line = raw.trim();
-      if (!line.startsWith('|')) {
-        current = null;
-        return;
-      }
-      if (_isSeparatorRow(line)) return;
-      const cells = _tableCells(line);
-      if (cells.length < 2) {
-        current = null;
-        return;
-      }
-      if (!current) {
-        current = { header: cells, rows: [] };
-        tables.push(current);
-        return;
-      }
-      current.rows.push(cells);
-    });
-  });
-  return tables.map((table, index) => {
-    const numericColumns = table.header.map((_, columnIndex) =>
-      table.rows.length > 0 &&
-      table.rows.every((row) => {
-        const cell = row[columnIndex];
-        return cell === '' || Number.isFinite(Number(cell));
-      })
-    );
-    const numeric = numericColumns.every(Boolean);
-    // bar/line 允许第一列是分类文本，但至少要有一个数值列可作 y 轴。
-    const noteable =
-      table.rows.length > 0 &&
-      table.header.length >= 2 &&
-      numericColumns.slice(1).some(Boolean);
-    return {
-      index,
-      columns: table.header,
-      numeric,
-      noteable,
-      numericColumns,
-      rows: table.rows.length,
-    };
-  });
-}
-
-function _tableStats(blocks) {
-  const options = _parseTables(blocks);
-  return { columns: [], tables: options.length, options };
-}
-
 // 切换表格时同步列名与默认列映射（保留用户已选的具体列则不动）。
 function applyNoteTable(table) {
   if (!table) return;
@@ -1694,24 +1737,22 @@ async function ensureNoteTable(force = false) {
   s.note.tableLoading = true;
   s.note.tableError = null;
   try {
-    // 端点 limit 上限 100（_MAX_LIMIT）；表格可能在较后位置，最多翻 3 页找表。
-    let items = [];
-    let cursor = null;
-    for (let page = 0; page < 3; page += 1) {
-      const res = await getDocumentBlocks(doc.id, { version_id: versionId, limit: 100, cursor });
-      items = items.concat(res?.items || []);
-      if (_tableStats(items).tables > 0) break;
-      cursor = res?.next_cursor || null;
-      if (!cursor) break;
-    }
-    const { tables, options } = _tableStats(items);
+    // 表格识别只以后端为准：客户端解析 Markdown 管道表会漏掉 Word 表格（tab 分隔），
+    // 导致面板显示「此卷无表」而服务端其实能取数。
+    const listed = await listDocumentTables(versionId);
+    const options = (listed?.items || []).map((item) => ({
+      index: item.table_index,
+      columns: item.columns || [],
+      numericColumns: item.numeric_columns || [],
+      noteable: Boolean(item.noteable),
+      numeric: Boolean(item.noteable),
+      rows: item.row_count || 0,
+      malformed: Boolean(item.malformed),
+    }));
     s.note.tableOptions = options;
-    s.note.tableCount = tables;
+    s.note.tableCount = options.length;
     const preferred =
-      options.find((item) => item.numeric) ||
-      options.find((item) => item.noteable) ||
-      options[0] ||
-      null;
+      options.find((item) => item.noteable) || options[0] || null;
     if (preferred) {
       applyNoteTable(preferred);
     } else {
@@ -1721,7 +1762,9 @@ async function ensureNoteTable(force = false) {
       s.note.values.yColumns = '';
     }
   } catch (err) {
-    s.note.tableError = err?.message || '读取文档块失败';
+    s.note.tableOptions = [];
+    s.note.tableCount = 0;
+    s.note.tableError = err?.message || '读取文档表格失败';
   } finally {
     s.note.tableLoading = false;
     syncNote();
@@ -1845,41 +1888,13 @@ async function restore(saved) {
       renderDocs();
     }
   }
-  if (saved.reviewTaskId) {
-    s.review.taskId = saved.reviewTaskId;
-    s.streamSeq = null;
-    try {
-      const snapshot = await getTask(saved.reviewTaskId);
-      s.review.task = snapshot;
-      if (isTerminal(snapshot.status)) {
-        await loadFindings();
-        if (Array.isArray(saved.selectedFindingIds)) {
-          s.selectedFindingIds = new Set(saved.selectedFindingIds);
-        }
-      } else {
-        s.activeTaskId = saved.reviewTaskId;
-        taskStream?.setTask(snapshot);
-        runStream(saved.reviewTaskId);
-      }
-    } catch (err) {
-      s.review.error = err;
-    }
-  }
-  if (saved.revisionTaskId) {
-    s.revision.taskId = saved.revisionTaskId;
-    try {
-      const snapshot = await getTask(saved.revisionTaskId);
-      s.revision.task = snapshot;
-      if (isTerminal(snapshot.status)) await loadProposal();
-      else if (!s.activeTaskId) {
-        s.activeTaskId = saved.revisionTaskId;
-        s.streamSeq = null;
-        taskStream?.setTask(snapshot);
-        runStream(saved.revisionTaskId);
-      }
-    } catch (err) {
-      s.revision.error = err;
-    }
+  // 诊断/修改现场由 selectProject() -> restoreSceneState() 从服务端恢复；
+  // 本地只保留「上次勾了哪些诊断项」这种纯视图偏好，并过滤已失效的 id。
+  if (Array.isArray(saved.selectedFindingIds) && s.review.findings.length) {
+    const available = new Set(s.review.findings.map((item) => item.id));
+    s.selectedFindingIds = new Set(
+      saved.selectedFindingIds.filter((id) => available.has(id))
+    );
   }
   renderFindings();
   renderProposal();
@@ -2172,6 +2187,7 @@ export function ResearchWorkspace() {
 
   const includeChangeLogLabel = createElement('label', { className: 'rw-dim' });
   const exportIncludeChangeLog = createElement('input', { type: 'checkbox', className: 'rw-check' });
+  exportIncludeChangeLog.title = '仅当当前版本已采纳修改提案时才可附变更记录；否则后端会拒绝，导出会自动改为不含变更记录。';
   includeChangeLogLabel.appendChild(exportIncludeChangeLog);
   includeChangeLogLabel.appendChild(createElement('span', {}, '附带变更记录（如有）'));
   exportBody.appendChild(includeChangeLogLabel);

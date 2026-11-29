@@ -50,11 +50,26 @@ function fmtAxis(value) {
   return Number(value.toFixed(2)).toString();
 }
 
+/** 把两种行布局统一成「首列是横轴」的二维表，供版式表格与复制复用。 */
+function noteRows(result) {
+  const rows = result.rows || [];
+  if (result.row_layout === 'series') {
+    const labels = result.x_labels || [];
+    return rows.map((row, index) => [labels[index] ?? String(index + 1), ...row]);
+  }
+  return rows;
+}
+
+/** 横向标签是否可当作数值轴（分类轴按等距排布，刻度显示编号而非假数值）。 */
+function xIsNumeric(result) {
+  return result.row_layout !== 'series';
+}
+
 /** Markdown 管道表；用于“带走数据”。 */
 function toMarkdown(result) {
   const head = `| ${result.columns.join(' | ')} |`;
   const rule = `| ${result.columns.map(() => '---').join(' | ')} |`;
-  const body = result.rows.map((row) => `| ${row.map(fmt).join(' | ')} |`);
+  const body = noteRows(result).map((row) => `| ${row.map(fmt).join(' | ')} |`);
   return [head, rule, ...body].join('\n');
 }
 
@@ -63,7 +78,8 @@ function toCsv(result) {
     const text = fmt(value);
     return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   };
-  return [result.columns.map(esc).join(','), ...result.rows.map((row) => row.map(esc).join(','))].join('\n');
+  const rows = noteRows(result);
+  return [result.columns.map(esc).join(','), ...rows.map((row) => row.map(esc).join(','))].join('\n');
 }
 
 async function copyText(text, label) {
@@ -93,14 +109,15 @@ function noteTable(result) {
   table.appendChild(thead);
 
   const tbody = createElement('tbody');
-  result.rows.forEach((row) => {
+  noteRows(result).forEach((row) => {
     const tr = createElement('tr');
     row.forEach((value, index) => {
+      const axis = index === 0 && !xIsNumeric(result);
       tr.appendChild(
         createElement(
           'td',
-          { className: index === 0 ? 'note-td note-td--axis' : 'note-td note-td--num' },
-          fmt(value)
+          { className: index === 0 && !axis ? 'note-td note-td--axis' : axis ? 'note-td note-td--label' : 'note-td note-td--num' },
+          index === 0 && axis ? String(value) : fmt(value)
         )
       );
     });
@@ -113,9 +130,10 @@ function noteTable(result) {
   return wrap;
 }
 
-/** 内联墨线图：横轴首列、纵轴其余列，多列时用透明度区分。 */
+/** 内联墨线图：横轴首列（数值或分类等距）、纵轴其余列，多列时用透明度区分。 */
 function noteChart(result) {
-  const { rows, columns } = result;
+  const { columns } = result;
+  const rows = noteRows(result);
   if (!rows.length || columns.length < 2) return null;
 
   const W = 560;
@@ -124,9 +142,10 @@ function noteChart(result) {
   const innerW = W - PAD.l - PAD.r;
   const innerH = H - PAD.t - PAD.b;
 
+  const numericX = xIsNumeric(result);
   const xs = rows.map((row) => row[0]);
-  const xMin = Math.min(...xs);
-  const xMax = Math.max(...xs);
+  const xMin = numericX ? Math.min(...xs) : 0;
+  const xMax = numericX ? Math.max(...xs) : Math.max(rows.length - 1, 1);
   const ySeries = [];
   for (let c = 1; c < columns.length; c += 1) {
     ySeries.push({ name: columns[c], values: rows.map((row) => row[c]) });
@@ -139,7 +158,14 @@ function noteChart(result) {
     yMax += 1;
   }
 
-  const sx = (x) => (xMax === xMin ? PAD.l + innerW / 2 : PAD.l + ((x - xMin) / (xMax - xMin)) * innerW);
+  const sx = (x, index) => {
+    if (!numericX) {
+      return rows.length === 1
+        ? PAD.l + innerW / 2
+        : PAD.l + (index / (rows.length - 1)) * innerW;
+    }
+    return xMax === xMin ? PAD.l + innerW / 2 : PAD.l + ((x - xMin) / (xMax - xMin)) * innerW;
+  };
   const sy = (y) => PAD.t + innerH - ((y - yMin) / (yMax - yMin)) * innerH;
 
   const parts = [];
@@ -153,7 +179,7 @@ function noteChart(result) {
 
   ySeries.forEach((series, index) => {
     const points = series.values
-      .map((value, i) => `${sx(xs[i]).toFixed(1)},${sy(value).toFixed(1)}`)
+      .map((value, i) => `${sx(xs[i], i).toFixed(1)},${sy(value).toFixed(1)}`)
       .join(' ');
     const opacity = ySeries.length === 1 ? 1 : Math.max(0.45, 1 - index * 0.25);
     parts.push(
@@ -164,15 +190,30 @@ function noteChart(result) {
     );
   });
 
-  const ticks = 4;
-  for (let i = 0; i <= ticks; i += 1) {
-    const ratio = i / ticks;
-    const x = PAD.l + innerW * ratio;
-    const value = xMin + (xMax - xMin) * ratio;
-    parts.push(
-      `<text class="note-label" x="${x.toFixed(1)}" y="${H - 8}" text-anchor="middle">${escapeXml(fmtAxis(value))}</text>`
-    );
+  if (numericX) {
+    const ticks = 4;
+    for (let i = 0; i <= ticks; i += 1) {
+      const ratio = i / ticks;
+      const x = PAD.l + innerW * ratio;
+      const value = xMin + (xMax - xMin) * ratio;
+      parts.push(
+        `<text class="note-label" x="${x.toFixed(1)}" y="${H - 8}" text-anchor="middle">${escapeXml(fmtAxis(value))}</text>`
+      );
+    }
+  } else {
+    // 分类轴：最多标 5 个标签，超长截断——完整标签在版式表格与复制文本里。
+    const step = Math.max(1, Math.ceil(rows.length / 5));
+    rows.forEach((row, index) => {
+      if (index % step !== 0 && index !== rows.length - 1) return;
+      const x = sx(xs[index], index);
+      const label = String(row[0] ?? '');
+      const text = label.length > 8 ? `${label.slice(0, 8)}…` : label;
+      parts.push(
+        `<text class="note-label" x="${x.toFixed(1)}" y="${H - 8}" text-anchor="middle">${escapeXml(text)}</text>`
+      );
+    });
   }
+
   [yMin, yMin + (yMax - yMin) / 2, yMax].forEach((value, index) => {
     const y = PAD.t + innerH - (innerH / 2) * index;
     parts.push(
@@ -203,6 +244,13 @@ function noteAnnotations(result) {
   rows.push(['数据摘要', shortId(result.data_digest, 18)]);
   rows.push(['文档版本', shortId(result.source?.document_version_id || '', 14)]);
   rows.push(['清洗策略', '非数值即拒绝（不插值、不丢行）']);
+  const skipped = result.cleaning?.skipped_columns || [];
+  if (skipped.length) {
+    rows.push(['已跳过列', skipped.join('、')]);
+  }
+  if (result.row_layout === 'series') {
+    rows.push(['横轴', `${result.x_name}（分类轴，按原文标签等距排布）`]);
+  }
   rows.push(['绘制方式', '浏览器内联 SVG · 服务端不产生位图']);
 
   const list = createElement('dl', { className: 'note-annot' });
@@ -255,7 +303,7 @@ export function DataNotePanel({
     createElement(
       'p',
       { className: 'rw-card-sub' },
-      '取当前版本的数值表，给出可复核的表格与墨线图；图在浏览器里画，不生成图片文件。'
+      '取当前版本的表格，给出可复核的表格与墨线图；分类轴保留原文标签，非数值列如实跳过。'
     )
   );
 
@@ -266,7 +314,7 @@ export function DataNotePanel({
       notice({
         tone: 'gray',
         title: '此卷无表，可继续诊断',
-        text: '上传含数值表的 Markdown/CSV/XLSX 后，这里会列出可选列名。',
+        text: '上传含表格的 Markdown/CSV/XLSX/Word 后，这里会列出可选列名。',
       })
     );
   }

@@ -117,7 +117,8 @@ async def test_explicit_column_mapping(client_a):
 
 
 @pytest.mark.asyncio
-async def test_non_numeric_table_is_rejected_with_hint(client_a):
+async def test_categorical_x_axis_is_returned_as_labels(client_a):
+    """分类首列不再 422：横轴按原文标签返回，绝不悄悄编码成 1..n 的假数值。"""
     project_id = await create_project(client_a, "分类轴")
     doc = await upload_document(client_a, project_id, filename="cat.md", text=CATEGORICAL_TABLE)
 
@@ -126,8 +127,14 @@ async def test_non_numeric_table_is_rejected_with_hint(client_a):
         json={"project_id": project_id, "document_version_id": version_id_of(doc)},
     )
 
-    error = assert_error(response, 422, "NOTE_NON_NUMERIC")
-    assert error["details"].get("hint")
+    assert response.status_code == 200, response.text
+    note = response.json()
+    assert note["row_layout"] == "series"
+    assert note["x_numeric"] is False
+    assert note["x_name"] == "变量"
+    assert note["x_labels"] == ["短视频", "直播"]
+    assert note["rows"] == [[30.0], [45.0]]
+    assert note["value_ranges"] == {"使用时长": {"min": 30.0, "max": 45.0}}
 
 
 @pytest.mark.asyncio
@@ -169,3 +176,46 @@ async def test_version_from_another_project_is_rejected(client_a):
     )
 
     assert_error(response, 422, "PROJECT_DOCUMENT_MISMATCH")
+
+
+# Word 表格在 document_parser 里被转成「制表符分隔的行块」，既不是 Markdown
+# 管道表也不是 CSV。真实论文（docx）只有这种表，所以这里锁死两条路径：
+# 数值型 TSV 能出数据笺，文本型 TSV 至少能被识别成表并给出可解释的错误。
+TSV_TABLE = "年份\t论文数\t平均页数\n2020\t120\t12.5\n2021\t138\t13.1\n2022\t152\t13.8\n"
+
+TEXT_TABLE = "样本特征\t取值范围\t试点媒体 (199家)\n媒体层级\t中央级媒体\t7 (3.5%)\n媒体层级\t省级媒体\t64 (32.2%)\n"
+
+
+@pytest.mark.asyncio
+async def test_word_table_tsv_is_recognized(client_a):
+    project_id = await create_project(client_a, "Word 表格")
+    doc = await upload_document(client_a, project_id, filename="word-table.md", text=TSV_TABLE)
+
+    response = await client_a.post(
+        "/api/v1/research/data-notes",
+        json={"project_id": project_id, "document_version_id": version_id_of(doc)},
+    )
+
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["columns"] == ["年份", "论文数", "平均页数"]
+    assert payload["row_count"] == 3
+    assert payload["rows"][0] == [2020.0, 120.0, 12.5]
+    assert payload["data_digest"].startswith("sha256:")
+
+
+@pytest.mark.asyncio
+async def test_text_word_table_is_identified_but_not_numeric(client_a):
+    project_id = await create_project(client_a, "文本表格")
+    doc = await upload_document(client_a, project_id, filename="text-table.md", text=TEXT_TABLE)
+
+    response = await client_a.post(
+        "/api/v1/research/data-notes",
+        json={"project_id": project_id, "document_version_id": version_id_of(doc)},
+    )
+
+    # 文本型单元格（"7 (3.5%)"）不能静默转换成数字，也不能被当成「没有表」
+    # ——必须说清楚是哪一列不可用（NOTE_NON_NUMERIC 带 hint），而不是
+    # NOTE_NO_TABLE 式的「此卷无表」。
+    error = assert_error(response, 422, "NOTE_NON_NUMERIC")
+    assert error["message"]

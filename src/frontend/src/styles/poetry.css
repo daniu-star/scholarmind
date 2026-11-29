@@ -239,3 +239,9 @@
   .poem-card { transition: border-color 0.3s ease, box-shadow 0.3s ease; }
   .poem-card:hover { border-color: rgba(176, 138, 79, 0.62); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.5) inset, 0 14px 30px rgba(0, 0, 0, 0.28); }
 }
+
+/* 诊断项选中态：不重排整表，只用朱砂边标出（配合 findingsBar 局部刷新） */
+.rw-finding.is-selected {
+  border-color: var(--poem-cinnabar);
+  box-shadow: inset 3px 0 0 var(--poem-cinnabar);
+}

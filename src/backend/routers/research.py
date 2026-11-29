@@ -556,6 +556,21 @@ async def list_projects(
     return await _list_projects(db, _actor(user_id), cursor=cursor, limit=limit)
 
 
+@router.get("/projects/{project_id}/tasks")
+async def list_project_tasks(
+    project_id: str,
+    kind: Optional[str] = Query(default=None, max_length=32),
+    limit: int = Query(default=20, ge=1, le=50),
+    user_id: int = Depends(require_research_user),
+    db: AsyncSession = Depends(get_db),
+) -> Dict[str, Any]:
+    """列出项目下的任务（新→旧），供前端恢复诊断/修改现场。"""
+    items = await _service_call(
+        "task_service", "list_project_tasks", db, _actor(user_id), project_id, kind=kind, limit=limit
+    )
+    return {"items": [_as_dict(item) for item in items]}
+
+
 @router.get("/projects/{project_id}")
 async def get_project(
     project_id: str,
@@ -646,6 +661,24 @@ async def delete_document(
     await _service_call("document_service", "delete_document", db, _actor(user_id), document_id)
     await _commit(db)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/documents/{document_version_id}/tables")
+async def list_document_tables(
+    document_version_id: str,
+    user_id: int = Depends(require_research_user),
+    db: AsyncSession = Depends(get_db),
+) -> Dict[str, Any]:
+    """列出文档版本里的候选表（索引与 POST /data-notes 完全一致）。"""
+    items = await _service_call(
+        "table_source",
+        "load_document_tables",
+        db,
+        _actor(user_id),
+        document_version_id=document_version_id,
+    )
+    items = list(items or [])
+    return {"items": items, "total": len(items)}
 
 
 @router.get("/documents/{document_id}/blocks")

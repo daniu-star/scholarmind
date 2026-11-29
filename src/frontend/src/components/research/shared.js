@@ -204,7 +204,6 @@ export function button(label, { tone = 'ghost', onClick, disabled = false, title
     className: `${cls} rw-btn ${className}`.trim(),
     type,
     title,
-    'aria-label': title || label,
   }, label);
   if (disabled) {
     el.disabled = true;
