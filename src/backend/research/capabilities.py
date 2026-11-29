@@ -52,7 +52,7 @@ CAPABILITY_NAMES: Tuple[str, ...] = (
     "skills",
     "code_execution",
     "browser_agent",
-    "chart_generation",
+    "data_notes",
 )
 
 _ADMIN_ROLES = frozenset({"admin"})
@@ -669,26 +669,22 @@ async def _check_browser_agent() -> CapabilityInfo:
     )
 
 
-async def _check_chart_generation() -> CapabilityInfo:
-    enabled = bool(getattr(settings, "ENABLE_VERIFIED_CHARTS", False))
-    module_ok, module_err = _module_state("src.backend.research.chart_service")
-    detail = {"config_enabled": enabled, "module_ok": module_ok, "matplotlib": _spec_state("matplotlib")[0]}
-    if not enabled or not module_ok:
+async def _check_data_notes() -> CapabilityInfo:
+    module_ok, module_err = _module_state("src.backend.research.data_note_service")
+    detail = {"module_ok": module_ok, "renderer": "client-svg"}
+    if not module_ok:
         return _info(
-            "chart_generation",
+            "data_notes",
             CapabilityStatus.DISABLED,
-            reason=(
-                "图表生成未开放（FR-13/T22）：需先通过数据数值、单位与显示范围校验，"
-                "并显式打开 ENABLE_VERIFIED_CHARTS。"
-            ),
-            granularity="chart（未开放）",
+            reason="数据笺模块不可导入，请检查后端安装。",
+            granularity="data-note（不可用）",
             detail={**detail, "module_error": module_err or None},
         )
     return _info(
-        "chart_generation",
+        "data_notes",
         CapabilityStatus.READY,
-        reason="图表生成开关与确定性校验模块均已就绪；仅接受受授权数据版本与显式列映射。",
-        granularity="chart",
+        reason="数据笺只做表格抽取、数值校验与摘要；图形由浏览器以 SVG 绘制，服务端不渲染位图。",
+        granularity="data-note",
         detail=detail,
     )
 
@@ -756,7 +752,7 @@ async def build_capabilities(
     capabilities.append(await _safe("skills", _check_skills(db)))
     capabilities.append(await _safe("code_execution", _check_code_execution(db, user_id)))
     capabilities.append(await _safe("browser_agent", _check_browser_agent()))
-    capabilities.append(await _safe("chart_generation", _check_chart_generation()))
+    capabilities.append(await _safe("data_notes", _check_data_notes()))
 
     return CapabilityResponse(
         schema_version="1.0",

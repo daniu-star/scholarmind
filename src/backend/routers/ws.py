@@ -121,7 +121,6 @@ async def websocket_chat(
         # DB 模式：使用 session factory 创建独立的 session
         from ..db.repository.conversation import ConversationRepository
         from ..db.repository.skill import SkillRepository
-        from ..db.repository.chart import ChartRepository
         from ..services.skills_service import SkillsService
 
         async with session_factory() as db:
@@ -131,7 +130,6 @@ async def websocket_chat(
                 model=settings.DEEPSEEK_MODEL,
                 conversation_repo=ConversationRepository(db),
                 skills_service=SkillsService(repository=SkillRepository(db)),
-                chart_repo=ChartRepository(db),
             )
             stream = StreamService(
                 websocket, agent_service, user_id=token_user_id, db=db

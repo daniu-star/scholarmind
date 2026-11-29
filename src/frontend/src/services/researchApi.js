@@ -209,14 +209,9 @@ export function getExportUrl(artifactId) {
   return `${RESEARCH}/artifacts/${encodeURIComponent(artifactId)}/download`;
 }
 
-// T22：在已授权文档版本的数值表上出图；校验信息随成果返回，前端不自行算数。
-export function createChart(payload) {
-  return api.post(`${RESEARCH}/charts`, payload);
-}
-
-// 图表要放进 <img>，但不能把 Bearer token 拼进 URL；取回 blob 再转 object URL。
-export function fetchArtifactBlob(artifactId) {
-  return downloadWithAuth(artifactId, { save: false });
+// 架构 V2：服务端只出「数」。数据笺不产生二进制，直接返回列/行/值域/摘要。
+export function createDataNote(payload) {
+  return api.post(`${RESEARCH}/data-notes`, payload);
 }
 
 function filenameFromDisposition(header, fallback) {

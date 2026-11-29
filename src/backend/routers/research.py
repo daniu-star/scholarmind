@@ -398,22 +398,21 @@ class ApplyRequest(BaseModel):
     hunk_ids: List[str] = Field(default_factory=list, max_length=500)
 
 
-class ChartRequest(BaseModel):
-    """POST /research/charts 请求体（T22）。
+class DataNoteRequest(BaseModel):
+    """POST /research/data-notes 请求体（V2，取代 T22 图表）。
 
-    数据只能来自已授权文档版本的表格（Markdown 管道表/CSV 块），不接受客户端直接传数，
-    避免"图表看起来对、数据其实编造"。
+    数据只能来自已授权文档版本的表格（Markdown 管道表/CSV 块），不接受客户端直接传数；
+    服务端只返回校验后的数值与摘要，图形由浏览器绘制（不产生任何位图）。
     """
 
     model_config = ConfigDict(extra="forbid")
 
     project_id: str = Field(min_length=1, max_length=128)
     document_version_id: str = Field(min_length=1, max_length=128)
-    chart_type: str = Field(min_length=1, max_length=32)
-    x_column: str = Field(min_length=1, max_length=128)
-    y_columns: list[str] = Field(min_length=1, max_length=8)
-    title: Optional[str] = Field(default=None, max_length=200)
     table_index: int = Field(default=0, ge=0, le=50)
+    x_column: Optional[str] = Field(default=None, max_length=128)
+    y_columns: Optional[list[str]] = Field(default=None, max_length=8)
+    max_rows: int = Field(default=200, ge=1, le=1000)
 
 
 class ExportRequest(BaseModel):
@@ -1112,39 +1111,34 @@ async def download_artifact(
     )
 
 
-# ── 真实数据图表（T22 / FR-13 / AT-055）─────────────────────────────
+# ── 数据笺（V2：服务端只出数，客户端出画）────────────────────────────
 
 
-@router.post("/charts", status_code=status.HTTP_201_CREATED)
-async def create_chart(
-    payload: ChartRequest,
+@router.post("/data-notes")
+async def create_data_note(
+    payload: DataNoteRequest,
     user_id: int = Depends(require_research_user),
     db: AsyncSession = Depends(get_db),
 ) -> Dict[str, Any]:
-    """从已授权文档版本的表格数据生成图表。
+    """从已授权文档版本的表格抽取数据笺。
 
-    能力关闭时返回 503 ``CHART_CAPABILITY_DISABLED``，渲染失败返回 500
-    ``CHART_RENDER_FAILED``；**不会**回退成"图表生成失败"占位图，也不改写数据。
+    只读：不落 Artifact、不产生图片、不写任务事件。非数值单元格返回 422
+    ``NOTE_NON_NUMERIC``；没有可用表返回 422 ``NOTE_NO_TABLE``；越权一律 404。
     """
-    chart_type = payload.chart_type.strip().lower()
-    columns = [item.strip() for item in payload.y_columns if item and item.strip()]
-    artifact = await _service_call(
-        "chart_service",
-        "create_chart",
+    note = await _service_call(
+        "data_note_service",
+        "create_data_note",
         db,
         _actor(user_id),
         project_id=payload.project_id,
         document_version_id=payload.document_version_id,
-        chart_type=chart_type,
-        x_column=payload.x_column.strip(),
-        y_columns=columns,
-        title=(payload.title or "").strip() or None,
         table_index=int(payload.table_index),
+        x_column=payload.x_column,
+        y_columns=payload.y_columns,
+        max_rows=int(payload.max_rows),
     )
     await _commit(db)
-    ref = _artifact_ref(artifact)
-    ref["download_url"] = f"/api/v1/research/artifacts/{ref['id']}/download"
-    return ref
+    return note
 
 
 # ── 修改应用与导出 ──────────────────────────────────────────────────

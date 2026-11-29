@@ -5,6 +5,7 @@ import { state } from '../app/store.js';
 import { navigateTo } from '../app/router.js';
 import { showToast, showConfirmDialog } from '../components/ConfirmDialog.js';
 import { iconArrowLeft, iconRefresh, iconDownload } from '../utils/icons.js';
+import { PoetryScene, STAGE_POEMS } from '../components/research/PoetryScene.js';
 import {
   getCapabilities,
   listProjects,
@@ -24,8 +25,7 @@ import {
   getRevisionProposal,
   exportArtifact,
   downloadArtifact,
-  createChart,
-  fetchArtifactBlob,
+  createDataNote,
   getDocumentBlocks,
   newIdempotencyKey,
 } from '../services/researchApi.js';
@@ -52,7 +52,7 @@ import { TaskStream } from '../components/research/TaskStream.js';
 import { DiagnosisReport } from '../components/research/DiagnosisReport.js';
 import { FindingCard } from '../components/research/FindingCard.js';
 import { RevisionDiff } from '../components/research/RevisionDiff.js';
-import { ChartPanel } from '../components/research/ChartPanel.js';
+import { DataNotePanel } from '../components/research/DataNotePanel.js';
 
 const DIMENSIONS = ['argument', 'method', 'evidence', 'expression', 'format'];
 const PRESERVE = ['numbers', 'dates', 'names', 'direct_quotes', 'citations'];
@@ -108,8 +108,8 @@ const s = {
   exporting: false,
   exportError: null,
   exportResult: null,
-  chart: {
-    values: { chartType: 'gradient_area', xColumn: '', yColumns: '', title: '', tableIndex: 0 },
+  note: {
+    values: { xColumn: '', yColumns: '', tableIndex: 0 },
     columns: [],
     tableCount: 0,
     tableVersionId: null,
@@ -119,14 +119,13 @@ const s = {
     loading: false,
     error: null,
     result: null,
-    blobUrl: null,
   },
   importingLegacy: false,
 };
 
 let taskStream = null;
 let els = {};
-let chartSignature = '';
+let noteSignature = '';
 let styleInjected = false;
 
 // ── 样式（仅本页作用域；rw- 前缀） ──────────────────────────────────
@@ -301,9 +300,8 @@ function injectStyles() {
 .rw-hunk-pick-item { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--rw-border, #e5e5e5); border-radius: 8px; }
 .rw-hunk-pick-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .rw-hunk-check { margin-top: 3px; }
-.rw-chart-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px 14px; }
-.rw-chart-result { display: flex; flex-direction: column; gap: 12px; }
-.rw-chart-image { width: 100%; max-width: 760px; border: 1px solid var(--border); border-radius: 10px; background: #fff; }
+.note-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px 14px; }
+.note-actions { display: flex; gap: 8px; margin-top: 12px; }
 .rw-diff-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .rw-diff { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; background: var(--bg-input); display: flex; flex-direction: column; gap: 6px; }
 .rw-diff-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -1189,6 +1187,18 @@ function renderStepper() {
       els.stepper.appendChild(createElement('span', { className: 'rw-step-sep' }, '→'));
     }
   });
+  renderPoem(active);
+}
+
+let poemKey = '';
+
+// 诗笺随阶段切换；key 未变时不重建，避免任务事件触发的高频 sync 打断阅读。
+function renderPoem(step) {
+  if (!els.poem) return;
+  const poem = STAGE_POEMS[step] || STAGE_POEMS[0];
+  if (poemKey === poem.key && els.poem.childElementCount) return;
+  poemKey = poem.key;
+  els.poem.replaceChildren(PoetryScene({ stageIndex: step, stageKey: poem.key }));
 }
 
 function renderHeader() {
@@ -1553,7 +1563,7 @@ function sync() {
   renderScope();
   renderDiagnosis();
   syncExport();
-  syncChart();
+  syncNote();
   // 顶层状态：未登录 / 加载 / 错误 覆盖整个工作区
   const showMain = s.status === 'ready';
   els.workspace.hidden = !showMain;
@@ -1627,7 +1637,7 @@ function _parseTables(blocks) {
     );
     const numeric = numericColumns.every(Boolean);
     // bar/line 允许第一列是分类文本，但至少要有一个数值列可作 y 轴。
-    const chartable =
+    const noteable =
       table.rows.length > 0 &&
       table.header.length >= 2 &&
       numericColumns.slice(1).some(Boolean);
@@ -1635,7 +1645,7 @@ function _parseTables(blocks) {
       index,
       columns: table.header,
       numeric,
-      chartable,
+      noteable,
       numericColumns,
       rows: table.rows.length,
     };
@@ -1648,35 +1658,35 @@ function _tableStats(blocks) {
 }
 
 // 切换表格时同步列名与默认列映射（保留用户已选的具体列则不动）。
-function applyChartTable(table) {
+function applyNoteTable(table) {
   if (!table) return;
-  s.chart.tableIndex = table.index;
-  s.chart.values.tableIndex = table.index;
-  s.chart.columns = table.columns;
+  s.note.tableIndex = table.index;
+  s.note.values.tableIndex = table.index;
+  s.note.columns = table.columns;
   const columns = table.columns || [];
   if (columns.length) {
     const x = columns[0];
     // 优先把数值列填进 y 轴：分类表的第一列往往是文本标签，直接送后端会 422。
     const numericY = columns.slice(1).filter((_, offset) => table.numericColumns?.[offset + 1]);
     const y = (numericY.length ? numericY : columns.slice(1)).slice(0, 2).join(',');
-    s.chart.values.xColumn = x;
-    s.chart.values.yColumns = y;
+    s.note.values.xColumn = x;
+    s.note.values.yColumns = y;
   }
 }
 
-async function ensureChartTable(force = false) {
+async function ensureNoteTable(force = false) {
   const versionId = currentVersionId();
   const doc = selectedDoc();
   if (!doc || !versionId) {
-    s.chart.columns = [];
-    s.chart.tableCount = 0;
-    s.chart.tableVersionId = null;
+    s.note.columns = [];
+    s.note.tableCount = 0;
+    s.note.tableVersionId = null;
     return;
   }
-  if (!force && s.chart.tableVersionId === versionId) return;
-  s.chart.tableVersionId = versionId;
-  s.chart.tableLoading = true;
-  s.chart.tableError = null;
+  if (!force && s.note.tableVersionId === versionId) return;
+  s.note.tableVersionId = versionId;
+  s.note.tableLoading = true;
+  s.note.tableError = null;
   try {
     // 端点 limit 上限 100（_MAX_LIMIT）；表格可能在较后位置，最多翻 3 页找表。
     let items = [];
@@ -1689,146 +1699,124 @@ async function ensureChartTable(force = false) {
       if (!cursor) break;
     }
     const { tables, options } = _tableStats(items);
-    s.chart.tableOptions = options;
-    s.chart.tableCount = tables;
+    s.note.tableOptions = options;
+    s.note.tableCount = tables;
     const preferred =
       options.find((item) => item.numeric) ||
-      options.find((item) => item.chartable) ||
+      options.find((item) => item.noteable) ||
       options[0] ||
       null;
     if (preferred) {
-      applyChartTable(preferred);
+      applyNoteTable(preferred);
     } else {
-      s.chart.columns = [];
-      s.chart.values.tableIndex = 0;
-      s.chart.values.xColumn = '';
-      s.chart.values.yColumns = '';
+      s.note.columns = [];
+      s.note.values.tableIndex = 0;
+      s.note.values.xColumn = '';
+      s.note.values.yColumns = '';
     }
   } catch (err) {
-    s.chart.tableError = err?.message || '读取文档块失败';
+    s.note.tableError = err?.message || '读取文档块失败';
   } finally {
-    s.chart.tableLoading = false;
-    syncChart();
+    s.note.tableLoading = false;
+    syncNote();
   }
 }
 
-function renderChartImpl() {
-  if (!els.chart) return;
-  if (s.project && currentVersionId()) {
-    ensureChartTable();
-  }
-  const gateResult = gate(['chart_generation']);
+function renderNoteImpl() {
+  if (!els.note) return;
+  const gateResult = gate(['data_notes']);
   let disabledReason = '';
   if (!gateResult.ok) {
-    disabledReason = gateText(gateResult) || '图表能力当前不可用。';
+    disabledReason = gateText(gateResult) || '数据笺能力当前不可用。';
   } else if (!s.project) {
     disabledReason = '先打开一个项目。';
   } else if (!currentVersionId()) {
     disabledReason = '先上传并选定一个文档版本。';
-  } else if (s.chart.tableLoading) {
+  } else if (s.note.tableLoading) {
     disabledReason = '正在读取文档中的表格…';
-  } else if (s.chart.tableError) {
-    disabledReason = s.chart.tableError;
+  } else if (s.note.tableError) {
+    disabledReason = s.note.tableError;
   }
   // 任务事件会频繁触发 sync()；签名未变时不重建面板，避免输入焦点被抢走。
   const signature = [
     s.project?.id || '',
     currentVersionId() || '',
     disabledReason,
-    s.chart.columns.join(','),
-    s.chart.tableCount,
-    s.chart.loading ? '1' : '0',
-    s.chart.error || '',
-    s.chart.result?.artifactId || '',
-    s.chart.values.tableIndex,
-    s.chart.values.chartType,
-    s.chart.values.xColumn,
-    s.chart.values.yColumns,
-    s.chart.values.title,
+    s.note.columns.join(','),
+    s.note.tableCount,
+    s.note.loading ? '1' : '0',
+    s.note.error || '',
+    s.note.result?.data_digest || '',
+    s.note.values.tableIndex,
+    s.note.values.xColumn,
+    s.note.values.yColumns,
   ].join('|');
-  if (signature === chartSignature && els.chart.childElementCount) return;
-  chartSignature = signature;
-  els.chart.replaceChildren(
-    ChartPanel({
-      columns: s.chart.columns,
-      tables: s.chart.tableOptions,
-      tableCount: s.chart.tableCount,
+  if (signature === noteSignature && els.note.childElementCount) return;
+  noteSignature = signature;
+  els.note.replaceChildren(
+    DataNotePanel({
+      columns: s.note.columns,
+      tables: s.note.tableOptions,
+      tableCount: s.note.tableCount,
       disabledReason,
-      values: s.chart.values,
-      result: s.chart.result,
-      error: s.chart.error || '',
-      loading: s.chart.loading,
+      values: s.note.values,
+      result: s.note.result,
+      error: s.note.error || '',
+      loading: s.note.loading,
       onChange: (patch) => {
         if (patch.tableIndex !== undefined) {
-          const table = (s.chart.tableOptions || []).find(
+          const table = (s.note.tableOptions || []).find(
             (item) => item.index === Number(patch.tableIndex)
           );
-          if (table) applyChartTable(table);
-          s.chart.result = null;
-          syncChart();
+          if (table) applyNoteTable(table);
+          s.note.result = null;
+          syncNote();
           return;
         }
-        s.chart.values = { ...s.chart.values, ...patch };
-        if (patch.chartType) s.chart.result = null;
+        s.note.values = { ...s.note.values, ...patch };
       },
-      onGenerate: () => handleChart(),
+      onGenerate: () => handleNote(),
     })
   );
 }
 
-function syncChart() {
+function syncNote() {
   try {
-    renderChartImpl();
+    renderNoteImpl();
   } catch (err) {
-    // 图表面板渲染失败不得拖垮整个工作区（其余步骤照常可用）
-    console.error('chart panel render failed', err);
+    // 数据笺渲染失败不得拖垮整个工作区（其余步骤照常可用）
+    console.error('data note panel render failed', err);
   }
 }
 
-async function handleChart() {
+async function handleNote() {
   const versionId = currentVersionId();
   if (!s.project || !versionId) return;
-  const values = s.chart.values;
+  const values = s.note.values;
   const yColumns = String(values.yColumns || '')
     .split(',')
     .map((item) => item.trim())
     .filter(Boolean)
     .slice(0, 8);
-  if (!values.xColumn || !yColumns.length) {
-    s.chart.error = '请先填写横轴与至少一个纵轴列名。';
-    syncChart();
-    return;
-  }
-  s.chart.loading = true;
-  s.chart.error = null;
-  syncChart();
+  s.note.loading = true;
+  s.note.error = null;
+  syncNote();
   try {
-    const artifact = await createChart({
+    // 服务端只回数据与校验；图形在浏览器内以 SVG 绘制，不再取回图片。
+    const note = await createDataNote({
       project_id: s.project.id,
       document_version_id: versionId,
-      chart_type: values.chartType,
-      x_column: values.xColumn,
-      y_columns: yColumns,
-      title: values.title ? values.title : null,
+      x_column: values.xColumn ? values.xColumn : null,
+      y_columns: yColumns.length ? yColumns : null,
       table_index: Number(values.tableIndex || 0),
     });
-    const { blob, filename } = await fetchArtifactBlob(artifact.id);
-    if (s.chart.blobUrl) URL.revokeObjectURL(s.chart.blobUrl);
-    const blobUrl = URL.createObjectURL(blob);
-    s.chart.blobUrl = blobUrl;
-    s.chart.result = {
-      artifactId: artifact.id,
-      validation: artifact.validation || {},
-      filename,
-      bytes: blob.size,
-      blobUrl,
-    };
+    s.note.result = note;
   } catch (err) {
-    s.chart.error = err?.message || '图表生成失败';
-    s.chart.result = null;
+    s.note.error = err?.message || '数据笺生成失败';
+    s.note.result = null;
   } finally {
-    s.chart.loading = false;
-    syncChart();
+    s.note.loading = false;
+    syncNote();
   }
 }
 
@@ -2003,6 +1991,10 @@ export function ResearchWorkspace() {
   const main = createElement('div', { className: 'rw-main' });
   const stepper = createElement('div', { className: 'rw-stepper', 'aria-label': '流程进度' });
   main.appendChild(stepper);
+
+  // 诗配画：每个阶段一句古诗 + 内联 SVG 水墨小景（不请求图片资源）
+  const poemWrap = createElement('div', { className: 'rw-poem' });
+  main.appendChild(poemWrap);
 
   const emptyHint = createElement('div', { className: 'rw-card' });
   emptyHint.appendChild(createElement('div', { className: 'rw-card-body' }));
@@ -2191,8 +2183,8 @@ export function ResearchWorkspace() {
 
 
   // 图表（T22）：只对当前版本的数值表出图；能力关闭时只解释原因，不出占位图
-  const chartWrap = createElement('div');
-  mainCards.appendChild(chartWrap);
+  const noteWrap = createElement('div');
+  mainCards.appendChild(noteWrap);
   main.appendChild(mainCards);
   layout.appendChild(side);
   layout.appendChild(main);
@@ -2205,6 +2197,7 @@ export function ResearchWorkspace() {
     stateLayer,
     workspace,
     stepper,
+    poem: poemWrap,
     emptyHint,
     mainCards,
     projects: projectsWrap,
@@ -2216,7 +2209,7 @@ export function ResearchWorkspace() {
     startReviewBtn,
     findings: findingsBody,
     proposal: proposalWrap,
-    chart: chartWrap,
+    note: noteWrap,
     exportBox,
     exportBtn,
     exportFormat,
@@ -2233,15 +2226,14 @@ export function ResearchWorkspace() {
   renderStepper();
   renderScope();
   syncExport();
-  syncChart();
+  syncNote();
   sync();
 
   // 首次渲染后再拉数据（构建期不发生任何网络请求）
   Promise.resolve().then(() => bootstrap());
 
   page._cleanup = () => {
-    stopStream({ silent: true });    if (s.chart.blobUrl) URL.revokeObjectURL(s.chart.blobUrl);
-    s.chart.blobUrl = null;
+    stopStream({ silent: true });
 
     if (s.reconnectTimer) clearTimeout(s.reconnectTimer);
     s.reconnectTimer = null;

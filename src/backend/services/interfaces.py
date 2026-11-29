@@ -7,7 +7,7 @@ ScholarMind 服务层接口抽象（ABC协议）
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import Any, AsyncGenerator, Optional
+from typing import AsyncGenerator, Optional
 
 
 class IAgentService(ABC):
@@ -87,29 +87,6 @@ class ICNKIService(ABC):
     @abstractmethod
     async def close(self) -> None:
         """关闭连接和资源"""
-        ...
-
-
-class IChartService(ABC):
-    """图表生成服务接口
-
-    实现模块：services.chart_service
-    """
-
-    @abstractmethod
-    def generate_chart(
-        self,
-        chart_type: str,
-        data: Any,
-        title: str = "学术研究图表",
-        x_label: str = "",
-        y_label: str = "",
-        width: int = 1200,
-        height: int = 800,
-        dpi: int = 300,
-        **kwargs,
-    ) -> bytes:
-        """生成学术图表，返回PNG字节数据"""
         ...
 
 

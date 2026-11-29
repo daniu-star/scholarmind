@@ -1,4 +1,4 @@
-"""真实数据图表的表格来源（T22 / R2_INTERFACE_SPEC §2.1）。
+"""数据笺的表格来源（V2 / 取代 T22 图表链路）。
 
 本模块只做三件事，且全部可复现：
 
@@ -6,7 +6,7 @@
    以及紧邻的裸 CSV 行（连续、字段数一致、表头为文本）。
 2. 把整张表转换成 :class:`TableData`：所有列都是有限浮点数，不插值、不丢行、
    不猜列类型；任何一格不是数值就整体失败。
-3. 按调用方给定的显式列映射裁剪出 x/y 子表。
+3. 按调用方给定的显式列映射裁剪出 (x, *y) 子表。
 
 解析失败一律抛 ``ResearchAPIError``（422/413），绝不返回“部分数据”或占位表。
 """
@@ -55,7 +55,7 @@ class TableData:
             return self.columns.index(name)
         except ValueError:
             raise invalid(
-                "CHART_UNKNOWN_COLUMN",
+                "NOTE_UNKNOWN_COLUMN",
                 f"未知列：{name}",
                 {"unknown": [name], "available": list(self.columns)},
             ) from None
@@ -83,7 +83,7 @@ class SeriesTable:
             return self.y_columns.index(name) + 1
         except ValueError:
             raise invalid(
-                "CHART_UNKNOWN_COLUMN",
+                "NOTE_UNKNOWN_COLUMN",
                 f"未知列：{name}",
                 {"unknown": [name], "available": [self.x_name, *self.y_columns]},
             ) from None
@@ -365,19 +365,19 @@ async def _resolve_candidate(
         index = -1
     if index < 0:
         raise invalid(
-            "CHART_NO_TABLE",
+            "NOTE_NO_TABLE",
             f"表格序号非法：{table_index!r}。",
             {"table_index": table_index, "tables_found": len(candidates)},
         )
     if not candidates:
         raise invalid(
-            "CHART_NO_TABLE",
+            "NOTE_NO_TABLE",
             "文档版本中没有可用数据表（需 Markdown 管道表或 CSV 块）。",
             {"document_version_id": version.id, "tables_found": 0},
         )
     if index >= len(candidates):
         raise invalid(
-            "CHART_NO_TABLE",
+            "NOTE_NO_TABLE",
             f"表格序号 {index} 超出范围，该版本共有 {len(candidates)} 张表。",
             {"table_index": index, "tables_found": len(candidates)},
         )
@@ -385,13 +385,13 @@ async def _resolve_candidate(
     candidate = candidates[index]
     if candidate.malformed:
         raise invalid(
-            "CHART_TABLE_INVALID",
+            "NOTE_TABLE_INVALID",
             f"第 {index} 张表结构不合法：{candidate.malformed}",
             {"table_index": index, "line": candidate.start_line, "reason": candidate.malformed},
         )
     if not candidate.columns or not candidate.rows:
         raise invalid(
-            "CHART_EMPTY_DATA",
+            "NOTE_EMPTY_DATA",
             "选中的表格没有数据行，无法出图。",
             {"table_index": index, "columns": list(candidate.columns), "row_count": len(candidate.rows)},
         )
@@ -399,7 +399,7 @@ async def _resolve_candidate(
     max_rows = int(getattr(settings, "RESEARCH_CHART_MAX_ROWS", 5_000) or 0)
     if max_rows > 0 and len(candidate.rows) > max_rows:
         raise ResearchAPIError(
-            "CHART_TOO_MANY_ROWS",
+            "NOTE_TOO_MANY_ROWS",
             413,
             f"表格有 {len(candidate.rows)} 行，超过上限 {max_rows} 行；不支持静默丢行或抽样。",
             details={"table_index": index, "row_count": len(candidate.rows), "max_rows": max_rows},
@@ -432,7 +432,7 @@ async def load_table(
             if value is None:
                 column = candidate.columns[column_index]
                 raise invalid(
-                    "CHART_NON_NUMERIC",
+                    "NOTE_NON_NUMERIC",
                     f"第 {offset + 1} 行「{column}」列的值 {raw!r} 不是有限数值。",
                     {
                         "table_index": index,
@@ -475,7 +475,7 @@ async def load_series_table(
     text = version.text or ""
     if len(candidate.columns) < 2:
         raise invalid(
-            "CHART_TABLE_INVALID",
+            "NOTE_TABLE_INVALID",
             f"表格只有 {len(candidate.columns)} 列，至少需要 1 个分类 x 列与 1 个数值 y 列。",
             {"table_index": index, "columns": list(candidate.columns)},
         )
@@ -486,7 +486,7 @@ async def load_series_table(
         label = (raw_row[0] or "").strip()
         if not label:
             raise invalid(
-                "CHART_NON_NUMERIC",
+                "NOTE_NON_NUMERIC",
                 f"第 {offset + 1} 行的分类标签（「{candidate.columns[0]}」列）为空，无法作图。",
                 {
                     "table_index": index,
@@ -502,7 +502,7 @@ async def load_series_table(
             if value is None:
                 column = candidate.columns[column_index]
                 raise invalid(
-                    "CHART_NON_NUMERIC",
+                    "NOTE_NON_NUMERIC",
                     f"第 {offset + 1} 行「{column}」列的值 {raw!r} 不是有限数值。",
                     {
                         "table_index": index,
@@ -544,13 +544,13 @@ def select_columns(
     deduped_unknown = list(dict.fromkeys(unknown))
     if deduped_unknown:
         raise invalid(
-            "CHART_UNKNOWN_COLUMN",
+            "NOTE_UNKNOWN_COLUMN",
             f"未知列：{'、'.join(deduped_unknown)}",
             {"unknown": deduped_unknown, "available": available},
         )
     if not requested:
         raise invalid(
-            "CHART_TABLE_INVALID",
+            "NOTE_TABLE_INVALID",
             "至少需要一个 y 列才能定义图表的纵轴。",
             {"x_column": x_name, "available": available},
         )
@@ -564,14 +564,14 @@ def select_columns(
             plotted.append(name)
     if not plotted:
         raise invalid(
-            "CHART_TABLE_INVALID",
+            "NOTE_TABLE_INVALID",
             f"y 列去重后为空（x 列「{x_name}」不能作为唯一纵轴）。",
             {"x_column": x_name, "y_columns": requested, "available": available},
         )
 
     if not table.rows:
         raise invalid(
-            "CHART_EMPTY_DATA",
+            "NOTE_EMPTY_DATA",
             "选中的表格没有数据行，无法出图。",
             {"table_index": table.table_index, "columns": available},
         )
@@ -599,7 +599,7 @@ def select_series(
 
     if x_name != table.x_name:
         raise invalid(
-            "CHART_TABLE_INVALID",
+            "NOTE_TABLE_INVALID",
             f"基础图表（bar/line）的 x 列必须是表格第一列「{table.x_name}」，收到「{x_name}」。",
             {"x_column": x_name, "available": available},
         )
@@ -607,7 +607,7 @@ def select_series(
     unknown = [name for name in requested if name not in available]
     if unknown:
         raise invalid(
-            "CHART_UNKNOWN_COLUMN",
+            "NOTE_UNKNOWN_COLUMN",
             f"未知列：{'、'.join(unknown)}",
             {"unknown": unknown, "available": available},
         )
@@ -619,7 +619,7 @@ def select_series(
         plotted.append(name)
     if not plotted:
         raise invalid(
-            "CHART_TABLE_INVALID",
+            "NOTE_TABLE_INVALID",
             "至少需要一个数值 y 列才能定义图表的纵轴。",
             {"x_column": x_name, "available": available},
         )

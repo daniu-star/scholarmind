@@ -65,11 +65,6 @@ async def test_detect_skills():
     from ...services.agent_service import AgentService
     service = AgentService(api_key="test-key")
 
-    # 图表相关
-    reply = "我来为您生成一个和弦图"
-    skills = service._skills.detect_skills(reply, "生成图表")
-    assert "chart_generation" in skills
-
     # CNKI 相关
     reply = "建议您检索知网的文献"
     skills = service._skills.detect_skills(reply, "查找文献")

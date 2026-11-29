@@ -322,3 +322,9 @@ R1 记录的偏差「无 hunk 级采纳、只能整份采纳」已闭环：
 | E2E | **未覆盖**：替身模型不产出诊断项，浏览器链路无「有 findings 的提案」可勾选 | 如实标注，不用替身模型伪造 findings |
 
 计数：R2 收集 86（85 passed + 1 skipped），三套 537 passed + 1 skipped。
+
+> **架构 V2 变更（2026-11-29）**：AT-055（真实数据图表）由“部分覆盖”改为**主动下线**。
+> 依据 `docs/reports/ARCH_V2_POETRY.md`：服务端图片渲染使 `create_app()` 常驻 259.7 MB，
+> 在免费档 512 MB 上无法稳定跑研究任务。V2 以 `POST /research/data-notes`（只返回数，
+> 不产生二进制）取代 `POST /research/charts`，图形由浏览器内联 SVG 绘制；
+> `create_app()` 降至 134.4 MB。AT-055 不再是缺陷，而是产品决策，需在对外交付说明中标注。

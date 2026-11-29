@@ -602,7 +602,7 @@ def _parse_docx(data: bytes) -> ParsedDocument:
 # ── 数据文件（CSV / XLSX）：转成 Markdown 管道表 ──────────────────────
 #
 # 上传的 .csv / .xlsx 不当作“文档”抽段落，而是转成 Markdown 管道表写进版本
-# 正文：图表侧 ``chart_data_source`` 只认 Markdown 管道表与 CSV 块，这样
+# 正文：图表侧 ``table_source`` 只认 Markdown 管道表与 CSV 块，这样
 # 数据文件与正文里的表格走同一条已验证的读表路径，不需要新增契约。
 # 行数不在解析期截断（行上限由图表侧 ``RESEARCH_CHART_MAX_ROWS`` 判定 413），
 # 只有整篇码点仍受 ``MAX_CODEPOINTS`` 约束：超限时保留已解析部分并记
@@ -620,7 +620,7 @@ def _escape_table_cell(value: object) -> str:
     """单元格 → 单行 Markdown 管道表内容：竖线转义、换行压平、去首尾空白。
 
     反斜杠先转义成 ``\\\\``，这样单元格里原本的 ``\\|`` 不会被读表侧当成
-    “转义过的竖线”（:func:`chart_data_source._split_pipe_row` 会把 ``\\\\``
+    “转义过的竖线”（:func:`table_source._split_pipe_row` 会把 ``\\\\``
     还原成 ``\\``、``\\|`` 还原成 ``|``）。
     """
     text = "" if value is None else str(value)

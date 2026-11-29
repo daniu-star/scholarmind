@@ -7,13 +7,16 @@ FROM python:3.12-slim
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
-    PYTHONPATH=/app
+    PYTHONPATH=/app \
+    MALLOC_ARENA_MAX=2 \
+    PYTHONMALLOC=malloc
 
 WORKDIR /app
 
-# matplotlib renders headless (Agg); the CJK font keeps Chinese chart labels readable.
+# No image renderer in the image (architecture V2): charts were replaced by
+# client-side SVG, so matplotlib/pandas/scipy/fonts are intentionally absent.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl fonts-wqy-zenhei libgomp1 \
+    && apt-get install -y --no-install-recommends curl \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements-deploy.txt ./
