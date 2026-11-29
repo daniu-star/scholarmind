@@ -30,6 +30,10 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 VERCEL_JSON = REPO_ROOT / "vercel.json"
 STATUS_JS = REPO_ROOT / "api" / "platform-status.js"
+OUTPUT_CONFIG = REPO_ROOT / ".vercel" / "output" / "config.json"
+OUTPUT_STATUS = (
+    REPO_ROOT / ".vercel" / "output" / "functions" / "api" / "platform-status.func" / "api" / "platform-status.js"
+)
 ORIGIN_RE = re.compile(r"const DEFAULT_BACKEND_ORIGIN = '[^']*';")
 
 
@@ -66,9 +70,51 @@ def patch_status(path: Path, backend: str) -> str:
     return backend
 
 
+def patch_prebuilt(backend: str) -> list[str]:
+    """Rewrite the already-built Vercel output so only ``deploy --prebuilt`` is needed.
+
+    A full ``build:frontend`` + ``vc build --prod`` costs ~35 s. When only the tunnel
+    hostname changed, patching ``.vercel/output`` in place lets the watchdog deploy the
+    existing artifacts directly, cutting the public-API outage window roughly in half.
+    """
+    patched: list[str] = []
+    data = json.loads(OUTPUT_CONFIG.read_text(encoding="utf-8"))
+    for route in data.get("routes", []):
+        dest = str(route.get("dest", ""))
+        if dest.endswith("/api/$1") and dest.startswith(("http://", "https://")):
+            route["dest"] = f"{backend}/api/$1"
+            patched.append(str(OUTPUT_CONFIG))
+    if not patched:
+        for rewrite in data.get("rewrites", []):
+            if str(rewrite.get("source", "")).startswith("/api/"):
+                rewrite["destination"] = f"{backend}/api/$1"
+                patched.append(str(OUTPUT_CONFIG))
+                break
+    if not patched:
+        raise SystemExit(".vercel/output/config.json 里没有找到 /api/* 的转发规则")
+    OUTPUT_CONFIG.write_text(
+        json.dumps(data, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+
+    source = OUTPUT_STATUS.read_text(encoding="utf-8")
+    if not ORIGIN_RE.search(source):
+        raise SystemExit("prebuilt platform-status.js 里没有找到 DEFAULT_BACKEND_ORIGIN")
+    updated = ORIGIN_RE.sub(f"const DEFAULT_BACKEND_ORIGIN = '{backend}';", source, count=1)
+    OUTPUT_STATUS.write_bytes(updated.replace("\r\n", "\n").encode("utf-8"))
+    patched.append(str(OUTPUT_STATUS))
+    return patched
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="把 Vercel 前端的 API 指向新的后端地址")
     parser.add_argument("backend", help="后端基地址，例如 https://xxx.trycloudflare.com")
+    parser.add_argument(
+        "--prebuilt",
+        action="store_true",
+        help="同时改写 .vercel/output，使它可直接 deploy --prebuilt（跳过重新构建）",
+    )
     args = parser.parse_args(argv)
 
     backend = normalize(args.backend)
@@ -77,7 +123,12 @@ def main(argv: list[str] | None = None) -> int:
 
     print(f"vercel.json rewrite -> {rewrite}")
     print(f"platform-status origin -> {origin}")
-    print("下一步：npm run build:frontend && vc build --prod && vc deploy --prebuilt --prod --yes")
+    if args.prebuilt:
+        for path in patch_prebuilt(backend):
+            print(f"prebuilt patched -> {path}")
+        print("下一步：vc deploy --prebuilt --prod --yes")
+    else:
+        print("下一步：npm run build:frontend && vc build --prod && vc deploy --prebuilt --prod --yes")
     return 0
 
 

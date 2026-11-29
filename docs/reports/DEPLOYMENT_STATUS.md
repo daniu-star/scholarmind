@@ -142,3 +142,86 @@ curl -s https://www.quannengyanjiu.cn/api/platform-status
 - 后端跑在本机：**电脑关机/断网即不可用**；隧道地址重启会变，需要重新部署前端。
 - 数据是单文件 SQLite（`src/backend/data/scholarmind_orm.db`），无备份机制。
 - Vercel 项目未接 Git 集成，部署仍靠 CLI；CI（mypy/test/research-gate）仍红灯，属既有问题。
+
+## 8. Windows 服务化 + 常驻隧道 + 看门狗（2026-11-29）
+
+### 8.1 目标与选型
+
+m08838 提的问题「后端部署在我这上面的方法，因为这样子会导致整个服务非常不稳定」拆成四个不稳定源：快速隧道换域名、WSL interop 环境漂移、休眠/断电无自愈、SQLite 单写者无备份。选定 **A 方案：Windows 服务化 + 常驻隧道 + 自动重新部署**。
+
+### 8.2 进程结构
+
+| 层 | 单元 | 作用 |
+| --- | --- | --- |
+| Windows | NSSM `ScholarmindBackend` | `C:\smapp\.venv\Scripts\python.exe -m uvicorn src.backend.app:create_app --factory --host 127.0.0.1 --port 8020`，AppDirectory `C:\smapp`（指向仓库的 ASCII junction，规避中文路径在提权脚本里的编码问题），`AppExit Default Restart` |
+| WSL | `scholarmind-forward.service` | `scripts/tcp_forward.py` 监听 `0.0.0.0:8021` → `127.0.0.1:8020`（WSL2 非 mirrored，WSL 访问不到 Windows loopback） |
+| WSL | `scholarmind-serveo.service` | Windows OpenSSH 经 interop：`ssh.exe -o ExitOnForwardFailure=yes -R 80:127.0.0.1:8020 serveo.net`（interop 下 `127.0.0.1` 就是 Windows 本机，绕开 WSL 网关），`Restart=always`，日志 `/mnt/c/vtmp/logs/serveo.log` |
+| WSL | `scholarmind-restart-tunnel.timer` | 每 20 s 轮询 `C:/smapp/tmp/restart-tunnel.trigger`，存在则重启 serveo 单元（`/mnt/c` 是 drvfs，`systemd.path` 拿不到 inotify 事件） |
+| WSL | `scholarmind-watchdog.service` | `scripts/local_watchdog.py`，10 s 快轮询 URL、120 s 慢轮询健康，`Restart=always` |
+
+关键约束：**Cloudflare 快速隧道在本机不可用**。本机透明代理把 `*.trycloudflare.com` 与 `region*.v2.argotunnel.com` 解析成 `198.18.x` 假 IP，用 DoH 真实边缘 IP（198.41.192.77/47/57/27、198.41.200.113/53/43/233）写进 `/etc/hosts` 后 TCP 7844 可连但 TLS 握手一律 EOF —— 边缘 TLS 被中间设备拦截，无法绕过。因此公网入口改用 **serveo SSH 反代**。
+
+### 8.3 watchdog 行为（`scripts/local_watchdog.py`）
+
+- `probe(url)`：`curl.exe --resolve <host>:443:37.27.37.254 https://<host>/api/v1/health` 期望 200（本机 DNS 对 serveo 域名同样给假 IP，必须 pin 真实 IP `37.27.37.254`）。
+- `current_tunnel_url()`：从 `C:/vtmp/logs/serveo.log` 提取所有 URL，**从新到旧逐个 probe**，返回第一个活着的（早期版本取「日志最后一个 URL」会误选已死域名）。
+- 快轮询（`WATCHDOG_FAST_SECONDS=10`）：只读隧道日志取最新 URL，与状态文件比对，变化即 `republish()`，不再等慢轮询；慢轮询（`WATCHDOG_INTERVAL_SECONDS=120`）做本地健康与死隧道判定。
+- URL 变化 → `republish()` 两级路径：**快路径** `point_backend.py <url> --prebuilt`（同时改写 `vercel.json`、`api/platform-status.js` 与已构建的 `.vercel/output/config.json` 的 `routes[].dest`、`.vercel/output/functions/api/platform-status.func/api/platform-status.js`）→ 直接 `deploy --prebuilt --prod --yes`（省掉 vite 与 `vc build` 约 30 s）；校验公网失败则回落 **完整重建**（`npm run build:frontend` → `vc build --prod` → `deploy`）。
+- 本地健康连续 2 次失败 → `sc.exe stop/start ScholarmindBackend`；日志无活 URL 达 `TUNNEL_DEAD_LIMIT=2` → 写 `tmp/restart-tunnel.trigger`，由 WSL timer 消费并重启 serveo 单元（watchdog 自身跑在 WSL interop 里，嵌套 `wsl.exe` 会 `E_ACCESSDENIED`）。
+- 状态落盘 `tmp/watchdog-state.json`（`tmp/` 已 gitignore）。**踩坑**：`C:\vtmp\wd` 对 WSL-interop 的 Windows python 不可写（`PermissionError` 即使 `Everyone:(F)`），而 `C:\smapp\...` 可写；`bash` 在服务环境解析到 `C:\Windows\System32\bash.exe`（WSL）会使 `vc.sh` 报 `E_ACCESSDENIED`，必须 pin `C:/Program Files/Git/bin/bash.exe`。
+
+### 8.4 已知限制
+
+- serveo 免费隧道约每 10–15 分钟被对端断开一次（`Port forwarding for ... expired` / `Connection to serveo.net closed by remote host.`），重连后域名变化 → 一轮 `republish` 期间公网 `/api/*` 返回 502。实测（完整重建路径）窗口约 35–40 s；`--prebuilt` 快路径预期再省 ~30 s，但 2026-11-29 03:2x 因 Vercel CLI 凭据过期未能现场验证。
+- 彻底消除窗口需固定域名：在 <https://console.serveo.net/ssh/keys?add=...> 用 Google/GitHub 登录注册公钥 `/c/vtmp/id_sm.pub`，之后 `ssh -R scholarmind:80:...` 得 `scholarmind.serveo.net` 永久子域；或把后端迁到云主机。
+- 后端仍在本机：关机/断网即不可用；SQLite 单文件无备份。
+
+### 8.5 2026-11-29 03:2x Vercel CLI 凭据过期（当前阻塞）
+
+- 现象：watchdog 的 `vc deploy --prebuilt --prod --yes` 连续失败，日志先是 `Not able to create ~\AppData\Roaming\com.vercel.cli\Data\auth.json (operation not permitted)`，随后 `The value of "err" is out of range. It must be a negative integer. Received 1`。
+- 根因：Vercel 访问令牌过期（`api.vercel.com/v2/user` 返回 `{"code":"forbidden","invalidToken":true}`），CLI 判定无效后**删除了 `auth.json`**；备份 `/c/vtmp/auth.json.bak` 里的 refresh token 也已被轮换作废（`invalid_grant`）。无凭据即无法部署，自动重新部署链路停摆 → 公网 rewrite 仍指向已断的旧隧道，`/api/platform-status` 持续 502。
+- 恢复：`bash /c/vtmp/vc.sh login` 走设备码流程（打印 `https://vercel.com/oauth/device?user_code=...`，在浏览器确认即可），CLI 会重建 `auth.json`；随后 watchdog 下一轮自动 republish。若要在无人值守下长期稳定，建议在 Vercel 项目上改用 **Git 集成**或定期人工续期，避免再次静默失效。
+- 实际恢复（2026-11-29 09:33）：设备码登录成功 → `point_backend.py --prebuilt` rc=0 → `vc deploy --prebuilt` rc=0 → 13 s 内 `platform-status` 回到 `ok`；公网 `POST /api/v1/auth/login` 200、`GET /api/v1/research/projects` 200（3 个项目）。**快路径实测从「隧道换域名」到「公网恢复」约 14 s**（`01:33:29` → `01:33:42`），此前完整重建约 45 s。
+- 教训：设备码有效期约 15 分钟，跨夜未确认会失效并让 CLI 退出（`Logged in` 永不出现）；确认后 CLI 会自行写入 `auth.json`，watchdog 的 10 s 快轮询随即接管。
+- 备注：`HOME`/`APPDATA` 在 systemd interop 下不稳定，已把可写副本放在 `C:/smapp/tmp/home/AppData/Roaming/com.vercel.cli/Data`，仅作兜底；正式 CLI 仍读 Windows 用户目录。
+
+### 8.6 2026-11-29 09:4x–10:0x 部署链路二次故障与加固
+
+- 可用性采样（每 15–20 s 打 `/api/platform-status`）：`09:37–09:47` 28 样本 9 失败；`09:52–09:58` 26 样本 17 失败 —— 说明「14 s 快路径」只在 Vercel 可用时成立。
+- 二次故障根因：本机透明代理**间歇性黑洞 `api.vercel.com`**（`curl https://api.vercel.com/v2/user` → `000`，`Connection timed out after 12011 ms`），而 `https://vercel.com/api/v2/user` 仍 403（可达）。CLI 所有请求都打 `api.vercel.com` → `Error: fetch failed`，watchdog 的重部署全部失败，公网长时间停在 502。
+- 加固一（部署可用性）：`C:/vtmp/fixhost.cjs` 增加 fetch 拦截，把 `https://api.vercel.com` 前缀改写为 `https://vercel.com/api`（只改 preload，不动 CLI 打包常量）；`vc.sh` 已用 `node --require /c/vtmp/fixhost.cjs`，重写后 `vc deploy --prebuilt --prod --yes` 恢复 `✓ Ready in 7s` + `▲ Aliased https://www.quannengyanjiu.cn`。
+- 加固二（更快发现死隧道）：`probe()` 每轮快轮询检查**当前指向的 URL**，连续 2 次不应答（约 40 s）即写 `tmp/restart-tunnel.trigger` 并清空状态里的 `tunnel_url`，不再等 2 min 慢轮询；`verify_public()` 改为 3 次重试（间隔 6 s），避免 Vercel 边缘传播延迟把成功的快路径误判为失败而回落到完整重建。
+- 现状：`10:04` 手工重部署成功后 `platform-status` 为 `{"status":"ok",...}`；隧道仍约 10 分钟轮换一次（`Port forwarding ... expired` / `Connection to serveo.net closed by remote host.`，`ssh -p 443` 同样约 10 分钟过期，非端口问题）。
+- 结论：**只要隧道域名还会变，稳定性上限就是「一次 deploy 的耗时」**；根本解法是固定后端入口（serveo 注册公钥得固定子域，或迁云主机）。
+
+### 8.7 2026-11-29 11:4x 固定子域落地（稳定性问题的根治）
+
+- 用户注册了 serveo 公钥后，隧道改用**注册密钥 + 固定子域**：`scholarmind-serveo.service` 的 `ExecStart` 为
+  `/mnt/c/Windows/System32/OpenSSH/ssh.exe -i C:/vtmp/id_sm2 -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o ExitOnForwardFailure=yes -R scholarmind:80:127.0.0.1:8020 serveo.net`
+- 现在无论隧道断多少次，域名恒为 **`https://scholarmind.serveousercontent.com`**（`Port forwarding ... expired` 后重连仍是同一域名），因此**不再需要重新部署 Vercel**：Vercel 的 `/api/*` rewrite 已一次性指向该固定域名。
+- `scripts/local_watchdog.py` 相应调整：检测到当前域名不应答（连续 2 次，约 40 s）→ 写 `tmp/restart-tunnel.trigger` 让 systemd 重连，但**保留 `state.tunnel_url`**，只记 `dead_since`；域名不变时绝不触发 `republish`，避免无意义的部署。
+- 实测（重启 `scholarmind-serveo.service`，模拟掉线重连）：
+  - `11:42:13` 502 → `11:42:18` 恢复 ok → `11:42:40` 一次瞬时 502 → `11:42:51` ok；
+  - watchdog 日志**没有出现 `tunnel URL changed -> repointing frontend`**，即全程零部署；
+  - 公网 `platform-status` = `{"status":"ok","frontend":"ok","backend":"ok","backend_code":200,"database":true}`，公网登录与项目列表 200。
+- 收益：故障闭环从「~10 分钟一次、每次几十秒到数分钟（取决于 Vercel 是否可达）」变为「~10 分钟一次、每次 5–10 秒，且不再依赖 Vercel API」。
+- 仍需注意：后端仍在本机（关机/断网即不可用）；serveo 免费隧道有浏览器 interstitial（`Accept: text/html` 会拿到警告页，JSON/event-stream 请求不受影响）；SQLite 单文件无备份。
+
+### 8.8 2026-11-29 12:2x 稳定性复测结果
+
+| 场景 | 样本 | 失败 | 说明 |
+| --- | --- | --- | --- |
+| 固定子域前（09:37–09:47） | 28 | 9 | 每次换域名都要重新部署，Vercel 不可达时长时间 502 |
+| 固定子域前（09:52–09:58） | 26 | 17 | 同上，最差一轮 |
+| 固定子域后（12:41–12:56，15 分钟，修正计数） | 53 | 2 | 两次都是**本地代理导致的空响应**（`body=` 为空，`curl` 超时），当时的隧道 journal 无重启、直接探测 200；**没有任何一次返回 backend 不健康** |
+
+> 计数口径修正：早期用 `curl -o tmp/s.txt` 计数，`curl` 失败时文件保留上一次的内容 → 会把失败误记为成功（`80/0` 那轮因此作废）。修正后按「响应体里是否含 `"backend":"ok"`」判定，并且区分「传输失败（空响应）」与「后端 502」。
+
+- 隧道仍在约 40–60 分钟量级上重连一次（journal：`11:40:02` → `11:42:13`（手工）→ `12:27:02`），重连后域名不变，**无需重新部署**；`12:27:02` 那次与浏览器测试里的 `POST /api/v1/auth/login` 502 对应，恢复窗口约 40–50 s。
+- 收窄窗口的两处调整：
+  - `scholarmind-serveo.service` 的 `ServerAliveInterval` 由 15 秒改 10 秒、`ServerAliveCountMax` 由 3 改 2 → ssh 最迟约 20 秒发现死连接并退出，systemd `RestartSec=8` 重连；
+  - `scripts/local_watchdog.py` 增加 `--fast/--interval` 命令行参数（systemd 的 `Environment=`/`WSLENV` 都到不了经 interop 启动的 Windows python，日志里一直是 `fast=20s`），unit 改为 `local_watchdog.py --fast 10 --interval 120`，实测日志 `fast=10s`。
+- 浏览器端到端（Playwright 无头 Chromium，`tmp/prod_check.mjs`）：经 `https://www.quannengyanjiu.cn/#auth` 走「使用密码登录」→ 登录成功（`sm_token` 140 字符）→ `#research` 显示 3 个项目；期间 4 个 API 全 200（`/health`、`/auth/login`、`/research/capabilities`、`/research/projects?limit=50`），无控制台错误。截图在 `tmp/e2e-evidence/20261129042804-*.png`。
+- 自愈验收：
+  - 隧道重启：已验证（`systemctl restart scholarmind-serveo` → 数秒恢复，且 watchdog 未触发 republish）；
+  - 后端进程被杀：**未验证** —— NSSM 服务以 SYSTEM 运行，`taskkill /F /PID 29240` 返回 `Access is denied`，当前账户无提权（UAC 一律被取消）。依赖 NSSM 默认 `AppExit Default Restart` 与 `Start=0x2`（自动启动）；registry 已确认 `Application`/`AppParameters`/`AppEnvironmentExtra`/`Start` 配置正确。
