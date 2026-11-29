@@ -214,11 +214,18 @@ def vercel_credentials_present() -> bool:
     return (home / "AppData" / "Roaming" / "com.vercel.cli" / "Data" / "auth.json").exists()
 
 
-def verify_public() -> bool:
-    code, output = run(["curl.exe", "-sS", "--max-time", "30", PUBLIC_STATUS_URL], timeout=60)
-    ok = code == 0 and '"backend":"ok"' in (output or "").replace(" ", "")
-    log(f"public platform-status ok={ok} {(output or '').strip()[:200]}")
-    return ok
+def verify_public(attempts: int = 3, delay: float = 6.0) -> bool:
+    """Poll the public status a few times: Vercel edge propagation lags a deploy."""
+    output = ""
+    for attempt in range(1, attempts + 1):
+        code, output = run(["curl.exe", "-sS", "--max-time", "20", PUBLIC_STATUS_URL], timeout=45)
+        ok = code == 0 and '"backend":"ok"' in (output or "").replace(" ", "")
+        log(f"public platform-status ok={ok} (attempt {attempt}/{attempts}) {(output or '').strip()[:160]}")
+        if ok:
+            return True
+        if attempt < attempts:
+            time.sleep(delay)
+    return False
 
 
 def republish(new_url: str) -> bool:
@@ -265,6 +272,7 @@ def main() -> int:
     log(f"watchdog starting (fast={FAST_SECONDS}s, interval={INTERVAL_SECONDS}s, repo={REPO})")
     failures = 0
     dead = 0
+    dead_local = 0
     last_slow = 0.0
     next_attempt = 0.0
     backoff = 0
@@ -309,6 +317,21 @@ def main() -> int:
                         log(f"republish failed; retrying in {delay}s (backoff {backoff}/4)")
                 else:
                     log(f"newest tunnel URL not live yet: {newest}")
+            # serveo sometimes expires the forward while the ssh session stays up, so
+            # no new URL ever shows up. Probe the URL we are currently pointing at and
+            # force a tunnel restart after two consecutive misses (~20s) instead of
+            # waiting for the two-minute slow pass.
+            live_url = state.get("tunnel_url")
+            if live_url and not probe(live_url):
+                dead_local += 1
+                log(f"current tunnel URL not answering ({dead_local}/{TUNNEL_DEAD_LIMIT}): {live_url}")
+                if dead_local >= TUNNEL_DEAD_LIMIT:
+                    restart_tunnel()
+                    dead_local = 0
+                    state.pop("tunnel_url", None)
+                    write_state(state)
+            else:
+                dead_local = 0
             if time.monotonic() - last_slow >= INTERVAL_SECONDS:
                 last_slow = time.monotonic()
                 slow_pass()

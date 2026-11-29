@@ -184,3 +184,12 @@ m08838 提的问题「后端部署在我这上面的方法，因为这样子会�
 - 实际恢复（2026-11-29 09:33）：设备码登录成功 → `point_backend.py --prebuilt` rc=0 → `vc deploy --prebuilt` rc=0 → 13 s 内 `platform-status` 回到 `ok`；公网 `POST /api/v1/auth/login` 200、`GET /api/v1/research/projects` 200（3 个项目）。**快路径实测从「隧道换域名」到「公网恢复」约 14 s**（`01:33:29` → `01:33:42`），此前完整重建约 45 s。
 - 教训：设备码有效期约 15 分钟，跨夜未确认会失效并让 CLI 退出（`Logged in` 永不出现）；确认后 CLI 会自行写入 `auth.json`，watchdog 的 10 s 快轮询随即接管。
 - 备注：`HOME`/`APPDATA` 在 systemd interop 下不稳定，已把可写副本放在 `C:/smapp/tmp/home/AppData/Roaming/com.vercel.cli/Data`，仅作兜底；正式 CLI 仍读 Windows 用户目录。
+
+### 8.6 2026-11-29 09:4x–10:0x 部署链路二次故障与加固
+
+- 可用性采样（每 15–20 s 打 `/api/platform-status`）：`09:37–09:47` 28 样本 9 失败；`09:52–09:58` 26 样本 17 失败 —— 说明「14 s 快路径」只在 Vercel 可用时成立。
+- 二次故障根因：本机透明代理**间歇性黑洞 `api.vercel.com`**（`curl https://api.vercel.com/v2/user` → `000`，`Connection timed out after 12011 ms`），而 `https://vercel.com/api/v2/user` 仍 403（可达）。CLI 所有请求都打 `api.vercel.com` → `Error: fetch failed`，watchdog 的重部署全部失败，公网长时间停在 502。
+- 加固一（部署可用性）：`C:/vtmp/fixhost.cjs` 增加 fetch 拦截，把 `https://api.vercel.com` 前缀改写为 `https://vercel.com/api`（只改 preload，不动 CLI 打包常量）；`vc.sh` 已用 `node --require /c/vtmp/fixhost.cjs`，重写后 `vc deploy --prebuilt --prod --yes` 恢复 `✓ Ready in 7s` + `▲ Aliased https://www.quannengyanjiu.cn`。
+- 加固二（更快发现死隧道）：`probe()` 每轮快轮询检查**当前指向的 URL**，连续 2 次不应答（约 40 s）即写 `tmp/restart-tunnel.trigger` 并清空状态里的 `tunnel_url`，不再等 2 min 慢轮询；`verify_public()` 改为 3 次重试（间隔 6 s），避免 Vercel 边缘传播延迟把成功的快路径误判为失败而回落到完整重建。
+- 现状：`10:04` 手工重部署成功后 `platform-status` 为 `{"status":"ok",...}`；隧道仍约 10 分钟轮换一次（`Port forwarding ... expired` / `Connection to serveo.net closed by remote host.`，`ssh -p 443` 同样约 10 分钟过期，非端口问题）。
+- 结论：**只要隧道域名还会变，稳定性上限就是「一次 deploy 的耗时」**；根本解法是固定后端入口（serveo 注册公钥得固定子域，或迁云主机）。
