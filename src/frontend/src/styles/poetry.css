@@ -28,7 +28,7 @@
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 18px;
-  padding: 18px 22px;
+  padding: 16px 20px;
   border-radius: 6px;
   color: var(--poem-ink);
   background:
@@ -50,20 +50,26 @@
   pointer-events: none;
 }
 
+/* 竖排只作用于单行：若写在 flex 容器上，主轴线会跟着转成竖向，
+   两行会上下堆叠成 ~490px 高，把首屏挤掉一半。 */
 .poem-verse {
   display: flex;
-  gap: 10px;
-  writing-mode: vertical-rl;
-  text-orientation: upright;
+  flex-direction: row-reverse;
+  align-items: flex-start;
+  gap: 14px;
   font-family: var(--poem-serif);
-  font-size: clamp(17px, 1.6vw, 21px);
-  letter-spacing: 7px;
-  line-height: 1.2;
   color: var(--poem-ink);
-  min-height: 96px;
 }
 
-.poem-line { display: block; }
+.poem-line {
+  display: block;
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  font-size: clamp(15px, 1.15vw, 17px);
+  letter-spacing: 5px;
+  line-height: 1.15;
+  max-height: 168px;
+}
 
 .poem-scene {
   width: 112px;
@@ -223,7 +229,8 @@
 /* 窄屏：诗笺改成横排小卡，诗句不再竖排，避免占掉半屏高度 */
 @media (max-width: 720px) {
   .poem-card { grid-template-columns: 1fr auto; padding: 14px 16px; gap: 12px; }
-  .poem-verse { writing-mode: horizontal-tb; min-height: 0; letter-spacing: 3px; font-size: 16px; gap: 2px; flex-direction: column; }
+  .poem-verse { flex-direction: column; gap: 2px; }
+  .poem-line { writing-mode: horizontal-tb; letter-spacing: 2px; font-size: 15px; max-height: none; }
   .poem-scene { display: none; }
   .poem-meta { position: static; grid-column: 1 / -1; justify-content: flex-end; }
 }

@@ -31,7 +31,7 @@ REPO = Path(__file__).resolve().parents[1]
 LOG_DIR = Path(os.environ.get("WATCHDOG_LOG_DIR", "C:/vtmp/logs"))
 STATE_FILE = Path(os.environ.get("WATCHDOG_STATE_FILE", str(REPO / "tmp" / "watchdog-state.json")))
 TUNNEL_LOG = Path(os.environ.get("WATCHDOG_TUNNEL_LOG", "C:/vtmp/logs/serveo.log"))
-HEALTH_URL = os.environ.get("WATCHDOG_HEALTH_URL", "http://127.0.0.1:8020/api/v1/health")
+HEALTH_URL = os.environ.get("WATCHDOG_HEALTH_URL", "http://127.0.0.1:8023/api/v1/health")
 EDGE_IPS = [
     ip.strip()
     for ip in os.environ.get("WATCHDOG_EDGE_IPS", "37.27.37.254").split(",")
@@ -41,6 +41,8 @@ PUBLIC_STATUS_URL = os.environ.get(
     "WATCHDOG_PUBLIC_STATUS_URL", "https://www.quannengyanjiu.cn/api/platform-status"
 )
 BACKEND_SERVICE = os.environ.get("WATCHDOG_BACKEND_SERVICE", "ScholarmindBackend")
+#: 架构 V2 的后端由 WSL systemd 托管（端口 8023），NSSM 的 8020 实例只剩旧代码做兜底。
+BACKEND_TRIGGER = Path(os.environ.get("WATCHDOG_RESTART_BACKEND_TRIGGER", str(REPO / "tmp" / "restart-backend.trigger")))
 TUNNEL_SERVICE = os.environ.get("WATCHDOG_TUNNEL_SERVICE", "ScholarmindTunnel")
 INTERVAL_SECONDS = int(os.environ.get("WATCHDOG_INTERVAL_SECONDS", "120"))
 FAST_SECONDS = int(os.environ.get("WATCHDOG_FAST_SECONDS", "20"))
@@ -218,7 +220,19 @@ def service_action(service: str, action: str) -> None:
 
 
 def restart_backend() -> None:
-    log("health check failed twice -> restarting backend service")
+    """Prefer the systemd-managed V2 backend; fall back to the NSSM service.
+
+    ``sc.exe stop`` needs an elevated token, so on a machine where UAC is declined the
+    NSSM path silently fails.  The systemd unit running inside WSL is reachable through
+    a trigger file (same trick as the tunnel), which needs no elevation at all.
+    """
+    log("health check failed twice -> restarting backend")
+    try:
+        BACKEND_TRIGGER.parent.mkdir(parents=True, exist_ok=True)
+        BACKEND_TRIGGER.write_text(now(), encoding="utf-8")
+        log(f"backend restart trigger written: {BACKEND_TRIGGER}")
+    except OSError as exc:
+        log(f"backend restart trigger failed: {exc!r}")
     service_action(BACKEND_SERVICE, "stop")
     time.sleep(3)
     service_action(BACKEND_SERVICE, "start")

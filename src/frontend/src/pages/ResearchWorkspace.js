@@ -611,7 +611,11 @@ async function selectProject(projectId) {
     s.project = project;
     s.documents = Array.isArray(project?.documents) ? project.documents : [];
     if (!s.documents.some((doc) => doc.id === s.selectedDocumentId)) {
-      s.selectedDocumentId = null;
+      // 默认选中最近上传的文档：否则「数据笺/导出」要用户多一次点击才知道能做什么。
+      const ready = s.documents.filter((doc) => doc.current_version_id);
+      s.selectedDocumentId = ready.length
+        ? ready.sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))[0].id
+        : (s.documents[0]?.id || null);
     }
     s.projects = s.projects.map((item) => (item.id === project.id
       ? { ...item, document_count: project.document_count ?? item.document_count, updated_at: project.updated_at || item.updated_at }

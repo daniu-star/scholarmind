@@ -225,3 +225,50 @@ m08838 提的问题「后端部署在我这上面的方法，因为这样子会�
 - 自愈验收：
   - 隧道重启：已验证（`systemctl restart scholarmind-serveo` → 数秒恢复，且 watchdog 未触发 republish）；
   - 后端进程被杀：**未验证** —— NSSM 服务以 SYSTEM 运行，`taskkill /F /PID 29240` 返回 `Access is denied`，当前账户无提权（UAC 一律被取消）。依赖 NSSM 默认 `AppExit Default Restart` 与 `Start=0x2`（自动启动）；registry 已确认 `Application`/`AppParameters`/`AppEnvironmentExtra`/`Start` 配置正确。
+
+---
+
+## 9. 架构 V2 上线：数据笺 + 诗配画（2026-11-29）
+
+### 9.1 后端拓扑变化
+
+图片渲染下线后，后端不再需要 260 MB 常驻，但仍要托管在**能长期开机**的地方。原先 NSSM 的
+`ScholarmindBackend`（8020）跑的是旧代码，且 `sc.exe stop/start` 需要管理员令牌（本机 UAC 一直被拒），
+因此没有强行改它，而是新增一个由 WSL systemd 托管的 V2 实例：
+
+| 组件 | 位置 | 说明 |
+| --- | --- | --- |
+| `scholarmind-backend-v2.service` | WSL systemd，端口 **8023** | `uvicorn src.backend.app:create_app --factory --host 127.0.0.1 --port 8023`，`WorkingDirectory=/mnt/c/smapp`，`Restart=always`，日志 `/var/log/scholarmind/backend-v2.log` |
+| `scholarmind-serveo.service` | WSL systemd | `ssh.exe -i C:/vtmp/id_sm2 -R scholarmind:80:127.0.0.1:8023 serveo.net` → 固定子域 `https://scholarmind.serveousercontent.com` |
+| `scholarmind-watchdog.service` | WSL systemd | `local_watchdog.py --fast 10 --interval 120`，健康检查打到 **8023**，死隧道写 trigger 文件 |
+| `ScholarmindBackend`（NSSM） | Windows 服务，8020 | 旧代码实例，仅作兜底；不做转发，不参与线上 |
+
+`scholarmind-restart-tunnel.sh`（WSL timer 每 20 s 轮询）现在消费两种触发文件：
+
+- `C:/smapp/tmp/restart-tunnel.trigger` → `systemctl restart scholarmind-serveo.service`
+- `C:/smapp/tmp/restart-backend.trigger` → `systemctl restart scholarmind-backend-v2.service`
+
+watchdog 在后端连续两次健康检查失败时**先写 backend trigger**（免提权），再尝试 `sc.exe`（失败也不影响自愈）。
+
+### 9.2 部署与验证记录
+
+1. `npm run build:frontend` → `vc build --prod` → `vc deploy --prebuilt --prod --yes`，别名 `https://www.quannengyanjiu.cn`。
+2. `POST /api/v1/auth/login` 200；`GET /api/v1/research/capabilities` 返回 `("data_notes","ready")`，
+   `POST /api/v1/research/charts` 返回 **404**（旧端点已下线）。
+3. 真实数据笺：上传含数值表的 Markdown（5 行 × 3 列）→ `POST /api/v1/research/data-notes` 返回
+   `columns=["年份","样本量","准确率"]`、`row_count=5`、`value_ranges={"样本量":{"min":120,"max":400},"准确率":{"min":0.81,"max":0.934}}`、`data_digest=sha256:5b1deb31…`。
+4. 浏览器（Playwright，生产站点，1512×950）：`.poem-card` 存在且随阶段切换
+   （项目阶段「问渠那得清如许／为有源头活水来」朱熹 → 打开项目后「不畏浮云遮望眼／只缘身在最高层」王安石）；
+   「图表类型」选择器 0 个、`<img>` 图表 0 个、控制台错误 0 条；`.note-panel` 存在。
+5. 版式实测：诗笺 1118×202，诗行竖排（`writing-mode: vertical-rl` 只在行上，容器保持横排，
+   否则 flex 主轴会跟着转成竖向、两行堆成 490 px 把首屏挤掉一半），水墨小景 112×96，朱砂印 35×45。
+6. 自愈：`systemctl kill -s SIGKILL scholarmind-backend-v2` → systemd 自动重启 → 约 20 s 后
+   `/api/v1/health` 200、公网 `platform-status` 恢复 `{"status":"ok"}`，serveo 固定子域不变、无需重新部署。
+
+### 9.3 仍未解决的边界
+
+- **本机关机/断网即不可用**：serveo 固定子域消除了换域名重部署，但没有消除“托管在本机”这件事。
+  要 7×24 仍需把后端迁到云主机；Render 免费档 512 MB 现在够用（常驻 134 MB），但磁盘临时、
+  15 分钟休眠，需要配合 `hf_persist.py` 快照与冷启动接受度。
+- **NSSM 8020 实例无法停用**：UAC 被拒，保留为兜底；它占用 8020 端口与同一 SQLite 文件（只读场景无冲突）。
+- 免费 serveo 对 `Accept: text/html` 的请求会返回警告页；JSON/`text/event-stream` 不受影响，前端 `fetch` 无感。
