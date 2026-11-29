@@ -1,0 +1,52 @@
+# Render Blueprint — free-tier deployment of the ScholarMind API.
+#
+# Free plan facts that shaped this file (https://render.com/docs/free):
+#   * 512 MB RAM / 0.1 CPU, 750 instance-hours per workspace per month;
+#   * the service spins down after 15 minutes without traffic (cold start ~1 min);
+#   * the filesystem is ephemeral and Free plans cannot attach a disk, so SQLite
+#     lives on /data and is snapshotted to a private HF dataset by
+#     scripts/hf_persist.py (restored automatically on the next boot);
+#   * Free Render Postgres expires 30 days after creation, so it is not used.
+services:
+  - type: web
+    name: scholarmind-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/v1/health
+    autoDeploy: true
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: DATABASE_URL
+        value: sqlite+aiosqlite:////data/scholarmind.db
+      - key: UPLOAD_DIR
+        value: /data/uploads
+      - key: CHARTS_DIR
+        value: /data/charts
+      - key: CONVERSATIONS_DIR
+        value: /data/conversations
+      - key: SKILLS_DIR
+        value: /data/skills
+      - key: DATA_DIR
+        value: /data
+      - key: DISABLE_VECTOR_PREWARM
+        value: "true"
+      - key: RESEARCH_ENABLED
+        value: "true"
+      - key: BASE_URL
+        value: https://scholarmind-api.onrender.com
+      - key: CORS_ORIGINS
+        value: '["https://www.quannengyanjiu.cn","https://quannengyanjiu.cn"]'
+      # Secrets: Render asks for these during the Blueprint deploy.
+      - key: DEEPSEEK_API_KEY
+        sync: false
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: HF_TOKEN
+        sync: false
+      - key: HF_DATA_REPO
+        value: 123chenjunliang/scholarmind-data
