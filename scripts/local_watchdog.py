@@ -328,7 +328,11 @@ def main() -> int:
                 if dead_local >= TUNNEL_DEAD_LIMIT:
                     restart_tunnel()
                     dead_local = 0
-                    state.pop("tunnel_url", None)
+                    # Keep ``tunnel_url`` in the state on purpose: with the registered
+                    # serveo key the hostname no longer rotates, so the reconnected
+                    # tunnel serves the very URL Vercel already points at and no
+                    # redeploy is needed.
+                    state["dead_since"] = now()
                     write_state(state)
             else:
                 dead_local = 0

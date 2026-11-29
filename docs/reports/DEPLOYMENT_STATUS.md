@@ -193,3 +193,16 @@ m08838 提的问题「后端部署在我这上面的方法，因为这样子会�
 - 加固二（更快发现死隧道）：`probe()` 每轮快轮询检查**当前指向的 URL**，连续 2 次不应答（约 40 s）即写 `tmp/restart-tunnel.trigger` 并清空状态里的 `tunnel_url`，不再等 2 min 慢轮询；`verify_public()` 改为 3 次重试（间隔 6 s），避免 Vercel 边缘传播延迟把成功的快路径误判为失败而回落到完整重建。
 - 现状：`10:04` 手工重部署成功后 `platform-status` 为 `{"status":"ok",...}`；隧道仍约 10 分钟轮换一次（`Port forwarding ... expired` / `Connection to serveo.net closed by remote host.`，`ssh -p 443` 同样约 10 分钟过期，非端口问题）。
 - 结论：**只要隧道域名还会变，稳定性上限就是「一次 deploy 的耗时」**；根本解法是固定后端入口（serveo 注册公钥得固定子域，或迁云主机）。
+
+### 8.7 2026-11-29 11:4x 固定子域落地（稳定性问题的根治）
+
+- 用户注册了 serveo 公钥后，隧道改用**注册密钥 + 固定子域**：`scholarmind-serveo.service` 的 `ExecStart` 为
+  `/mnt/c/Windows/System32/OpenSSH/ssh.exe -i C:/vtmp/id_sm2 -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o ExitOnForwardFailure=yes -R scholarmind:80:127.0.0.1:8020 serveo.net`
+- 现在无论隧道断多少次，域名恒为 **`https://scholarmind.serveousercontent.com`**（`Port forwarding ... expired` 后重连仍是同一域名），因此**不再需要重新部署 Vercel**：Vercel 的 `/api/*` rewrite 已一次性指向该固定域名。
+- `scripts/local_watchdog.py` 相应调整：检测到当前域名不应答（连续 2 次，约 40 s）→ 写 `tmp/restart-tunnel.trigger` 让 systemd 重连，但**保留 `state.tunnel_url`**，只记 `dead_since`；域名不变时绝不触发 `republish`，避免无意义的部署。
+- 实测（重启 `scholarmind-serveo.service`，模拟掉线重连）：
+  - `11:42:13` 502 → `11:42:18` 恢复 ok → `11:42:40` 一次瞬时 502 → `11:42:51` ok；
+  - watchdog 日志**没有出现 `tunnel URL changed -> repointing frontend`**，即全程零部署；
+  - 公网 `platform-status` = `{"status":"ok","frontend":"ok","backend":"ok","backend_code":200,"database":true}`，公网登录与项目列表 200。
+- 收益：故障闭环从「~10 分钟一次、每次几十秒到数分钟（取决于 Vercel 是否可达）」变为「~10 分钟一次、每次 5–10 秒，且不再依赖 Vercel API」。
+- 仍需注意：后端仍在本机（关机/断网即不可用）；serveo 免费隧道有浏览器 interstitial（`Accept: text/html` 会拿到警告页，JSON/event-stream 请求不受影响）；SQLite 单文件无备份。
