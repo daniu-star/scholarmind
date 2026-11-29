@@ -181,4 +181,6 @@ m08838 提的问题「后端部署在我这上面的方法，因为这样子会�
 - 现象：watchdog 的 `vc deploy --prebuilt --prod --yes` 连续失败，日志先是 `Not able to create ~\AppData\Roaming\com.vercel.cli\Data\auth.json (operation not permitted)`，随后 `The value of "err" is out of range. It must be a negative integer. Received 1`。
 - 根因：Vercel 访问令牌过期（`api.vercel.com/v2/user` 返回 `{"code":"forbidden","invalidToken":true}`），CLI 判定无效后**删除了 `auth.json`**；备份 `/c/vtmp/auth.json.bak` 里的 refresh token 也已被轮换作废（`invalid_grant`）。无凭据即无法部署，自动重新部署链路停摆 → 公网 rewrite 仍指向已断的旧隧道，`/api/platform-status` 持续 502。
 - 恢复：`bash /c/vtmp/vc.sh login` 走设备码流程（打印 `https://vercel.com/oauth/device?user_code=...`，在浏览器确认即可），CLI 会重建 `auth.json`；随后 watchdog 下一轮自动 republish。若要在无人值守下长期稳定，建议在 Vercel 项目上改用 **Git 集成**或定期人工续期，避免再次静默失效。
+- 实际恢复（2026-11-29 09:33）：设备码登录成功 → `point_backend.py --prebuilt` rc=0 → `vc deploy --prebuilt` rc=0 → 13 s 内 `platform-status` 回到 `ok`；公网 `POST /api/v1/auth/login` 200、`GET /api/v1/research/projects` 200（3 个项目）。**快路径实测从「隧道换域名」到「公网恢复」约 14 s**（`01:33:29` → `01:33:42`），此前完整重建约 45 s。
+- 教训：设备码有效期约 15 分钟，跨夜未确认会失效并让 CLI 退出（`Logged in` 永不出现）；确认后 CLI 会自行写入 `auth.json`，watchdog 的 10 s 快轮询随即接管。
 - 备注：`HOME`/`APPDATA` 在 systemd interop 下不稳定，已把可写副本放在 `C:/smapp/tmp/home/AppData/Roaming/com.vercel.cli/Data`，仅作兜底；正式 CLI 仍读 Windows 用户目录。

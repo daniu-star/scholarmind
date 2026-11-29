@@ -13,7 +13,7 @@
   "rewrites": [
     {
       "source": "/api/((?!platform-status|send-email|send-team-invite).*)",
-      "destination": "https://d3cca5c04acaaf11-142-249-36-76.serveousercontent.com/api/$1"
+      "destination": "https://b862a447f9974a73-111-22-205-33.serveousercontent.com/api/$1"
     },
     {
       "source": "/((?!api/|ws/).*)",
