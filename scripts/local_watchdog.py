@@ -269,6 +269,17 @@ def republish(new_url: str) -> bool:
 
 def main() -> int:
     _reconfigure_streams()
+    # systemd Environment= does not reach a Windows python launched through WSL interop
+    # (WSLENV is unreliable here too), so allow explicit CLI overrides.
+    global FAST_SECONDS, INTERVAL_SECONDS
+    for flag, attr in (("--fast", "FAST_SECONDS"), ("--interval", "INTERVAL_SECONDS")):
+        if flag in sys.argv:
+            try:
+                value = int(sys.argv[sys.argv.index(flag) + 1])
+            except (IndexError, ValueError):
+                print(f"{flag} needs an integer argument", file=sys.stderr)
+                return 2
+            globals()[attr] = value
     log(f"watchdog starting (fast={FAST_SECONDS}s, interval={INTERVAL_SECONDS}s, repo={REPO})")
     failures = 0
     dead = 0

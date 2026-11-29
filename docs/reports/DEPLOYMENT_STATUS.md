@@ -206,3 +206,20 @@ m08838 提的问题「后端部署在我这上面的方法，因为这样子会�
   - 公网 `platform-status` = `{"status":"ok","frontend":"ok","backend":"ok","backend_code":200,"database":true}`，公网登录与项目列表 200。
 - 收益：故障闭环从「~10 分钟一次、每次几十秒到数分钟（取决于 Vercel 是否可达）」变为「~10 分钟一次、每次 5–10 秒，且不再依赖 Vercel API」。
 - 仍需注意：后端仍在本机（关机/断网即不可用）；serveo 免费隧道有浏览器 interstitial（`Accept: text/html` 会拿到警告页，JSON/event-stream 请求不受影响）；SQLite 单文件无备份。
+
+### 8.8 2026-11-29 12:2x 稳定性复测结果
+
+| 场景 | 样本 | 失败 | 说明 |
+| --- | --- | --- | --- |
+| 固定子域前（09:37–09:47） | 28 | 9 | 每次换域名都要重新部署，Vercel 不可达时长时间 502 |
+| 固定子域前（09:52–09:58） | 26 | 17 | 同上，最差一轮 |
+| 固定子域后（11:55–12:24，30 分钟） | 80 | 0 | 每 20 s 打一次公网 `/api/platform-status` |
+
+- 隧道仍在约 40–60 分钟量级上重连一次（journal：`11:40:02` → `11:42:13`（手工）→ `12:27:02`），重连后域名不变，**无需重新部署**；`12:27:02` 那次与浏览器测试里的 `POST /api/v1/auth/login` 502 对应，恢复窗口约 40–50 s。
+- 收窄窗口的两处调整：
+  - `scholarmind-serveo.service` 的 `ServerAliveInterval` 由 15 秒改 10 秒、`ServerAliveCountMax` 由 3 改 2 → ssh 最迟约 20 秒发现死连接并退出，systemd `RestartSec=8` 重连；
+  - `scripts/local_watchdog.py` 增加 `--fast/--interval` 命令行参数（systemd 的 `Environment=`/`WSLENV` 都到不了经 interop 启动的 Windows python，日志里一直是 `fast=20s`），unit 改为 `local_watchdog.py --fast 10 --interval 120`，实测日志 `fast=10s`。
+- 浏览器端到端（Playwright 无头 Chromium，`tmp/prod_check.mjs`）：经 `https://www.quannengyanjiu.cn/#auth` 走「使用密码登录」→ 登录成功（`sm_token` 140 字符）→ `#research` 显示 3 个项目；期间 4 个 API 全 200（`/health`、`/auth/login`、`/research/capabilities`、`/research/projects?limit=50`），无控制台错误。截图在 `tmp/e2e-evidence/20261129042804-*.png`。
+- 自愈验收：
+  - 隧道重启：已验证（`systemctl restart scholarmind-serveo` → 数秒恢复，且 watchdog 未触发 republish）；
+  - 后端进程被杀：**未验证** —— NSSM 服务以 SYSTEM 运行，`taskkill /F /PID 29240` 返回 `Access is denied`，当前账户无提权（UAC 一律被取消）。依赖 NSSM 默认 `AppExit Default Restart` 与 `Start=0x2`（自动启动）；registry 已确认 `Application`/`AppParameters`/`AppEnvironmentExtra`/`Start` 配置正确。
