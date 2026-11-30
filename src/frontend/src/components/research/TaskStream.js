@@ -96,6 +96,37 @@ export function TaskStream({ onReconnect, onCancel, onRetry, onResume, onDisconn
   const messageEl = createElement('p', { className: 'rw-stream-message', role: 'status', 'aria-live': 'polite' });
   body.appendChild(messageEl);
 
+  // 块级进度：后端 task.progress{phase:"blocks",done,total} 驱动；没有该事件时整块隐藏。
+  const progressWrap = createElement('div', { className: 'rw-stream-progress', hidden: true });
+  const progressLabel = createElement('span', { className: 'rw-small' }, '分析进度');
+  const progressTrack = createElement('div', { className: 'rw-progress-track' });
+  const progressFill = createElement('div', { className: 'rw-progress-fill' });
+  const progressValue = createElement('span', { className: 'rw-mono rw-small' }, '');
+  progressTrack.appendChild(progressFill);
+  progressWrap.appendChild(progressLabel);
+  progressWrap.appendChild(progressTrack);
+  progressWrap.appendChild(progressValue);
+  body.appendChild(progressWrap);
+
+  function renderProgress(payload = {}) {
+    const done = Number(payload.done);
+    const total = Number(payload.total);
+    if (!Number.isFinite(done) || !Number.isFinite(total) || total <= 0) return;
+    const percent = Math.max(0, Math.min(100, Math.round((done / total) * 100)));
+    progressWrap.hidden = false;
+    progressFill.style.width = `${percent}%`;
+    progressValue.textContent = `${done}/${total} 块 · ${percent}%`;
+    progressTrack.setAttribute('aria-valuenow', String(percent));
+    progressTrack.setAttribute('aria-valuemin', '0');
+    progressTrack.setAttribute('aria-valuemax', '100');
+  }
+
+  function resetProgress() {
+    progressWrap.hidden = true;
+    progressFill.style.width = '0%';
+    progressValue.textContent = '';
+  }
+
   const errorEl = createElement('div', { className: 'rw-stream-error' });
   body.appendChild(errorEl);
 
@@ -239,6 +270,7 @@ export function TaskStream({ onReconnect, onCancel, onRetry, onResume, onDisconn
       seenSequences.add(key);
     }
     events.push(frame);
+    if ((data.type || frame.event) === 'task.progress') renderProgress(data.payload || {});
     if (events.length > 200) events = events.slice(events.length - 200);
     const row = createElement('li', { className: 'rw-log-row' });
     row.appendChild(createElement('span', { className: 'rw-log-seq' }, `#${data.sequence ?? frame.id ?? '—'}`));
@@ -257,6 +289,7 @@ export function TaskStream({ onReconnect, onCancel, onRetry, onResume, onDisconn
   function reset() {
     task = null;
     events = [];
+    resetProgress();
     seenSequences.clear();
     log.replaceChildren();
     logEmpty.hidden = false;

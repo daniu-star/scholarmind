@@ -258,6 +258,10 @@ function injectStyles() {
 .rw-lamp-gray { background: var(--text-tertiary); }
 .rw-stream-status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .rw-stream-message { margin: 0; font-size: var(--text-xs); color: var(--text-secondary); min-height: 16px; }
+.rw-stream-progress { display: flex; align-items: center; gap: 10px; font-size: var(--text-xs); color: var(--text-secondary); }
+.rw-stream-progress[hidden] { display: none; }
+.rw-progress-track { flex: 1 1 180px; height: 6px; border-radius: 999px; background: var(--bg-input); overflow: hidden; }
+.rw-progress-fill { height: 100%; width: 0%; background: var(--poem-cinnabar, var(--accent-brand)); transition: width 320ms ease; }
 .rw-stream-error { display: flex; flex-direction: column; gap: 8px; }
 .rw-stream-error:empty { display: none; }
 .rw-stream-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -1662,10 +1666,29 @@ function syncExport() {
   if (s.exportResult) {
     const result = createElement('div', { className: 'rw-export-result' });
     result.appendChild(createElement('h3', { className: 'rw-subtitle' }, '导出成果'));
+    // 后端把格式/解析状态/附章放在 validation 里，工件本身只有 id/mime/filename。
+    const validation = s.exportResult.validation || {};
+    const formatLabel = String(validation.format || s.exportResult.format || s.exportResult.mime || '未知格式').toUpperCase();
+    const parseLabel = validation.parse_status === 'complete'
+      ? '原文解析完整'
+      : (validation.parse_status ? `原文解析 ${validation.parse_status}` : '原文解析状态未知');
+    const sections = Array.isArray(validation.appended_sections) && validation.appended_sections.length
+      ? `附章 ${validation.appended_sections.join(' / ')}`
+      : '无附章';
+    const findings = Number.isFinite(Number(validation.report_finding_count))
+      ? `报告 ${validation.report_finding_count} 条诊断`
+      : '';
     result.appendChild(createElement(
       'p',
       { className: 'rw-small' },
-      `${s.exportResult.filename || 'artifact'} · ${formatBytes(s.exportResult.size_bytes)} · ${s.exportResult.mime || ''} · 校验 ${s.exportResult.validation?.valid === false ? '未通过' : '通过'}`
+      [
+        s.exportResult.filename || 'artifact',
+        formatBytes(s.exportResult.size_bytes),
+        formatLabel,
+        parseLabel,
+        sections,
+        findings,
+      ].filter(Boolean).join(' · ')
     ));
     const row = createElement('div', { className: 'rw-row' });
     const dl = button('下载文件', {
