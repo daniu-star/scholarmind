@@ -30,7 +30,7 @@
 | 6 | 问题与依据 | ✅ | 渲染 ~10 s | `.rw-finding` 132 条；诗笺「奇文共欣赏／疑义相与析」 |
 | 7 | 采纳修改 | ✅ | **6.9 s** | 202 → succeeded，3 个 hunk，`revision_proposal` 2,928 B |
 | 8 | 数据笺 | ✅ | 面板就绪 5.65 s；生成 1.0–1.8 s | 2 行 / 2 条内联 SVG 墨线，无 Artifact 落库 |
-| 9 | 导出 | ✅ | 1.2 s | 201，`review_report` 165,566 B，`parse_status=complete` |
+| 9 | 导出 | ✅ | 1.2 s | 201，`validation.format=md`、`parse_status=complete`、`report_finding_count=267` |
 
 **全流程合计：412.8 s**（不含首次失败的上传）。
 
@@ -94,7 +94,7 @@
 | P1-3 | 严重 | 登录/上传等失败无错误提示（或 4 s 后消失） | 用户重试、误判产品坏了 |
 | P1-4 | 严重 | 每次 API 600–1,400 ms | 页面"钝"，132 条 findings 打开要 4.7 s |
 | P2-1 | 一般 | 前端写"≤20 MB"，后端实际限 200,000 码点 | 500 KB 中文文本即 422，文案误导 |
-| P2-2 | 一般 | 导出结果卡读取不存在的 `validation.valid` | 永远显示「校验 通过」，且拿不到格式 |
+| P2-2 | 一般 | 导出结果卡读取不存在的 `validation.valid` | 「校验」永远显示「通过」 |
 | P2-3 | 一般 | 首次访问引导遮罩覆盖登录页（z-index 9999） | 新用户点不到「发送验证码」 |
 | P2-4 | 一般 | 移动端侧栏 334 px 近全屏 | 手机上是"侧栏 + 一列"，不是研究工作台 |
 | P2-5 | 一般 | 重复注册返回 `INTERNAL_ERROR` 409 | 语义误导，前端无法给出"该邮箱已注册" |
@@ -198,7 +198,7 @@
 ### P2 细节
 
 - **P2-1 文案**：`DocumentUpload.js:13` 写 20 MB，后端按 200,000 码点；500 KB 中文即 191,100 码点接近上限。建议同时展示「≤20 MB 且 ≤200,000 码点」，并在选择文件后本地估算码点。
-- **P2-2 导出卡**：`ResearchWorkspace.js` 读 `validation.valid`（不存在），应读 `validation.format`、`validation.parse_status`、`artifact.size_bytes`。
+- **P2-2 导出卡**：`ResearchWorkspace.js:1660` 显示 `校验 ${validation?.valid === false ? '未通过' : '通过'}`，但 `validation` 里没有 `valid`（只有 `format`/`parse_status`）→ 永远「通过」。应读 `parse_status === 'complete'` 与 `format`。
 - **P2-3 引导遮罩**：进 `#auth` 不遮挡，或把引导做成非阻塞的右下角气泡。
 - **P2-4 移动端**：`@media (max-width: 640px)` 下 `.rw-side` 改为横向 chip 列表（项目/文档切换），主区全宽。
 - **P2-5 错误码**：重复注册应返回 `EMAIL_EXISTS` 409，前端提示「该邮箱已注册，去登录」。
