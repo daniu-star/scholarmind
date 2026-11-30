@@ -81,7 +81,7 @@ async function _tryRefreshToken() {
 }
 
 async function request(method, path, body = null, options = {}) {
-  const url = `${getBaseUrl()}${path}`;
+  const url = `${options.baseUrl ?? getBaseUrl()}${path}`;
   const headers = { ...options.headers };
   const storedToken = localStorage.getItem('sm_token');
   if (storedToken && !headers.Authorization) {
@@ -186,6 +186,33 @@ async function healthCheck() {
   return false;
 }
 
+async function putBinary(path, blob, opts = {}) {
+  const url = `${opts.baseUrl ?? getBaseUrl()}${path}`;
+  const headers = { ...opts.headers, 'Content-Type': 'application/octet-stream' };
+  const storedToken = localStorage.getItem('sm_token');
+  if (storedToken && !headers.Authorization) headers.Authorization = `Bearer ${storedToken}`;
+  let res;
+  try {
+    res = await fetch(url, { method: 'PUT', headers, body: blob, signal: opts.signal });
+  } catch {
+    const netErr = new NetworkError();
+    emitGlobalError(netErr);
+    throw netErr;
+  }
+  if (!res.ok) {
+    let errData = null;
+    try { errData = await res.json(); } catch { /* 非 JSON 响应 */ }
+    const apiErr = new ApiError(
+      res.status,
+      errData?.error?.message || errData?.detail || `请求失败 (${res.status})`,
+      errData
+    );
+    emitGlobalError(apiErr);
+    throw apiErr;
+  }
+  return res.json();
+}
+
 export const api = {
   get: (path, opts) => request('GET', path, null, opts),
   post: (path, body, opts) => request('POST', path, body, opts),
@@ -193,6 +220,7 @@ export const api = {
   patch: (path, body, opts) => request('PATCH', path, body, opts),
   delete: (path, opts) => request('DELETE', path, null, opts),
   upload: (path, formData, opts) => request('POST', path, formData, opts),
+  putBinary,
 };
 
 export { ApiError, NetworkError, healthCheck, onGlobalError };

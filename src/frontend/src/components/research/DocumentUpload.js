@@ -39,6 +39,7 @@ export function DocumentUpload({
   selectedDocumentId = null,
   loadingDocumentId = null,
   uploading = false,
+  uploadProgress = null,
   uploadError = null,
   onSelectDocument,
   onUpload,
@@ -140,7 +141,12 @@ export function DocumentUpload({
   if (uploading) {
     const busy = createElement('div', { className: 'rw-inline-busy', role: 'status' });
     busy.appendChild(createElement('span', { className: 'rw-spinner rw-spinner-sm', 'aria-hidden': 'true' }));
-    busy.appendChild(createElement('span', {}, '上传并等待解析（大文件可能需要数秒）…'));
+    const label = uploadProgress?.phase === 'parse'
+      ? '分片已上传，服务端解析中…'
+      : uploadProgress
+        ? `上传中 ${uploadProgress.percent}%（分片 ${uploadProgress.chunk}/${uploadProgress.total}）…`
+        : '上传并等待解析（大文件会分片上传，可能需要数秒）…';
+    busy.appendChild(createElement('span', {}, label));
     body.appendChild(busy);
   }
 

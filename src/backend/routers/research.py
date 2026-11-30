@@ -398,6 +398,17 @@ class ApplyRequest(BaseModel):
     hunk_ids: List[str] = Field(default_factory=list, max_length=500)
 
 
+class UploadCompleteRequest(BaseModel):
+    """POST /research/uploads/{upload_id}/complete 请求体。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    filename: str = Field(min_length=1, max_length=255)
+    mime: Optional[str] = Field(default=None, max_length=128)
+    total_chunks: int = Field(ge=1, le=128)
+    sha256: Optional[str] = Field(default=None, min_length=64, max_length=64)
+
+
 class DataNoteRequest(BaseModel):
     """POST /research/data-notes 请求体（V2，取代 T22 图表）。
 
@@ -641,6 +652,67 @@ async def upload_document(
     )
     await _commit(db)
     return result
+
+
+@router.post("/projects/{project_id}/uploads", status_code=status.HTTP_201_CREATED)
+async def create_upload_session(
+    project_id: str,
+    user_id: int = Depends(require_research_user),
+    db: AsyncSession = Depends(get_db),
+) -> Dict[str, Any]:
+    """登记分片上传会话；用于绕开反向代理对单次请求体的体积限制。"""
+    return await _service_call(
+        "chunked_upload", "create_upload", db, _actor(user_id), project_id
+    )
+
+
+@router.put("/uploads/{upload_id}/chunks/{index}")
+async def put_upload_chunk(
+    upload_id: str,
+    index: int,
+    request: Request,
+    user_id: int = Depends(require_research_user),
+    db: AsyncSession = Depends(get_db),
+) -> Dict[str, Any]:
+    """写入一个分片（裸字节，Content-Type 不限；单分片 ≤ 512 KiB）。"""
+    data = await request.body()
+    return await _service_call(
+        "chunked_upload", "write_chunk", db, _actor(user_id), upload_id, index, data
+    )
+
+
+@router.post("/uploads/{upload_id}/complete", status_code=status.HTTP_201_CREATED)
+async def complete_upload(
+    upload_id: str,
+    payload: UploadCompleteRequest,
+    user_id: int = Depends(require_research_user),
+    db: AsyncSession = Depends(get_db),
+) -> Dict[str, Any]:
+    """拼装分片并按普通上传同样的链路入库、解析。"""
+    result = await _service_call(
+        "chunked_upload",
+        "complete_upload",
+        db,
+        _actor(user_id),
+        upload_id,
+        filename=payload.filename,
+        mime=payload.mime,
+        total_chunks=payload.total_chunks,
+        sha256=payload.sha256,
+    )
+    await _commit(db)
+    return result
+
+
+@router.delete("/uploads/{upload_id}")
+async def abort_upload(
+    upload_id: str,
+    user_id: int = Depends(require_research_user),
+    db: AsyncSession = Depends(get_db),
+) -> Dict[str, Any]:
+    return await _service_call(
+        "chunked_upload", "abort_upload", db, _actor(user_id), upload_id
+    )
 
 
 @router.get("/documents/{document_id}")

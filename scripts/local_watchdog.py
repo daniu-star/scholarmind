@@ -52,7 +52,10 @@ VC_SH = os.environ.get("WATCHDOG_VC_SH", "C:/vtmp/vc.sh")
 # Plain ``bash`` resolves to C:\Windows\System32\bash.exe (WSL) inside a Windows
 # service, and WSL refuses ``/c/...`` paths with E_ACCESSDENIED -- pin MSYS bash.
 BASH_BIN = os.environ.get("WATCHDOG_BASH", "C:/Program Files/Git/bin/bash.exe")
-URL_RE = re.compile(r"https://[a-z0-9-]+\.serveousercontent\.com")
+URL_RE = re.compile(
+    r"https?://[a-z0-9-]+\.(?:serveousercontent\.com|app\.lhr\.life)"
+    r"|[a-z0-9-]+\.app\.lhr\.life"
+)
 
 
 def _reconfigure_streams() -> None:
@@ -133,23 +136,23 @@ def probe(url: str) -> bool:
     DoH-discovered edge IP with ``--resolve`` makes the probe trustworthy.
     """
     host = re.sub(r"^https://", "", url).split("/")[0]
-    for edge in EDGE_IPS:
-        code, output = run(
-            [
-                "curl.exe",
-                "-sS",
-                "-o",
-                "NUL",
-                "-w",
-                "%{http_code}",
-                "--max-time",
-                "12",
-                "--resolve",
-                f"{host}:443:{edge}",
-                f"https://{host}/api/v1/health",
-            ],
-            timeout=40,
-        )
+    pinned = host.endswith("serveousercontent.com")
+    edges = EDGE_IPS if pinned else [None]
+    for edge in edges:
+        args = [
+            "curl.exe",
+            "-sS",
+            "-o",
+            "NUL",
+            "-w",
+            "%{http_code}",
+            "--max-time",
+            "12",
+        ]
+        if edge:
+            args += ["--resolve", f"{host}:443:{edge}"]
+        args.append(f"https://{host}/api/v1/health")
+        code, output = run(args, timeout=40)
         if code == 0 and output.strip().endswith("200"):
             return True
     return False

@@ -1,6 +1,6 @@
 'use strict';
 
-const DEFAULT_BACKEND_ORIGIN = 'https://scholarmind.serveousercontent.com';
+const DEFAULT_BACKEND_ORIGIN = 'https://859343a19b0d7c.app.lhr.life';
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
@@ -27,6 +27,7 @@ module.exports = async (req, res) => {
       backend: response.ok ? body.status || 'unknown' : 'unavailable',
       backend_code: response.status,
       database: Boolean(body.database?.connected),
+      backend_origin: backendOrigin,
       detail: ready
         ? 'All systems operational'
         : response.ok
@@ -44,6 +45,7 @@ module.exports = async (req, res) => {
       backend: 'unavailable',
       backend_code: null,
       database: false,
+      backend_origin: backendOrigin,
       detail: errMsg,
     });
   } finally {

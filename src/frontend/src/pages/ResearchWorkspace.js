@@ -79,6 +79,7 @@ const s = {
   selectedDocumentId: null,
   documentLoadingId: null,
   uploading: false,
+  uploadProgress: null,
   uploadError: null,
   objective: '',
   dimensions: new Set(DIMENSIONS),
@@ -714,10 +715,16 @@ async function refreshProject(silent = false) {
 
 async function handleUpload(file) {
   s.uploading = true;
+  s.uploadProgress = null;
   s.uploadError = null;
   renderDocs();
   try {
-    const result = await uploadDocument(s.project.id, file);
+    const result = await uploadDocument(s.project.id, file, {
+      onProgress: (progress) => {
+        s.uploadProgress = progress;
+        renderDocs();
+      },
+    });
     const doc = result?.document || null;
     const version = result?.version || null;
     if (doc && !version) {
@@ -1355,6 +1362,7 @@ function renderDocs() {
     selectedDocumentId: s.selectedDocumentId,
     loadingDocumentId: s.documentLoadingId,
     uploading: s.uploading,
+    uploadProgress: s.uploadProgress,
     uploadError: s.uploadError,
     parserGateFor,
     legacyCandidate: legacyCandidate(),

@@ -279,5 +279,54 @@ TEMP=C:/smapp/tmp/pw TMP=C:/smapp/tmp/pw node tmp/ux_probe.mjs
 ### 仍未完成
 
 - SMTP 服务端（`send-code` 仍返回 503/502）：需换 Resend/SendGrid/阿里云邮件推送的 HTTP API 或修 163 授权码。
-- 上传通道（P0-1）：需新增 `api.quannengyanjiu.cn` 直连域名或对象存储直传。
+- 上传通道（P0-1）：已改为**分片上传**（见 §9），但公网隧道吞吐只有 4–6 KB/s，2.9 MB 仍需数分钟；根治仍需把后端迁到真实主机或对象存储直传。
 - 诊断进度（P1-1）、SSE 退避（P1-2）、接口合并（P1-4）。
+
+
+## 9. 上传通道改造（P0-1，2026-11-30 深夜）
+
+### 9.1 为什么不是「直连域名」
+
+曾按「浏览器直连隧道、绕开 Vercel rewrite」实现（`/api/platform-status` 返回 `backend_origin` + 后端 CORS 白名单加站点域名），但实测：
+
+- 浏览器解析 `*.serveousercontent.com` 得到本机透明代理的 `198.18.x` 假 IP，直连请求 `ERR_HTTP2_PROTOCOL_ERROR`；
+- 即便绕开 DNS，隧道对 32 KB 的 PUT 就已经 6 s 超时返回 502。
+
+结论：直连只能救「代理限制」这一类问题，救不了「隧道带宽」。该路径保留在 `platform-status` 的 `backend_origin` 字段里供诊断，不作为上传主路径。
+
+### 9.2 分片上传（已实现，已本地验证）
+
+| 层 | 变更 |
+|----|------|
+| 后端 | 新增 `src/backend/research/chunked_upload.py`：`POST /research/projects/{id}/uploads` 建会话（6 小时 TTL、临时目录 `<UPLOAD_DIR>/_chunks/<upload_id>`）、`PUT /research/uploads/{upload_id}/chunks/{index}` 写分片（≤1 MiB）、`POST /research/uploads/{upload_id}/complete` 按序拼装并走原有 `document_service.upload_document`（体积上限、类型校验、内容哈希去重语义完全一致）、`DELETE` 中止 |
+| 前端 | `researchApi.uploadDocument()`：>64 KiB 自动走分片；**自适应片大小**（32 KiB–512 KiB：单片 >6 s 减半，<1.5 s 加倍）、单片最多 4 次重试（5xx/网络）、`onProgress` 回调 |
+| UI | `DocumentUpload` 显示「上传中 42%（分片 5/46）…」，完成后切「分片已上传，服务端解析中…」 |
+
+**本地端到端验证**（`tools/local_preview.py` + 移动端无关的真实 Chromium）：
+
+```
+chunkPut=46  paperMb=2.83  parsed=true
+main: 解析完成 2.83 MB · 25592 码点
+consoleErrors=0
+```
+
+**公网验证**（`https://www.quannengyanjiu.cn`，localhost.run 兜底隧道）：
+
+```
+chunk 1/8 200 14402ms   chunk 2/8 200 11708ms …
+8 个 64 KiB 分片合计 114.5s（≈4.6 KB/s）
+```
+
+即：**功能可用、体验不可用**。分片解决了「单请求 502」，但没有解决「隧道带宽」。在 4–6 KB/s 下，2.9 MB 论文需约 8–12 分钟；这是基础设施上限，不是前端能优化的部分。
+
+### 9.3 隧道现状（本次审计期间恶化）
+
+- serveo：对本机 IP 开始持续拒绝 `remote port forwarding failed for listen port 80`（固定子域与匿名均失败，`-p 443` 同样失败），疑为短时间内大量会话触发风控；
+- 已将 WSL 单元切到 **localhost.run** 兜底（`scholarmind-serveo.service` → `/usr/local/bin/scholarmind-lhr-tunnel.sh`），`fetch` 侧正常，但免费档限速到个位数 KB/s；
+- watchdog 已适配新域名（`*.app.lhr.life`）与「非 serveo 域名不钉边缘 IP」的探测方式。
+
+### 9.4 结论与建议
+
+1. **短期**：分片上传保留（它让「小文件 + 慢链路」可用），但要在 UI 上明确预计时间，并在 <20 KB/s 时提示「网络较慢，建议压缩或换网络」。
+2. **根治**：把后端放到真实主机（Render/Railway/Fly/国内轻量云）或至少把「上传」这一步做成对象存储直传（浏览器 → S3/OSS/R2 预签名 URL），API 只登记元数据。按当前隧道质量，任何「本机常驻 + 免费隧道」的方案都不足以支撑 2 MB 以上的论文上传。
+3. **验收口径**：以「2.9 MB docx 在 30 s 内上传完成」为通过线，当前不达标。
