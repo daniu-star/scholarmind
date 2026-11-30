@@ -330,3 +330,27 @@ chunk 1/8 200 14402ms   chunk 2/8 200 11708ms …
 1. **短期**：分片上传保留（它让「小文件 + 慢链路」可用），但要在 UI 上明确预计时间，并在 <20 KB/s 时提示「网络较慢，建议压缩或换网络」。
 2. **根治**：把后端放到真实主机（Render/Railway/Fly/国内轻量云）或至少把「上传」这一步做成对象存储直传（浏览器 → S3/OSS/R2 预签名 URL），API 只登记元数据。按当前隧道质量，任何「本机常驻 + 免费隧道」的方案都不足以支撑 2 MB 以上的论文上传。
 3. **验收口径**：以「2.9 MB docx 在 30 s 内上传完成」为通过线，当前不达标。
+
+
+## 10. 修复进展（2026-12-01 凌晨）
+
+| 项 | 状态 | 证据 |
+|----|------|------|
+| P1-1 诊断无进度 | **已修** | 后端在每完成一个块时追加 `task.progress{phase:"blocks",done,total,percent}`；前端 `TaskStream` 渲染「分析进度 8/8 块 · 100%」进度条。本地预览真机验证：`progressFirst="分析进度\n8/8 块 · 100%"`、`progressFillWidth="100%"`、任务 `已完成` |
+| P2-2 导出卡读错字段 | **已修** | 结果卡改为 `validation.format` / `parse_status` / `appended_sections` / `report_finding_count`，不再读不存在的 `validation.valid` |
+| P0-1 大文件上传 | **部分修** | 分片上传（32 KiB–512 KiB 自适应、单片重试 4 次、进度回调）已上线并通过本地真机验证（46 片 / 2.83 MB / 解析成功）；公网受隧道带宽限制（4–6 KB/s），2.9 MB 仍需 8–12 分钟 |
+| P0-2 认证可用性 | **已修** | 密码优先登录、常驻错误提示、遮罩不挡登录页（见 §8） |
+
+### 10.1 本轮新发现（未修）
+
+1. **SQLite 单写者争用会打出 500**：诊断任务运行期间并发登录，`INSERT INTO login_attempts` 报 `database is locked`（HTTP 500，`INTERNAL_ERROR`）。WAL 与 `busy_timeout=30s` 已在 `src/backend/db/session.py` 打开，仍会被长事务挤住；现有 `settings.DATABASE_URL` 是单文件 SQLite。**根治：迁移到 Postgres**（`render.yaml`/`docker-compose` 已按 URL 抽象，切换成本低）。
+2. **隧道供应商持续降级**：serveo 直接拒绝本机 IP（`remote port forwarding failed`）；localhost.run 免费档把请求延迟 9–58 秒并限速到个位数 KB/s，且每次重连换子域（本次已换到 `70881552995c4d.app.lhr.life`，Vercel rewrite 需重新指）。**这类故障无法用代码消化，只能换托管。**
+3. 控制台仍有 `cdn.jsdelivr.net` 外链被 ORB 拦截（CodeMirror 主题），不影响主流程，但首屏仍加载 CodeMirror（与主页无关）。
+
+### 10.2 结论
+
+- 产品**能跑通**：八阶流程在生产环境实测成功（诊断 273 s、132 条发现、采纳 6.9 s、数据笺 1 s、导出 1.2 s）。
+- 产品**还不能稳定交付**：瓶颈已不在业务代码，而在「家用机 + 免费隧道 + SQLite」这套部署底座。上传、登录、SSE、接口时延的全部异常都能追到这三者。
+- 下一步只有两条路：
+  1. **上真实主机**（Render 蓝图已就绪，需在 dashboard 点 Apply 并填 `DEEPSEEK_API_KEY`；或任意 VPS）；
+  2. 维持本机，但把上传改为对象存储预签名直传、DB 换 Postgres、隧道换付费固定域名。
