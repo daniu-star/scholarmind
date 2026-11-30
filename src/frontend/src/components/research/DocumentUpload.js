@@ -132,7 +132,7 @@ export function DocumentUpload({
     createElement(
       'p',
       { className: 'rw-hint' },
-      `单文件 ≤ ${formatBytes(MAX_FILE_BYTES)}；支持 .txt / .md / .pdf / .docx；本工作区共 ${countText} 份文档。`
+      `单文件 ≤ ${formatBytes(MAX_FILE_BYTES)}，且文本不超过 200,000 码点（约 20 万字符）；支持 .txt / .md / .pdf / .docx；本工作区共 ${countText} 份文档。`
     )
   );
   body.appendChild(localError);

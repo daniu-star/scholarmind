@@ -124,6 +124,13 @@ function closeOnboarding() {
   currentStep = 0;
 }
 
+export function dismissOnboardingForAuth() {
+  if (!overlayEl) return;
+  overlayEl.remove();
+  overlayEl = null;
+  currentStep = 0;
+}
+
 function finishOnboarding() {
   try {
     localStorage.setItem(STORAGE_KEY, '1');
@@ -134,6 +141,8 @@ function finishOnboarding() {
 }
 
 export function initOnboarding() {
+  // 登录/注册页不弹引导：遮罩会挡住「发送验证码」等按钮（生产审计 P2-3）。
+  if (typeof location !== 'undefined' && /(^|#)(auth|login|register)(\b|$)/.test(location.hash)) return;
   // 已完成引导则不弹出
   try {
     if (localStorage.getItem(STORAGE_KEY) === '1') return;

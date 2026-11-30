@@ -254,3 +254,30 @@ TEMP=C:/smapp/tmp/pw TMP=C:/smapp/tmp/pw node tmp/ux_probe.mjs
 - **能力层面：可落地。** 八阶流程、诊断、采纳、数据笺、导出在生产环境全部跑通，产物可下载、可复算。
 - **交付层面：尚不可对外。** 大文件上传、新用户登录、隧道稳定性三条 P0 不解决，真实用户无法完成第一次完整使用。
 - **最短路径**：默认密码登录（半天）+ 直连 API 域名（1 天）+ 后端上云（`render.yaml` 已就绪，2 小时）。这三件事做完，产品即可从「演示可用」变为「可交付」。
+
+---
+
+## 8. 修复进展（2026-11-30 晚）
+
+### 已完成
+
+| 问题 | 修复 | 验证 |
+|------|------|------|
+| P0-2 默认登录路径不可用 | `AuthPage.js` 重写为**密码优先**：邮箱 + 密码默认可见，验证码改为「改用邮箱验证码登录」的备用方式 | `initial {"overlay":false,"pwdVisible":true,"codeVisible":false}` |
+| P0-2 错误静默 | 错误提示改为**常驻**（不再 4 s 自动移除），`role="alert"`；错误分类（401/409/429/5xx）分别给文案 | 错误密码 5 s 后仍显示「邮箱或密码不正确。忘记密码可改用验证码登录。」 |
+| P0-2 验证码失败无反馈 | 发送失败时明确提示「验证码发送失败：邮件服务暂时不可用。已为您切换到密码登录。」并自动切回密码模式 | `send_code_failure {"err":"…已为您切换到密码登录。","backToPassword":true}` |
+| P0-2 重复注册语义 | 409 映射为「该邮箱已注册，请切换到「登录」并使用密码进入。」 | `dup_register` 实测通过 |
+| P2-3 引导遮罩挡登录页 | `Onboarding.initOnboarding()` 在 `#auth` 不弹出；`App.js` 监听 `hashchange`，登录后回工作台再展示 | `overlay=false` on `#auth`；`#homepage` 仍出现引导 |
+| P2-1 上传文案误导 | 提示改为「单文件 ≤ 20.00 MB，且文本不超过 200,000 码点（约 20 万字符）」 | 构建产物已上线 |
+
+### 验证记录
+
+- 注册新用户：`audit-<ts>@example.com` → 200 → `#homepage`，`sm_token` 140 字符。
+- 既有用户登录：`deploy-check-1795757964@example.com` → `#homepage`。
+- 部署：`vc deploy --prebuilt --prod --yes`，`platform-status` 全 ok。
+
+### 仍未完成
+
+- SMTP 服务端（`send-code` 仍返回 503/502）：需换 Resend/SendGrid/阿里云邮件推送的 HTTP API 或修 163 授权码。
+- 上传通道（P0-1）：需新增 `api.quannengyanjiu.cn` 直连域名或对象存储直传。
+- 诊断进度（P1-1）、SSE 退避（P1-2）、接口合并（P1-4）。
