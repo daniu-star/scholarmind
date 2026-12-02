@@ -354,3 +354,52 @@ chunk 1/8 200 14402ms   chunk 2/8 200 11708ms …
 - 下一步只有两条路：
   1. **上真实主机**（Render 蓝图已就绪，需在 dashboard 点 Apply 并填 `DEEPSEEK_API_KEY`；或任意 VPS）；
   2. 维持本机，但把上传改为对象存储预签名直传、DB 换 Postgres、隧道换付费固定域名。
+
+---
+
+## 12. 2026-12-02 隧道重建：ngrok 固定域名 + Vercel 代理函数
+
+### 12.1 根因：不是隧道抖动，是 Host 头
+
+前面所有「上传 502 / 登录 502 / SSE 502」里，有一半与隧道无关。`vercel.json` 的 rewrite 会把浏览器原始 `Host: www.quannengyanjiu.cn` 一起转发给上游；ngrok 只接受 `Host` 等于自己域名的请求，否则回 **421**，Vercel 再包成 **502 + body `no tunnel`**。所以「同一时刻直连 ngrok 是 200、经站点是 502」同时成立。
+
+修法：新增 `api/proxy.js`（Vercel Node 函数），把 `/api/*` 全部转成一次服务端 `fetch`：
+
+| 处理 | 说明 |
+|------|------|
+| 路径 | rewrite 写成 `/api/:path((?!platform-status$|proxy$|send-email$|send-team-invite$).*)` → `/api/proxy?__p=:path`（Vercel 用 path-to-regexp，裸正则会被判 `invalid_rewrite`） |
+| 请求头 | 去掉 `host`、`connection`、`content-length`、`accept-encoding` 等 hop-by-hop 头，补 `ngrok-skip-browser-warning: true` |
+| 体积 | `module.exports.config = { api: { bodyParser: false } }` + `for await (const chunk of req)` 原始转发，2.9 MB 上传不再被解析器截断 |
+| 响应 | 透传状态码与响应头（去掉 `content-encoding`），`Cache-Control: no-store`；上游不可达回 502 `PROXY_UPSTREAM_UNAVAILABLE`（`retryable: true`） |
+
+修好后浏览器内每 1 秒打 `/api/v1/health`，**25/25 全部 200**（同一脚本在修复前 25/25 是 502）。
+
+### 12.2 隧道：ngrok 免费固定域名
+
+| 项 | 值 |
+|----|----|
+| 隧道 | `ngrok http 8023 --url https://kindred-oxidant-green.ngrok-free.dev`（免费版 1 条 + 固定域名，免信用卡） |
+| 配置 | `C:/vtmp/ngrok/ngrok-hb.yml`：`heartbeat_interval: 10s`、`heartbeat_tolerance: 90s`（小于 10 s 会被判 `ERR_NGROK_111`） |
+| 吞吐 | 单次 multipart 上传 2.9 MB → **201 / 15.4 s（约 192 KB/s）**，是 localhost.run 的 40 倍 |
+| 插页 | 免费版对浏览器请求回警告页；带 `ngrok-skip-browser-warning: true` 头即为正常响应（前端 `TUNNEL_HEADERS` 已覆盖 fetch / SSE / 下载 / refresh） |
+
+### 12.3 上传：分片直连后端
+
+`/api/proxy` 仍要过 Vercel 边缘（2.9 MB 约 4 分半），因此上传改走**直连后端域名**：
+
+- `researchApi.uploadDocument` 先读 `/api/platform-status` 的 `backend_origin`（缓存 60 s；`localStorage.sm_upload_direct = '0'` 可关闭），分片 PUT 与 `complete` 直接打到 `https://kindred-oxidant-green.ngrok-free.dev`，失败才回落同源；
+- CORS 已在 `src/backend/config.py` 白名单里放开 `https://www.quannengyanjiu.cn`（预检返回 `access-control-allow-origin`）；
+- 分片参数：256 KiB 默认、64 KiB–1 MiB 自适应、单片 12 次指数退避（上限 12 s）、整包 8 次换会话重试；**404 也视为可重试**，因为隧道断开时 ngrok 回的是 HTML 404 而不是 JSON；
+- 实测：44 个分片请求全部 201、`complete 201`、面板出现「解析完成」、控制台 0 错误，整包 **2 分 45 秒**。
+
+### 12.4 仍未解决
+
+1. **`send-code` 仍 503**：邮件走 SMTP（网易 163），经隧道/函数被拦成 401 → 需要换 HTTP 邮件 API（Resend/Postmark）或部署到能直连 SMTP 的主机。
+2. **SSE 经函数会缓冲**：Vercel 函数按响应整体返回，`text/event-stream` 的心跳优势消失；前端已退化为 1 s 轮询 `GET /tasks/{id}`，功能可用但请求量高。
+3. **SQLite 单写者**：诊断期并发登录仍可能 `database is locked` → 500。
+4. **常驻性**：ngrok 目前是本次会话的后台进程，机器重启即失效；watchdog 已停用（避免它读旧日志把域名改回 lhr），需要改成 systemd 单元 + 新域名探测再启用。
+5. **Render 路线暂停**：免费 Web Service 也要绑卡（$1 预授权），用户没有美元账户。
+
+### 12.5 本轮改动清单
+
+`api/proxy.js`（新增）、`vercel.json`（代理 rewrite）、`api/platform-status.js`（`backend_origin`）、`src/frontend/src/services/api.js`（`TUNNEL_HEADERS`、`putBinary`）、`src/frontend/src/services/researchApi.js`（直连上传 + 重试策略）、`src/backend/research/chunked_upload.py`（256 KiB / 512 片）、`src/backend/routers/research.py`（`total_chunks` 上限）、`scripts/local_watchdog.py`（ngrok 域名与跳过插页头）。提交 `ff8073b`。
