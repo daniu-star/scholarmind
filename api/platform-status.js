@@ -1,6 +1,6 @@
 'use strict';
 
-const DEFAULT_BACKEND_ORIGIN = 'https://859343a19b0d7c.app.lhr.life';
+const DEFAULT_BACKEND_ORIGIN = 'https://kindred-oxidant-green.ngrok-free.dev';
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');

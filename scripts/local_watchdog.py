@@ -53,8 +53,9 @@ VC_SH = os.environ.get("WATCHDOG_VC_SH", "C:/vtmp/vc.sh")
 # service, and WSL refuses ``/c/...`` paths with E_ACCESSDENIED -- pin MSYS bash.
 BASH_BIN = os.environ.get("WATCHDOG_BASH", "C:/Program Files/Git/bin/bash.exe")
 URL_RE = re.compile(
-    r"https?://[a-z0-9-]+\.(?:serveousercontent\.com|app\.lhr\.life)"
-    r"|[a-z0-9-]+\.app\.lhr\.life"
+    r"https?://[a-z0-9-]+\.(?:serveousercontent\.com|app\.lhr\.life"
+    r"|ngrok-free\.dev|ngrok-free\.app)"
+    r"|[a-z0-9-]+\.(?:app\.lhr\.life|ngrok-free\.dev|ngrok-free\.app)"
 )
 
 
@@ -148,6 +149,8 @@ def probe(url: str) -> bool:
             "%{http_code}",
             "--max-time",
             "12",
+            "-H",
+            "ngrok-skip-browser-warning: true",
         ]
         if edge:
             args += ["--resolve", f"{host}:443:{edge}"]

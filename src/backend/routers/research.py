@@ -405,7 +405,7 @@ class UploadCompleteRequest(BaseModel):
 
     filename: str = Field(min_length=1, max_length=255)
     mime: Optional[str] = Field(default=None, max_length=128)
-    total_chunks: int = Field(ge=1, le=128)
+    total_chunks: int = Field(ge=1, le=512)
     sha256: Optional[str] = Field(default=None, min_length=64, max_length=64)
 
 

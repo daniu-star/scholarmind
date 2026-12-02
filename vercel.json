@@ -12,8 +12,8 @@
   },
   "rewrites": [
     {
-      "source": "/api/((?!platform-status|send-email|send-team-invite).*)",
-      "destination": "https://70881552995c4d.app.lhr.life/api/$1"
+      "source": "/api/:path((?!platform-status$|proxy$|send-email$|send-team-invite$).*)",
+      "destination": "/api/proxy?__p=:path"
     },
     {
       "source": "/((?!api/|ws/).*)",

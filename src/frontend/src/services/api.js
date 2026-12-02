@@ -1,6 +1,9 @@
 import { state } from '../app/store.js';
 
 // 优先级：用户设置 > 环境变量（生产构建时注入）> 相对路径（开发走 Vite 代理）
+// 免费隧道（ngrok 等）对浏览器请求会插入警告页，需显式声明跳过；对后端无副作用。
+export const TUNNEL_HEADERS = { 'ngrok-skip-browser-warning': 'true' };
+
 const getBaseUrl = () => {
   if (state.settings.apiBase) return state.settings.apiBase;
   // @ts-ignore — Vite 在构建时替换 import.meta.env.VITE_API_BASE
@@ -51,7 +54,7 @@ async function _tryRefreshToken() {
       const base = getBaseUrl();
       const res = await fetch(`${base}/api/v1/auth/refresh`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...TUNNEL_HEADERS },
         body: JSON.stringify({ refresh_token: refreshToken }),
       });
       if (!res.ok) throw new Error('refresh failed');
@@ -82,7 +85,7 @@ async function _tryRefreshToken() {
 
 async function request(method, path, body = null, options = {}) {
   const url = `${options.baseUrl ?? getBaseUrl()}${path}`;
-  const headers = { ...options.headers };
+  const headers = { ...TUNNEL_HEADERS, ...options.headers };
   const storedToken = localStorage.getItem('sm_token');
   if (storedToken && !headers.Authorization) {
     headers.Authorization = `Bearer ${storedToken}`;
@@ -188,7 +191,7 @@ async function healthCheck() {
 
 async function putBinary(path, blob, opts = {}) {
   const url = `${opts.baseUrl ?? getBaseUrl()}${path}`;
-  const headers = { ...opts.headers, 'Content-Type': 'application/octet-stream' };
+  const headers = { ...TUNNEL_HEADERS, ...opts.headers, 'Content-Type': 'application/octet-stream' };
   const storedToken = localStorage.getItem('sm_token');
   if (storedToken && !headers.Authorization) headers.Authorization = `Bearer ${storedToken}`;
   let res;
