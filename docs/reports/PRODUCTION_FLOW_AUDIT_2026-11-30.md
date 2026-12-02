@@ -403,3 +403,14 @@ chunk 1/8 200 14402ms   chunk 2/8 200 11708ms …
 ### 12.5 本轮改动清单
 
 `api/proxy.js`（新增）、`vercel.json`（代理 rewrite）、`api/platform-status.js`（`backend_origin`）、`src/frontend/src/services/api.js`（`TUNNEL_HEADERS`、`putBinary`）、`src/frontend/src/services/researchApi.js`（直连上传 + 重试策略）、`src/backend/research/chunked_upload.py`（256 KiB / 512 片）、`src/backend/routers/research.py`（`total_chunks` 上限）、`scripts/local_watchdog.py`（ngrok 域名与跳过插页头）。提交 `ff8073b`。
+
+### 12.6 复验中发现并修掉的两个前端缺陷
+
+八阶复验（新项目 `八阶复验 20261202142309`、133 条发现）在「数据笺」一步卡住，顺藤摸出两个真实缺陷：
+
+| 缺陷 | 根因 | 修法 |
+|------|------|------|
+| 多表文档无法切换表格（下拉框永远禁用） | `src/frontend/src/utils/dom.js` 的 `createElement` 对所有属性调 `setAttribute`；`DataNotePanel` 传 `disabled: undefined` 被序列化成 `disabled="undefined"`，而布尔属性只要存在就生效 | `createElement` 跳过 `undefined/null/false`，`true` 写成空属性值 |
+| 打开项目后数据笺仍提示「先打开一个项目」 | 面板宿主节点被步骤重渲染换掉后，`noteSignature` 未失效，`replaceChildren` 被跳过，留下旧提示 | 宿主不在文档里时重置签名；`ensureNoteTable` 结束前强制重建 |
+
+复验结果（`tmp/e2e-evidence/*-tail.json`）：表格下拉 `disabled=false`、5 个选项；选「表 2（知识类别）」后生成数据笺 → 2 行 2 条墨线、笺注「值域 · 条数 96–134 / 占比 41.7–58.3 / 摘要 sha256:802bbe8c9a7…」；导出 `201`，结果卡「106.6 KB · MD · 原文解析完整 · 附章 diagnosis_report · 报告 133 条」；移动端 390×844 无横向溢出；控制台 0 错误；整段 50.3 s。提交 `811579a`。
