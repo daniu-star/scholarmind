@@ -341,3 +341,55 @@ Markdown 管道表与 CSV 块，于是数据笺对 docx 论文永远回 `NOTE_NO
 处置：先用 `scholarmind2` 顶上恢复可用，待旧会话过期（约 15 分钟）后切回 `scholarmind`，
 再 `point_backend.py --prebuilt` + `vc deploy --prebuilt --prod --yes`（约 14 秒）。
 结论：**换固定子域名必须重新部署**，所以固定子域的稳定性值得守住；命名隧道（Cloudflare）在本机被代理阻断，暂不可用。
+
+## 11. 2026-12-02 免费云托管（Render）尝试与结论
+
+用户要求「自行把后端拉起来，把配置文件里的 key 填进去」。本轮按 Render 免费档执行，
+最终**被 Render 的实名信用卡校验拦住**，服务未创建；生产仍跑在本机常驻方案上（§9）。
+
+### 11.1 实际执行到哪一步
+
+| 步骤 | 结果 |
+| --- | --- |
+| HF Space（docker） | 403/402：`hosting Gradio and Docker Spaces on free cpu-basic requires a PRO subscription` |
+| Render Blueprint（`render.yaml`） | 弹「Add Card / 需信用卡验证（$1 临时授权）」，无法继续 |
+| Render New Web Service（绕过 Blueprint） | 表单全部填好、选中 `$0/month Free`，点 Deploy 仍弹同一张 Add Card 模态 |
+| 环境变量批量导入 | 成功：`Add from .env` 文本框一次性导入 16 条（见下表） |
+| Koyeb / Zeabur / Fly / Railway | Koyeb 需重新登录；Zeabur 公告 2026-12-31 停止运营；Fly 需绑卡；Railway 试用已过期 |
+| 生产健康 | `platform-status` ok，`backend_origin=https://da6bcd3965b7be.app.lhr.life`，WSL 四单元 active |
+
+### 11.2 已填入 Render 的环境变量（值未落盘）
+
+`ENVIRONMENT=production`、`DEBUG=false`、`DATABASE_URL=sqlite+aiosqlite:////data/scholarmind.db`、
+`DATA_DIR=/data`、`UPLOAD_DIR=/data/uploads`、`CHARTS_DIR=/data/charts`、
+`CONVERSATIONS_DIR=/data/conversations`、`SKILLS_DIR=/data/skills`、
+`DISABLE_VECTOR_PREWARM=true`、`RESEARCH_ENABLED=true`、
+`CORS_ORIGINS=["https://www.quannengyanjiu.cn","https://quannengyanjiu.cn"]`、
+`HF_DATA_REPO=123chenjunliang/scholarmind-data`、`DEEPSEEK_API_KEY`（取自 `src/backend/.env`）、
+`HF_TOKEN`（取自 `C:/smapp/.hf_token`）、`JWT_SECRET_KEY`（本地生成 48 字符）。
+服务名 `scholarmind-api`、分支 `main`、Docker、Free 计划、区域 Oregon。
+
+**密钥处理**：上述值只存在于浏览器表单与进程内存，临时文件 `tmp/render_env.txt`、`tmp/jwt.txt`
+及生成的内联脚本用完即删（`git status` 已确认无残留）；未写入任何仓库文件。
+
+### 11.3 模型 key 自检
+
+用 `src/backend/.env` 的 `DEEPSEEK_API_KEY` 直连 `DEEPSEEK_BASE_URL` 的 `/chat/completions`：
+`key_status=OK model=deepseek-v4-flash`（key 有效，额度可调用）。因此只要托管平台能创建服务，
+把同一条 key 填进环境变量即可运行。
+
+### 11.4 要继续走免费云托管，需要的最小人工动作
+
+1. 在 Render 完成一次信用卡实名验证（$1 临时授权，不扣费）——之后再点 Deploy 即可，
+   环境变量表已在 §11.2，可一键 `Add from .env` 粘贴。
+2. 或提供任意一家已绑卡的平台账号（Fly/Koyeb/Railway 任一），我将用同一份 `Dockerfile` +
+   §11.2 变量直接部署。
+3. 若都不做：本机常驻方案（§9）继续可用，但受「机器开机 + 家宽上行」约束，
+   上传吞吐仍是 4–50 KB/s（见 `PRODUCTION_FLOW_AUDIT_2026-11-30.md` §9）。
+
+### 11.5 结论
+
+免费档里 **Render 是唯一与我们 `render.yaml` 完全对齐的平台，但它的免费 Web Service 仍要求
+绑定信用卡做身份验证**；HF Docker Space 要 PRO；Zeabur 即将停服；Railway 试用过期。
+所以「零成本零绑卡」的托管路径目前不存在，要么绑卡（$0 用量）、要么付一台轻量云/香港 VPS，
+要么继续本机常驻。
