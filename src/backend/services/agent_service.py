@@ -5,12 +5,10 @@ from typing import Optional, Any, TYPE_CHECKING
 import json
 import structlog
 import re
-import uuid
 import time
 from pathlib import Path
 
 from ..services.skills_service import SkillsService
-from ..services import chart_service
 from ..config import settings, DATA_ROOT
 from ..utils.file_parser import extract_pdf, extract_docx
 from ..utils.cache import cache_result
@@ -313,11 +311,6 @@ class AgentService(IAgentService):
         # Detect skills that could be used based on reply content
         skills_used = self._skills.detect_skills(reply, message)
 
-        # Execute chart generation skill if detected
-        chart_info = None
-        if "chart_generation" in skills_used:
-            chart_info = await self._execute_chart_skill(message, reply, session_id)
-
         # Execute CNKI search skill if detected
         cnki_results = None
         if "cnki_search" in skills_used:
@@ -330,7 +323,7 @@ class AgentService(IAgentService):
             "reply": reply,
             "options": options,
             "skills_used": skills_used,
-            "chart_info": chart_info,
+            "chart_info": None,
             "cnki_results": cnki_results,
             "skill_hint": skill_hint,
         }
@@ -473,8 +466,8 @@ class AgentService(IAgentService):
             "skill_hint": self._detect_skill_hint(full_reply, message, skills_used),
         }
 
-        # ── 仅延迟慢操作（图表/CNKI 需要额外 LLM 调用）到后台 ──
-        if "chart_generation" in skills_used or "cnki_search" in skills_used:
+        # ── 仅延迟慢操作（CNKI 需要额外 LLM 调用）到后台 ──
+        if "cnki_search" in skills_used:
             asyncio.create_task(
                 self._deferred_skills(
                     message=message,
@@ -492,10 +485,8 @@ class AgentService(IAgentService):
         session_id: str,
         skills_used: list[str],
     ) -> None:
-        """后台执行慢技能（图表生成/CNKI 检索需额外 LLM 调用），不影响用户交互"""
+        """后台执行慢技能（CNKI 检索需额外 LLM 调用），不影响用户交互"""
         try:
-            if "chart_generation" in skills_used:
-                await self._execute_chart_skill(message, full_reply, session_id)
             if "cnki_search" in skills_used:
                 await self._execute_cnki_skill(message, session_id)
         except Exception as e:
@@ -543,18 +534,15 @@ class AgentService(IAgentService):
             skills_used = self._skills.detect_skills(full_reply, message)
             self._detect_skill_hint(full_reply, message, skills_used)
 
-            # 3. 执行图表/CNKI 技能（可能较慢，但不影响用户交互）
-            chart_info = None
+            # 3. 执行 CNKI 技能（可能较慢，但不影响用户交互）
             cnki_results = None
-            if "chart_generation" in skills_used:
-                chart_info = await self._execute_chart_skill(message, full_reply, session_id)
             if "cnki_search" in skills_used:
                 cnki_results = await self._execute_cnki_skill(message, session_id)
 
             logger.info(
                 f"post_process_complete session={session_id} agent={agent_id} "
                 f"reply_len={len(full_reply)} skills={skills_used} "
-                f"has_chart={chart_info is not None} has_cnki={cnki_results is not None}"
+                f"has_cnki={cnki_results is not None}"
             )
         except Exception as e:
             # P1 Task 8.3：补全 user_id/session_id 上下文 + exc_info 输出堆栈
@@ -749,163 +737,6 @@ class AgentService(IAgentService):
 
         return ""
 
-    # ── Chart generation skill ────────────────────────────
-
-    async def _execute_chart_skill(self, message: str, reply: str, session_id: str) -> Optional[dict]:
-        """When chart_generation skill is detected, use DeepSeek to recommend chart type
-        and generate the chart via chart_service."""
-        try:
-            # Ask DeepSeek to analyze the conversation and recommend a chart type
-            chart_types_desc = "\n".join(
-                f"- {k}: {chart_service.CHART_NAMES.get(k, k)} — {chart_service.CHART_DESCRIPTIONS.get(k, '')}"
-                for k in chart_service.CHART_FUNCTIONS
-            )
-
-            analysis_prompt = f"""根据以下用户消息和AI回复，分析用户需要什么类型的学术图表，并推荐最合适的图表类型。
-
-用户消息：{message}
-AI回复：{reply}
-
-可选图表类型：
-{chart_types_desc}
-
-请仅返回一个JSON对象，格式如下：
-{{"chart_type": "图表类型key", "title": "图表标题", "x_label": "X轴标签", "y_label": "Y轴标签", "data_description": "数据格式说明"}}
-"""
-
-            analysis_response = await llm_client.chat(
-                system="",
-                user=analysis_prompt,
-                temperature=0.3,
-                max_tokens=512,
-                model=self.model,
-            )
-            analysis_text = analysis_response.content.strip()
-
-            # Parse the JSON from the analysis
-            # Try to extract JSON from the response (may be wrapped in markdown code block)
-            json_match = re.search(r"\{[\s\S]*\}", analysis_text)
-            if not json_match:
-                logger.warning("Failed to parse chart analysis response as JSON")
-                return None
-
-            json_str = json_match.group()
-            try:
-                chart_config = json.loads(json_str)
-            except json.JSONDecodeError:
-                logger.warning(f"Failed to decode chart analysis JSON: {json_str[:200]}")
-                return None
-            chart_type = chart_config.get("chart_type", "")
-            title = chart_config.get("title", "学术研究图表")
-            x_label = chart_config.get("x_label", "")
-            y_label = chart_config.get("y_label", "")
-
-            if chart_type not in chart_service.CHART_FUNCTIONS:
-                logger.warning(f"Invalid chart type recommended: {chart_type}")
-                return None
-
-            # Generate sample/demonstration data for the chart
-            # In a real scenario, the user would provide data; here we generate placeholder data
-            sample_data = self._generate_sample_data(chart_type)
-
-            # Generate chart
-            chart_bytes = chart_service.generate_chart(
-                chart_type=chart_type,
-                data=sample_data,
-                title=title,
-                x_label=x_label,
-                y_label=y_label,
-            )
-
-            # Save chart to file
-            chart_id = str(uuid.uuid4())
-            charts_dir = Path(settings.CHARTS_DIR)
-            charts_dir.mkdir(parents=True, exist_ok=True)
-            chart_filename = f"{chart_id}.png"
-            chart_filepath = charts_dir / chart_filename
-            chart_filepath.write_bytes(chart_bytes)
-
-            chart_url = f"/api/v1/charts/{chart_filename}"
-
-            # 持久化图表记录到数据库
-            if self.chart_repo is not None:
-                try:
-                    await self.chart_repo.save_record(
-                        chart_id=chart_id,
-                        chart_type=chart_type,
-                        title=title,
-                        filepath=str(chart_filepath),
-                        session_id=session_id,
-                    )
-                except Exception as e:
-                    logger.warning(f"Failed to persist chart record to DB: {e}")
-
-            return {
-                "chart_id": chart_id,
-                "chart_url": chart_url,
-                "chart_type": chart_type,
-                "chart_name": chart_service.CHART_NAMES.get(chart_type, chart_type),
-                "title": title,
-            }
-
-        except Exception as e:
-            logger.error(f"Chart generation failed: {e}")
-            return None
-
-    def _generate_sample_data(self, chart_type: str) -> Any:
-        """Generate sample demonstration data for a given chart type"""
-        import numpy as np
-
-        if chart_type in ("ribbon",):
-            x = list(range(10))
-            return [(x, [i * 2 + j for j in range(3)]) for i in range(3)]
-
-        if chart_type in ("violin", "swarm"):
-            return {
-                "组A": list(np.random.normal(50, 10, 30)),
-                "组B": list(np.random.normal(60, 12, 30)),
-                "组C": list(np.random.normal(45, 8, 30)),
-            }
-
-        if chart_type in ("alluvial", "chord"):
-            return [
-                ("类别A", "类别X", 30),
-                ("类别A", "类别Y", 20),
-                ("类别B", "类别X", 15),
-                ("类别B", "类别Z", 25),
-                ("类别C", "类别Y", 10),
-            ]
-
-        if chart_type in ("bubble_kde",):
-            return [
-                (x, x * 2 + np.random.randn() * 5, abs(np.random.randn()) * 30 + 10) for x in np.linspace(0, 50, 30)
-            ]
-
-        if chart_type in ("gradient_area",):
-            x = list(np.linspace(0, 10, 50))
-            y = list(np.sin(x) * 10 + 20 + np.random.randn(50) * 2)
-            return list(zip(x, y))
-
-        if chart_type in ("surface3d", "contour"):
-            return np.random.rand(10, 10).tolist()
-
-        if chart_type in ("parallel",):
-            return {
-                "class": ["A"] * 5 + ["B"] * 5,
-                "特征1": list(np.random.rand(10) * 100),
-                "特征2": list(np.random.rand(10) * 100),
-                "特征3": list(np.random.rand(10) * 100),
-            }
-
-        if chart_type in ("scatter_density",):
-            return [(np.random.randn(), np.random.randn()) for _ in range(200)]
-
-        if chart_type in ("heatmap_dendro",):
-            return np.random.rand(8, 8).tolist()
-
-        # Default fallback
-        return [(i, i * 2) for i in range(10)]
-
     # ── CNKI search skill ─────────────────────────────────
 
     async def _execute_cnki_skill(self, message: str, session_id: str) -> Optional[list]:
@@ -994,7 +825,7 @@ year_filter格式示例："2020-2024" 或 "2024" 或 ""（不限年份）
             if keyword in combined:
                 if not any(
                     s in skills_used
-                    for s in ["cnki_search", "chart_generation", "polish", "literature_review", "architecture"]
+                    for s in ["cnki_search", "polish", "literature_review", "architecture"]
                 ):
                     return f"检测到您可能需要「{skill_name}」相关功能，当前暂无对应技能。您可以在技能管理中创建自定义技能来满足此需求。"
 

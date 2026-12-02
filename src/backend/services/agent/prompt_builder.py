@@ -225,7 +225,7 @@ class PromptBuilder:
             guidance_info="当前步骤: 第3步 - 研究对象",
             user_core_context="话题: 算法推荐\n学科: 传播学",
             style_features="- 理论密度: 高\n- 方法意识: 强",
-            skills_rules="可用技能: cnki_search, chart_generation",
+            skills_rules="可用技能: cnki_search, polish, literature_review, architecture",
             rag_context="相关文献: ...",
             cot_instruction="<CoT 指令>",
         )

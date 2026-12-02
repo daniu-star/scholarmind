@@ -189,7 +189,7 @@ async def get_agent_service(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> IAgentService:
-    """获取 AgentService 实例（按请求创建，注入 ConversationRepository + SkillsService + CNKIService + ChartRepository）
+    """获取 AgentService 实例（按请求创建，注入 ConversationRepository + SkillsService + CNKIService）
 
     注意：不再使用单例模式，每次请求创建新的 service 实例，
     确保数据库 session 与请求生命周期一致，避免 closed session 错误。
@@ -291,14 +291,6 @@ async def get_skills_service(
 
     repo = SkillRepository(db)
     return SkillsService(repository=repo)
-
-
-# ── 图表服务依赖 ────────────────────────────────────────────
-
-async def get_chart_service(request: Request):
-    """获取图表服务（已有完善的静态服务，无需特殊注入）"""
-    from ..services import chart_service
-    return chart_service
 
 
 # ── UnitOfWork 事务管理依赖 ─────────────────────────────────

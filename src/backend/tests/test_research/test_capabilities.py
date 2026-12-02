@@ -125,12 +125,14 @@ async def test_reachable_llm_probe_is_ready(db, research_store, monkeypatch):
 async def test_closed_features_are_disabled(db, research_store, monkeypatch):
     monkeypatch.setattr(settings, "CODE_EXECUTION_ENABLED", False)
     monkeypatch.delattr(settings, "BROWSER_AGENT_ENABLED", raising=False)
-    monkeypatch.delattr(settings, "CHART_GENERATION_ENABLED", raising=False)
     response = await caps.build_capabilities(db, research_store.user_ids["a"])
     items = _by_name(response)
-    for name in ("code_execution", "browser_agent", "chart_generation"):
+    for name in ("code_execution", "browser_agent"):
         assert items[name].status is CapabilityStatus.DISABLED, name
         assert items[name].detail.get("config_enabled") is False
+    # 架构 V2：图片渲染下线，数据笺只做表格抽取与校验，因此恒为 READY（不依赖开关）。
+    assert items["data_notes"].status is CapabilityStatus.READY
+    assert items["data_notes"].detail.get("renderer") == "client-svg"
 
 
 @pytest.mark.asyncio

@@ -627,6 +627,27 @@ async def run_review(
         usage_state["tokens"] = max(prior_tokens, total_tokens)
 
     analyzed_accum: set = set(resumed)
+    # 块级进度：前端据此渲染「已分析 X / Y 块」，而不是只有一个跳动的用量行。
+    block_state = {"done": len(analyzed_accum & expected_set)}
+
+    async def _emit_blocks() -> None:
+        done = len(analyzed_accum & expected_set)
+        total = len(expected_set)
+        if done <= block_state["done"] or total <= 0:
+            return
+        block_state["done"] = done
+        await task_repository.append_event(
+            db,
+            task,
+            EventType.TASK_PROGRESS.value,
+            payload={
+                "phase": "blocks",
+                "done": done,
+                "total": total,
+                "percent": round(done * 100.0 / total, 1),
+                "source": "review_workflow",
+            },
+        )
 
     async def _on_progress(progress: Dict[str, Any]) -> None:
         _merge_drafts(
@@ -642,11 +663,17 @@ async def run_review(
             await _emit_usage(progress)
         except Exception:  # noqa: BLE001 - 记用量失败不能中断诊断
             warnings.append("用量事件写入失败（诊断继续，该窗口用量在预算口径中可能缺失）")
+        before = len(analyzed_accum & expected_set)
         analyzed_accum.update(
             int(item)
             for item in (progress.get("analyzed_ordinals") or [])
             if str(item).lstrip("-").isdigit()
         )
+        if len(analyzed_accum & expected_set) > before:
+            try:
+                await _emit_blocks()
+            except Exception:  # noqa: BLE001 - 进度事件失败不能中断诊断
+                warnings.append("块进度事件写入失败（诊断继续，前端可能只显示用量行）")
         payload = {
             "document_version_id": version.id,
             "analyzed_ordinals": sorted(analyzed_accum & expected_set),

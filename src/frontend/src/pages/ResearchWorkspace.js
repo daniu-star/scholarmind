@@ -5,6 +5,7 @@ import { state } from '../app/store.js';
 import { navigateTo } from '../app/router.js';
 import { showToast, showConfirmDialog } from '../components/ConfirmDialog.js';
 import { iconArrowLeft, iconRefresh, iconDownload } from '../utils/icons.js';
+import { PoetryScene, STAGE_POEMS } from '../components/research/PoetryScene.js';
 import {
   getCapabilities,
   listProjects,
@@ -24,9 +25,9 @@ import {
   getRevisionProposal,
   exportArtifact,
   downloadArtifact,
-  createChart,
-  fetchArtifactBlob,
-  getDocumentBlocks,
+  createDataNote,
+  listProjectTasks,
+  listDocumentTables,
   newIdempotencyKey,
 } from '../services/researchApi.js';
 import {
@@ -52,7 +53,7 @@ import { TaskStream } from '../components/research/TaskStream.js';
 import { DiagnosisReport } from '../components/research/DiagnosisReport.js';
 import { FindingCard } from '../components/research/FindingCard.js';
 import { RevisionDiff } from '../components/research/RevisionDiff.js';
-import { ChartPanel } from '../components/research/ChartPanel.js';
+import { DataNotePanel } from '../components/research/DataNotePanel.js';
 
 const DIMENSIONS = ['argument', 'method', 'evidence', 'expression', 'format'];
 const PRESERVE = ['numbers', 'dates', 'names', 'direct_quotes', 'citations'];
@@ -78,6 +79,7 @@ const s = {
   selectedDocumentId: null,
   documentLoadingId: null,
   uploading: false,
+  uploadProgress: null,
   uploadError: null,
   objective: '',
   dimensions: new Set(DIMENSIONS),
@@ -108,8 +110,8 @@ const s = {
   exporting: false,
   exportError: null,
   exportResult: null,
-  chart: {
-    values: { chartType: 'gradient_area', xColumn: '', yColumns: '', title: '', tableIndex: 0 },
+  note: {
+    values: { xColumn: '', yColumns: '', tableIndex: 0 },
     columns: [],
     tableCount: 0,
     tableVersionId: null,
@@ -119,14 +121,13 @@ const s = {
     loading: false,
     error: null,
     result: null,
-    blobUrl: null,
   },
   importingLegacy: false,
 };
 
 let taskStream = null;
 let els = {};
-let chartSignature = '';
+let noteSignature = '';
 let styleInjected = false;
 
 // ── 样式（仅本页作用域；rw- 前缀） ──────────────────────────────────
@@ -257,6 +258,10 @@ function injectStyles() {
 .rw-lamp-gray { background: var(--text-tertiary); }
 .rw-stream-status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .rw-stream-message { margin: 0; font-size: var(--text-xs); color: var(--text-secondary); min-height: 16px; }
+.rw-stream-progress { display: flex; align-items: center; gap: 10px; font-size: var(--text-xs); color: var(--text-secondary); }
+.rw-stream-progress[hidden] { display: none; }
+.rw-progress-track { flex: 1 1 180px; height: 6px; border-radius: 999px; background: var(--bg-input); overflow: hidden; }
+.rw-progress-fill { height: 100%; width: 0%; background: var(--poem-cinnabar, var(--accent-brand)); transition: width 320ms ease; }
 .rw-stream-error { display: flex; flex-direction: column; gap: 8px; }
 .rw-stream-error:empty { display: none; }
 .rw-stream-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -301,9 +306,8 @@ function injectStyles() {
 .rw-hunk-pick-item { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--rw-border, #e5e5e5); border-radius: 8px; }
 .rw-hunk-pick-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .rw-hunk-check { margin-top: 3px; }
-.rw-chart-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px 14px; }
-.rw-chart-result { display: flex; flex-direction: column; gap: 12px; }
-.rw-chart-image { width: 100%; max-width: 760px; border: 1px solid var(--border); border-radius: 10px; background: #fff; }
+.note-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px 14px; }
+.note-actions { display: flex; gap: 8px; margin-top: 12px; }
 .rw-diff-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .rw-diff { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; background: var(--bg-input); display: flex; flex-direction: column; gap: 6px; }
 .rw-diff-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -613,7 +617,11 @@ async function selectProject(projectId) {
     s.project = project;
     s.documents = Array.isArray(project?.documents) ? project.documents : [];
     if (!s.documents.some((doc) => doc.id === s.selectedDocumentId)) {
-      s.selectedDocumentId = null;
+      // 默认选中最近上传的文档：否则「数据笺/导出」要用户多一次点击才知道能做什么。
+      const ready = s.documents.filter((doc) => doc.current_version_id);
+      s.selectedDocumentId = ready.length
+        ? ready.sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))[0].id
+        : (s.documents[0]?.id || null);
     }
     s.projects = s.projects.map((item) => (item.id === project.id
       ? { ...item, document_count: project.document_count ?? item.document_count, updated_at: project.updated_at || item.updated_at }
@@ -626,10 +634,68 @@ async function selectProject(projectId) {
     }
   } finally {
     s.projectLoadingId = null;
+    await restoreSceneState(projectId);
     renderProjects();
     renderDocs();
     sync();
     saveState();
+  }
+}
+
+function resetSceneState() {
+  s.review = { taskId: null, task: null, findings: [], loading: false, error: null };
+  s.revision = {
+    taskId: null, task: null, artifact: null, validation: null, markdown: '',
+    loading: false, error: null, applyState: 'idle', applyError: null, conflict: false,
+    applyResult: null,
+  };
+  s.selectedFindingIds = new Set();
+  s.activeTaskId = null;
+  s.streamSeq = null;
+  taskStream?.setTask(null);
+}
+
+/**
+ * 打开项目时恢复该项目最近一次诊断/修改现场。
+ *
+ * 以前只把 taskId 塞进全局 localStorage，换一个浏览器或清缓存后重开项目，
+ * 界面就退回「尚未读取到诊断项」，并把按钮标题写成「诊断任务尚未结束」——
+ * 用户看到的是「我的诊断结果没了」。任务本身一直在库里，缺的是一个
+ * 「按项目取任务」的入口，所以这里改为向服务端要现场。
+ */
+async function restoreSceneState(projectId) {
+  resetSceneState();
+  if (!projectId) return;
+  try {
+    const data = await listProjectTasks(projectId, { limit: 20 });
+    const tasks = Array.isArray(data?.items) ? data.items : [];
+    const review = tasks.find((item) => item.kind === 'review');
+    if (review) {
+      s.review.taskId = review.id;
+      s.review.task = review;
+      if (isTerminal(review.status)) {
+        await loadFindings();
+      } else {
+        s.activeTaskId = review.id;
+        taskStream?.setTask(review);
+        runStream(review.id);
+      }
+    }
+    const revision = tasks.find((item) => item.kind === 'revision');
+    if (revision) {
+      s.revision.taskId = revision.id;
+      s.revision.task = revision;
+      if (isTerminal(revision.status)) {
+        await loadProposal();
+      } else if (!s.activeTaskId) {
+        s.activeTaskId = revision.id;
+        taskStream?.setTask(revision);
+        runStream(revision.id);
+      }
+    }
+  } catch (err) {
+    if (isUnauthorizedError(err)) s.status = 'unauthorized';
+    else s.review.error = err;
   }
 }
 
@@ -653,10 +719,16 @@ async function refreshProject(silent = false) {
 
 async function handleUpload(file) {
   s.uploading = true;
+  s.uploadProgress = null;
   s.uploadError = null;
   renderDocs();
   try {
-    const result = await uploadDocument(s.project.id, file);
+    const result = await uploadDocument(s.project.id, file, {
+      onProgress: (progress) => {
+        s.uploadProgress = progress;
+        renderDocs();
+      },
+    });
     const doc = result?.document || null;
     const version = result?.version || null;
     if (doc && !version) {
@@ -1046,6 +1118,11 @@ async function handleApply() {
   }
 }
 
+function isChangeLogUnavailable(err) {
+  const code = err?.data?.error?.code || err?.data?.code || '';
+  return err?.status === 422 && code === 'EXPORT_SECTION_UNAVAILABLE';
+}
+
 async function handleExport() {
   const versionId = currentVersionId();
   if (!s.project?.id || !versionId) {
@@ -1063,15 +1140,28 @@ async function handleExport() {
   s.exportError = null;
   s.exportResult = null;
   sync();
+  const withChangeLog = Boolean(els.exportIncludeChangeLog?.checked);
+  const buildPayload = (includeChangeLog) => ({
+    project_id: s.project.id,
+    document_version_id: versionId,
+    format,
+    journal_style: 'generic',
+    include_report: Boolean(els.exportIncludeReport?.checked),
+    include_change_log: includeChangeLog,
+  });
   try {
-    const artifact = await exportArtifact({
-      project_id: s.project.id,
-      document_version_id: versionId,
-      format,
-      journal_style: 'generic',
-      include_report: Boolean(els.exportIncludeReport?.checked),
-      include_change_log: Boolean(els.exportIncludeChangeLog?.checked),
-    });
+    let artifact;
+    try {
+      artifact = await exportArtifact(buildPayload(withChangeLog));
+    } catch (err) {
+      // 「附带变更记录」只有在当前版本确实有已采纳提案时才有内容可核对。
+      // 后端拒绝静默忽略（422 EXPORT_SECTION_UNAVAILABLE）是正确的；这里
+      // 不该把用户卡死在一个必然失败的开关上，而是降级重试并说清楚原因。
+      if (!withChangeLog || !isChangeLogUnavailable(err)) throw err;
+      artifact = await exportArtifact(buildPayload(false));
+      if (els.exportIncludeChangeLog) els.exportIncludeChangeLog.checked = false;
+      showToast('该版本没有已采纳的修改提案，已按“不含变更记录”导出。', 'info', 6000);
+    }
     s.exportResult = artifact;
     showToast('导出成功，可点击下载。', 'success');
   } catch (err) {
@@ -1170,7 +1260,10 @@ function currentStep() {
   if (!s.review.taskId) return 2;
   if (!isTerminal(s.review.task?.status)) return 3;
   if (!s.review.findings.length) return 4;
-  if (!s.selectedFindingIds.size && !s.revision.taskId) return 5;
+  // 诊断项刚出来、还没勾选时，用户仍停在「问题与依据」；只有真的勾了目标
+  // 才进入「选择目标」，否则 4 号阶段永远不是当前步，诗笺也整体错位一格。
+  if (!s.selectedFindingIds.size && !s.revision.taskId) return 4;
+  if (!s.revision.taskId) return 5;
   if (!s.revision.applyResult) return 6;
   return 7;
 }
@@ -1189,6 +1282,18 @@ function renderStepper() {
       els.stepper.appendChild(createElement('span', { className: 'rw-step-sep' }, '→'));
     }
   });
+  renderPoem(active);
+}
+
+let poemKey = '';
+
+// 诗笺随阶段切换；key 未变时不重建，避免任务事件触发的高频 sync 打断阅读。
+function renderPoem(step) {
+  if (!els.poem) return;
+  const poem = STAGE_POEMS[step] || STAGE_POEMS[0];
+  if (poemKey === poem.key && els.poem.childElementCount) return;
+  poemKey = poem.key;
+  els.poem.replaceChildren(PoetryScene({ stageIndex: step, stageKey: poem.key }));
 }
 
 function renderHeader() {
@@ -1261,6 +1366,7 @@ function renderDocs() {
     selectedDocumentId: s.selectedDocumentId,
     loadingDocumentId: s.documentLoadingId,
     uploading: s.uploading,
+    uploadProgress: s.uploadProgress,
     uploadError: s.uploadError,
     parserGateFor,
     legacyCandidate: legacyCandidate(),
@@ -1356,15 +1462,13 @@ function renderScope() {
   els.scopeMeta.appendChild(pill(`模式：${s.mode === 'pro' ? 'pro（更充分）' : 'flash（更快）'}`, 'gray'));
 }
 
-function renderFindings() {
-  if (!els.findings) return;
+// 顶栏单独构建：勾选一项时只换顶栏与那张卡片，不重建 132 张卡片
+// （整表重建会丢焦点、丢滚动位置，也会和 Playwright 的点击竞争）。
+function findingsBar() {
   const findings = s.review.findings;
   const selected = s.selectedFindingIds;
   const revisionGate = gate(['task.engine', 'task.revision', 'model.llm']);
   const terminal = isTerminal(s.review.task?.status);
-
-  els.findings.replaceChildren();
-
   const bar = createElement('div', { className: 'rw-findings-bar' });
   bar.appendChild(createElement(
     'span',
@@ -1377,9 +1481,7 @@ function renderFindings() {
   if (selected.size) {
     barActions.appendChild(button('清除选择', {
       onClick: () => {
-        selected.clear();
-        renderFindings();
-        sync();
+        clearFindingSelection();
       },
     }));
   }
@@ -1393,7 +1495,37 @@ function renderFindings() {
   });
   barActions.appendChild(adoptBtn);
   bar.appendChild(barActions);
-  els.findings.appendChild(bar);
+  return bar;
+}
+
+function renderFindingsBar() {
+  const current = els.findings?.querySelector('.rw-findings-bar');
+  if (!current) return;
+  current.replaceWith(findingsBar());
+}
+
+function clearFindingSelection() {
+  s.selectedFindingIds.clear();
+  els.findings?.querySelectorAll('.rw-finding').forEach((card) => {
+    card.classList.remove('is-selected');
+    const box = card.querySelector('input[type=checkbox]');
+    if (box) box.checked = false;
+  });
+  renderFindingsBar();
+  sync();
+  saveState();
+}
+
+function renderFindings() {
+  if (!els.findings) return;
+  const findings = s.review.findings;
+  const selected = s.selectedFindingIds;
+  const revisionGate = gate(['task.engine', 'task.revision', 'model.llm']);
+  const terminal = isTerminal(s.review.task?.status);
+
+  els.findings.replaceChildren();
+
+  els.findings.appendChild(findingsBar());
 
   if (!terminal && s.review.taskId) {
     els.findings.appendChild(notice({
@@ -1421,7 +1553,13 @@ function renderFindings() {
       onToggle: (id, checked) => {
         if (checked) selected.add(id);
         else selected.delete(id);
-        renderFindings();
+        const card = list.children[index];
+        if (card) {
+          card.classList.toggle('is-selected', checked);
+          const box = card.querySelector('input[type=checkbox]');
+          if (box && box.checked !== checked) box.checked = checked;
+        }
+        renderFindingsBar();
         sync();
         saveState();
       },
@@ -1528,10 +1666,29 @@ function syncExport() {
   if (s.exportResult) {
     const result = createElement('div', { className: 'rw-export-result' });
     result.appendChild(createElement('h3', { className: 'rw-subtitle' }, '导出成果'));
+    // 后端把格式/解析状态/附章放在 validation 里，工件本身只有 id/mime/filename。
+    const validation = s.exportResult.validation || {};
+    const formatLabel = String(validation.format || s.exportResult.format || s.exportResult.mime || '未知格式').toUpperCase();
+    const parseLabel = validation.parse_status === 'complete'
+      ? '原文解析完整'
+      : (validation.parse_status ? `原文解析 ${validation.parse_status}` : '原文解析状态未知');
+    const sections = Array.isArray(validation.appended_sections) && validation.appended_sections.length
+      ? `附章 ${validation.appended_sections.join(' / ')}`
+      : '无附章';
+    const findings = Number.isFinite(Number(validation.report_finding_count))
+      ? `报告 ${validation.report_finding_count} 条诊断`
+      : '';
     result.appendChild(createElement(
       'p',
       { className: 'rw-small' },
-      `${s.exportResult.filename || 'artifact'} · ${formatBytes(s.exportResult.size_bytes)} · ${s.exportResult.mime || ''} · 校验 ${s.exportResult.validation?.valid === false ? '未通过' : '通过'}`
+      [
+        s.exportResult.filename || 'artifact',
+        formatBytes(s.exportResult.size_bytes),
+        formatLabel,
+        parseLabel,
+        sections,
+        findings,
+      ].filter(Boolean).join(' · ')
     ));
     const row = createElement('div', { className: 'rw-row' });
     const dl = button('下载文件', {
@@ -1553,7 +1710,9 @@ function sync() {
   renderScope();
   renderDiagnosis();
   syncExport();
-  syncChart();
+  syncNote();
+  // 选中文档后识别其中的数值表：否则数据笺面板会一直停在“此卷无表”。
+  void ensureNoteTable();
   // 顶层状态：未登录 / 加载 / 错误 覆盖整个工作区
   const showMain = s.status === 'ready';
   els.workspace.hidden = !showMain;
@@ -1578,257 +1737,166 @@ function sync() {
   }
 }
 
-// ── 图表（T22）：只读当前版本里的第一张数值表，列名由用户确认 ──────────
-function _tableCells(line) {
-  return line
-    .replace(/^\s*\|/, '')
-    .replace(/\|\s*$/, '')
-    .split('|')
-    .map((cell) => cell.trim().replace(/\\\|/g, '|'));
-}
-
-function _isSeparatorRow(line) {
-  return /^\|(\s*:?-{2,}:?\s*\|)+$/.test(line.trim());
-}
-
-// 文档里可能有多张表（含分类表/文字表），逐表解析并标记"是否全数值"，
-// 默认选第一张全数值表：分类表交给后端只会 422 CHART_NON_NUMERIC。
-function _parseTables(blocks) {
-  const tables = [];
-  let current = null;
-  (blocks || []).forEach((block) => {
-    String(block?.text || '').split('\n').forEach((raw) => {
-      const line = raw.trim();
-      if (!line.startsWith('|')) {
-        current = null;
-        return;
-      }
-      if (_isSeparatorRow(line)) return;
-      const cells = _tableCells(line);
-      if (cells.length < 2) {
-        current = null;
-        return;
-      }
-      if (!current) {
-        current = { header: cells, rows: [] };
-        tables.push(current);
-        return;
-      }
-      current.rows.push(cells);
-    });
-  });
-  return tables.map((table, index) => {
-    const numericColumns = table.header.map((_, columnIndex) =>
-      table.rows.length > 0 &&
-      table.rows.every((row) => {
-        const cell = row[columnIndex];
-        return cell === '' || Number.isFinite(Number(cell));
-      })
-    );
-    const numeric = numericColumns.every(Boolean);
-    // bar/line 允许第一列是分类文本，但至少要有一个数值列可作 y 轴。
-    const chartable =
-      table.rows.length > 0 &&
-      table.header.length >= 2 &&
-      numericColumns.slice(1).some(Boolean);
-    return {
-      index,
-      columns: table.header,
-      numeric,
-      chartable,
-      numericColumns,
-      rows: table.rows.length,
-    };
-  });
-}
-
-function _tableStats(blocks) {
-  const options = _parseTables(blocks);
-  return { columns: [], tables: options.length, options };
-}
-
 // 切换表格时同步列名与默认列映射（保留用户已选的具体列则不动）。
-function applyChartTable(table) {
+function applyNoteTable(table) {
   if (!table) return;
-  s.chart.tableIndex = table.index;
-  s.chart.values.tableIndex = table.index;
-  s.chart.columns = table.columns;
+  s.note.tableIndex = table.index;
+  s.note.values.tableIndex = table.index;
+  s.note.columns = table.columns;
   const columns = table.columns || [];
   if (columns.length) {
     const x = columns[0];
     // 优先把数值列填进 y 轴：分类表的第一列往往是文本标签，直接送后端会 422。
     const numericY = columns.slice(1).filter((_, offset) => table.numericColumns?.[offset + 1]);
     const y = (numericY.length ? numericY : columns.slice(1)).slice(0, 2).join(',');
-    s.chart.values.xColumn = x;
-    s.chart.values.yColumns = y;
+    s.note.values.xColumn = x;
+    s.note.values.yColumns = y;
   }
 }
 
-async function ensureChartTable(force = false) {
+async function ensureNoteTable(force = false) {
   const versionId = currentVersionId();
   const doc = selectedDoc();
   if (!doc || !versionId) {
-    s.chart.columns = [];
-    s.chart.tableCount = 0;
-    s.chart.tableVersionId = null;
+    s.note.columns = [];
+    s.note.tableCount = 0;
+    s.note.tableVersionId = null;
     return;
   }
-  if (!force && s.chart.tableVersionId === versionId) return;
-  s.chart.tableVersionId = versionId;
-  s.chart.tableLoading = true;
-  s.chart.tableError = null;
+  if (!force && s.note.tableVersionId === versionId) return;
+  s.note.tableVersionId = versionId;
+  s.note.tableLoading = true;
+  s.note.tableError = null;
   try {
-    // 端点 limit 上限 100（_MAX_LIMIT）；表格可能在较后位置，最多翻 3 页找表。
-    let items = [];
-    let cursor = null;
-    for (let page = 0; page < 3; page += 1) {
-      const res = await getDocumentBlocks(doc.id, { version_id: versionId, limit: 100, cursor });
-      items = items.concat(res?.items || []);
-      if (_tableStats(items).tables > 0) break;
-      cursor = res?.next_cursor || null;
-      if (!cursor) break;
-    }
-    const { tables, options } = _tableStats(items);
-    s.chart.tableOptions = options;
-    s.chart.tableCount = tables;
+    // 表格识别只以后端为准：客户端解析 Markdown 管道表会漏掉 Word 表格（tab 分隔），
+    // 导致面板显示「此卷无表」而服务端其实能取数。
+    const listed = await listDocumentTables(versionId);
+    const options = (listed?.items || []).map((item) => ({
+      index: item.table_index,
+      columns: item.columns || [],
+      numericColumns: item.numeric_columns || [],
+      noteable: Boolean(item.noteable),
+      numeric: Boolean(item.noteable),
+      rows: item.row_count || 0,
+      malformed: Boolean(item.malformed),
+    }));
+    s.note.tableOptions = options;
+    s.note.tableCount = options.length;
     const preferred =
-      options.find((item) => item.numeric) ||
-      options.find((item) => item.chartable) ||
-      options[0] ||
-      null;
+      options.find((item) => item.noteable) || options[0] || null;
     if (preferred) {
-      applyChartTable(preferred);
+      applyNoteTable(preferred);
     } else {
-      s.chart.columns = [];
-      s.chart.values.tableIndex = 0;
-      s.chart.values.xColumn = '';
-      s.chart.values.yColumns = '';
+      s.note.columns = [];
+      s.note.values.tableIndex = 0;
+      s.note.values.xColumn = '';
+      s.note.values.yColumns = '';
     }
   } catch (err) {
-    s.chart.tableError = err?.message || '读取文档块失败';
+    s.note.tableOptions = [];
+    s.note.tableCount = 0;
+    s.note.tableError = err?.message || '读取文档表格失败';
   } finally {
-    s.chart.tableLoading = false;
-    syncChart();
+    s.note.tableLoading = false;
+    syncNote();
   }
 }
 
-function renderChartImpl() {
-  if (!els.chart) return;
-  if (s.project && currentVersionId()) {
-    ensureChartTable();
-  }
-  const gateResult = gate(['chart_generation']);
+function renderNoteImpl() {
+  if (!els.note) return;
+  const gateResult = gate(['data_notes']);
   let disabledReason = '';
   if (!gateResult.ok) {
-    disabledReason = gateText(gateResult) || '图表能力当前不可用。';
+    disabledReason = gateText(gateResult) || '数据笺能力当前不可用。';
   } else if (!s.project) {
     disabledReason = '先打开一个项目。';
   } else if (!currentVersionId()) {
     disabledReason = '先上传并选定一个文档版本。';
-  } else if (s.chart.tableLoading) {
+  } else if (s.note.tableLoading) {
     disabledReason = '正在读取文档中的表格…';
-  } else if (s.chart.tableError) {
-    disabledReason = s.chart.tableError;
+  } else if (s.note.tableError) {
+    disabledReason = s.note.tableError;
   }
   // 任务事件会频繁触发 sync()；签名未变时不重建面板，避免输入焦点被抢走。
   const signature = [
     s.project?.id || '',
     currentVersionId() || '',
     disabledReason,
-    s.chart.columns.join(','),
-    s.chart.tableCount,
-    s.chart.loading ? '1' : '0',
-    s.chart.error || '',
-    s.chart.result?.artifactId || '',
-    s.chart.values.tableIndex,
-    s.chart.values.chartType,
-    s.chart.values.xColumn,
-    s.chart.values.yColumns,
-    s.chart.values.title,
+    s.note.columns.join(','),
+    s.note.tableCount,
+    s.note.loading ? '1' : '0',
+    s.note.error || '',
+    s.note.result?.data_digest || '',
+    s.note.values.tableIndex,
+    s.note.values.xColumn,
+    s.note.values.yColumns,
   ].join('|');
-  if (signature === chartSignature && els.chart.childElementCount) return;
-  chartSignature = signature;
-  els.chart.replaceChildren(
-    ChartPanel({
-      columns: s.chart.columns,
-      tables: s.chart.tableOptions,
-      tableCount: s.chart.tableCount,
+  if (signature === noteSignature && els.note.childElementCount) return;
+  noteSignature = signature;
+  els.note.replaceChildren(
+    DataNotePanel({
+      columns: s.note.columns,
+      tables: s.note.tableOptions,
+      tableCount: s.note.tableCount,
       disabledReason,
-      values: s.chart.values,
-      result: s.chart.result,
-      error: s.chart.error || '',
-      loading: s.chart.loading,
+      values: s.note.values,
+      result: s.note.result,
+      error: s.note.error || '',
+      loading: s.note.loading,
       onChange: (patch) => {
         if (patch.tableIndex !== undefined) {
-          const table = (s.chart.tableOptions || []).find(
+          const table = (s.note.tableOptions || []).find(
             (item) => item.index === Number(patch.tableIndex)
           );
-          if (table) applyChartTable(table);
-          s.chart.result = null;
-          syncChart();
+          if (table) applyNoteTable(table);
+          s.note.result = null;
+          syncNote();
           return;
         }
-        s.chart.values = { ...s.chart.values, ...patch };
-        if (patch.chartType) s.chart.result = null;
+        s.note.values = { ...s.note.values, ...patch };
       },
-      onGenerate: () => handleChart(),
+      onGenerate: () => handleNote(),
     })
   );
 }
 
-function syncChart() {
+function syncNote() {
   try {
-    renderChartImpl();
+    renderNoteImpl();
   } catch (err) {
-    // 图表面板渲染失败不得拖垮整个工作区（其余步骤照常可用）
-    console.error('chart panel render failed', err);
+    // 数据笺渲染失败不得拖垮整个工作区（其余步骤照常可用）
+    console.error('data note panel render failed', err);
   }
 }
 
-async function handleChart() {
+async function handleNote() {
   const versionId = currentVersionId();
   if (!s.project || !versionId) return;
-  const values = s.chart.values;
+  const values = s.note.values;
   const yColumns = String(values.yColumns || '')
     .split(',')
     .map((item) => item.trim())
     .filter(Boolean)
     .slice(0, 8);
-  if (!values.xColumn || !yColumns.length) {
-    s.chart.error = '请先填写横轴与至少一个纵轴列名。';
-    syncChart();
-    return;
-  }
-  s.chart.loading = true;
-  s.chart.error = null;
-  syncChart();
+  s.note.loading = true;
+  s.note.error = null;
+  syncNote();
   try {
-    const artifact = await createChart({
+    // 服务端只回数据与校验；图形在浏览器内以 SVG 绘制，不再取回图片。
+    const note = await createDataNote({
       project_id: s.project.id,
       document_version_id: versionId,
-      chart_type: values.chartType,
-      x_column: values.xColumn,
-      y_columns: yColumns,
-      title: values.title ? values.title : null,
+      x_column: values.xColumn ? values.xColumn : null,
+      y_columns: yColumns.length ? yColumns : null,
       table_index: Number(values.tableIndex || 0),
     });
-    const { blob, filename } = await fetchArtifactBlob(artifact.id);
-    if (s.chart.blobUrl) URL.revokeObjectURL(s.chart.blobUrl);
-    const blobUrl = URL.createObjectURL(blob);
-    s.chart.blobUrl = blobUrl;
-    s.chart.result = {
-      artifactId: artifact.id,
-      validation: artifact.validation || {},
-      filename,
-      bytes: blob.size,
-      blobUrl,
-    };
+    s.note.result = note;
   } catch (err) {
-    s.chart.error = err?.message || '图表生成失败';
-    s.chart.result = null;
+    s.note.error = err?.message || '数据笺生成失败';
+    s.note.result = null;
   } finally {
-    s.chart.loading = false;
-    syncChart();
+    s.note.loading = false;
+    syncNote();
   }
 }
 
@@ -1851,41 +1919,13 @@ async function restore(saved) {
       renderDocs();
     }
   }
-  if (saved.reviewTaskId) {
-    s.review.taskId = saved.reviewTaskId;
-    s.streamSeq = null;
-    try {
-      const snapshot = await getTask(saved.reviewTaskId);
-      s.review.task = snapshot;
-      if (isTerminal(snapshot.status)) {
-        await loadFindings();
-        if (Array.isArray(saved.selectedFindingIds)) {
-          s.selectedFindingIds = new Set(saved.selectedFindingIds);
-        }
-      } else {
-        s.activeTaskId = saved.reviewTaskId;
-        taskStream?.setTask(snapshot);
-        runStream(saved.reviewTaskId);
-      }
-    } catch (err) {
-      s.review.error = err;
-    }
-  }
-  if (saved.revisionTaskId) {
-    s.revision.taskId = saved.revisionTaskId;
-    try {
-      const snapshot = await getTask(saved.revisionTaskId);
-      s.revision.task = snapshot;
-      if (isTerminal(snapshot.status)) await loadProposal();
-      else if (!s.activeTaskId) {
-        s.activeTaskId = saved.revisionTaskId;
-        s.streamSeq = null;
-        taskStream?.setTask(snapshot);
-        runStream(saved.revisionTaskId);
-      }
-    } catch (err) {
-      s.revision.error = err;
-    }
+  // 诊断/修改现场由 selectProject() -> restoreSceneState() 从服务端恢复；
+  // 本地只保留「上次勾了哪些诊断项」这种纯视图偏好，并过滤已失效的 id。
+  if (Array.isArray(saved.selectedFindingIds) && s.review.findings.length) {
+    const available = new Set(s.review.findings.map((item) => item.id));
+    s.selectedFindingIds = new Set(
+      saved.selectedFindingIds.filter((id) => available.has(id))
+    );
   }
   renderFindings();
   renderProposal();
@@ -2003,6 +2043,10 @@ export function ResearchWorkspace() {
   const main = createElement('div', { className: 'rw-main' });
   const stepper = createElement('div', { className: 'rw-stepper', 'aria-label': '流程进度' });
   main.appendChild(stepper);
+
+  // 诗配画：每个阶段一句古诗 + 内联 SVG 水墨小景（不请求图片资源）
+  const poemWrap = createElement('div', { className: 'rw-poem' });
+  main.appendChild(poemWrap);
 
   const emptyHint = createElement('div', { className: 'rw-card' });
   emptyHint.appendChild(createElement('div', { className: 'rw-card-body' }));
@@ -2174,6 +2218,7 @@ export function ResearchWorkspace() {
 
   const includeChangeLogLabel = createElement('label', { className: 'rw-dim' });
   const exportIncludeChangeLog = createElement('input', { type: 'checkbox', className: 'rw-check' });
+  exportIncludeChangeLog.title = '仅当当前版本已采纳修改提案时才可附变更记录；否则后端会拒绝，导出会自动改为不含变更记录。';
   includeChangeLogLabel.appendChild(exportIncludeChangeLog);
   includeChangeLogLabel.appendChild(createElement('span', {}, '附带变更记录（如有）'));
   exportBody.appendChild(includeChangeLogLabel);
@@ -2191,8 +2236,8 @@ export function ResearchWorkspace() {
 
 
   // 图表（T22）：只对当前版本的数值表出图；能力关闭时只解释原因，不出占位图
-  const chartWrap = createElement('div');
-  mainCards.appendChild(chartWrap);
+  const noteWrap = createElement('div');
+  mainCards.appendChild(noteWrap);
   main.appendChild(mainCards);
   layout.appendChild(side);
   layout.appendChild(main);
@@ -2205,6 +2250,7 @@ export function ResearchWorkspace() {
     stateLayer,
     workspace,
     stepper,
+    poem: poemWrap,
     emptyHint,
     mainCards,
     projects: projectsWrap,
@@ -2216,7 +2262,7 @@ export function ResearchWorkspace() {
     startReviewBtn,
     findings: findingsBody,
     proposal: proposalWrap,
-    chart: chartWrap,
+    note: noteWrap,
     exportBox,
     exportBtn,
     exportFormat,
@@ -2233,15 +2279,14 @@ export function ResearchWorkspace() {
   renderStepper();
   renderScope();
   syncExport();
-  syncChart();
+  syncNote();
   sync();
 
   // 首次渲染后再拉数据（构建期不发生任何网络请求）
   Promise.resolve().then(() => bootstrap());
 
   page._cleanup = () => {
-    stopStream({ silent: true });    if (s.chart.blobUrl) URL.revokeObjectURL(s.chart.blobUrl);
-    s.chart.blobUrl = null;
+    stopStream({ silent: true });
 
     if (s.reconnectTimer) clearTimeout(s.reconnectTimer);
     s.reconnectTimer = null;

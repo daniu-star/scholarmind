@@ -2,7 +2,7 @@ import { createElement } from '../utils/dom.js';
 import { initRouter } from './router.js';
 import { state, watch } from './store.js';
 import { TopNav } from '../components/TopNav.js';
-import { initOnboarding } from '../components/Onboarding.js';
+import { initOnboarding, dismissOnboardingForAuth } from '../components/Onboarding.js';
 
 // Inject ambient glow orbs that float behind all content
 function createAmbientGlow() {
@@ -35,8 +35,16 @@ export function App() {
 
   initRouter(pageContainer);
 
-  // 首次访问时延迟弹出新手引导
-  setTimeout(() => initOnboarding(), 500);
+  // 首次访问时延迟弹出新手引导；认证页不遮挡，登录后回到工作台再展示。
+  function maybeOnboarding() {
+    if (/(^|#)(auth|login|register)(\b|$)/.test(window.location.hash)) {
+      dismissOnboardingForAuth();
+      return;
+    }
+    initOnboarding();
+  }
+  setTimeout(maybeOnboarding, 500);
+  window.addEventListener('hashchange', () => setTimeout(maybeOnboarding, 600));
 
   return el;
 }

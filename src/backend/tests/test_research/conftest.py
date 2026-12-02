@@ -135,6 +135,27 @@ async def research_store() -> AsyncIterator[ResearchStore]:
             pass
 
 
+def _registered_paths(app: Any) -> set:
+    """收集应用里所有路由路径（兼容 FastAPI 0.139 的惰性 _IncludedRouter）。"""
+    schema_paths = set(getattr(app, "openapi", lambda: {})().get("paths", {}))
+    paths: set = set(schema_paths)
+    stack = list(getattr(app, "routes", []))
+    seen: set = set()
+    while stack:
+        route = stack.pop()
+        if id(route) in seen:
+            continue
+        seen.add(id(route))
+        path = getattr(route, "path", None)
+        if isinstance(path, str) and path:
+            paths.add(path)
+        for attribute in ("routes", "original_router"):
+            nested = getattr(route, attribute, None)
+            if nested is not None and getattr(nested, "routes", None):
+                stack.extend(nested.routes)
+    return paths
+
+
 @pytest_asyncio.fixture
 async def research_env(
     research_app: Any, research_store: ResearchStore
@@ -144,7 +165,7 @@ async def research_env(
     research_app.state.db_engine = research_store.engine
     research_app.state.db_session_factory = research_store.session_factory
 
-    registered = {getattr(route, "path", "") for route in research_app.routes}
+    registered = _registered_paths(research_app)
     if CAPABILITIES_PATH not in registered:
         pytest.fail(
             "研究路由未挂载：create_app() 中没有 "

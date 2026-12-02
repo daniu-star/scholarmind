@@ -225,3 +225,119 @@ m08838 提的问题「后端部署在我这上面的方法，因为这样子会�
 - 自愈验收：
   - 隧道重启：已验证（`systemctl restart scholarmind-serveo` → 数秒恢复，且 watchdog 未触发 republish）；
   - 后端进程被杀：**未验证** —— NSSM 服务以 SYSTEM 运行，`taskkill /F /PID 29240` 返回 `Access is denied`，当前账户无提权（UAC 一律被取消）。依赖 NSSM 默认 `AppExit Default Restart` 与 `Start=0x2`（自动启动）；registry 已确认 `Application`/`AppParameters`/`AppEnvironmentExtra`/`Start` 配置正确。
+
+---
+
+## 9. 架构 V2 上线：数据笺 + 诗配画（2026-11-29）
+
+### 9.1 后端拓扑变化
+
+图片渲染下线后，后端不再需要 260 MB 常驻，但仍要托管在**能长期开机**的地方。原先 NSSM 的
+`ScholarmindBackend`（8020）跑的是旧代码，且 `sc.exe stop/start` 需要管理员令牌（本机 UAC 一直被拒），
+因此没有强行改它，而是新增一个由 WSL systemd 托管的 V2 实例：
+
+| 组件 | 位置 | 说明 |
+| --- | --- | --- |
+| `scholarmind-backend-v2.service` | WSL systemd，端口 **8023** | `uvicorn src.backend.app:create_app --factory --host 127.0.0.1 --port 8023`，`WorkingDirectory=/mnt/c/smapp`，`Restart=always`，日志 `/var/log/scholarmind/backend-v2.log` |
+| `scholarmind-serveo.service` | WSL systemd | `ssh.exe -i C:/vtmp/id_sm2 -R scholarmind:80:127.0.0.1:8023 serveo.net` → 固定子域 `https://scholarmind.serveousercontent.com` |
+| `scholarmind-watchdog.service` | WSL systemd | `local_watchdog.py --fast 10 --interval 120`，健康检查打到 **8023**，死隧道写 trigger 文件 |
+| `ScholarmindBackend`（NSSM） | Windows 服务，8020 | 旧代码实例，仅作兜底；不做转发，不参与线上 |
+
+`scholarmind-restart-tunnel.sh`（WSL timer 每 20 s 轮询）现在消费两种触发文件：
+
+- `C:/smapp/tmp/restart-tunnel.trigger` → `systemctl restart scholarmind-serveo.service`
+- `C:/smapp/tmp/restart-backend.trigger` → `systemctl restart scholarmind-backend-v2.service`
+
+watchdog 在后端连续两次健康检查失败时**先写 backend trigger**（免提权），再尝试 `sc.exe`（失败也不影响自愈）。
+
+### 9.2 部署与验证记录
+
+1. `npm run build:frontend` → `vc build --prod` → `vc deploy --prebuilt --prod --yes`，别名 `https://www.quannengyanjiu.cn`。
+2. `POST /api/v1/auth/login` 200；`GET /api/v1/research/capabilities` 返回 `("data_notes","ready")`，
+   `POST /api/v1/research/charts` 返回 **404**（旧端点已下线）。
+3. 真实数据笺：上传含数值表的 Markdown（5 行 × 3 列）→ `POST /api/v1/research/data-notes` 返回
+   `columns=["年份","样本量","准确率"]`、`row_count=5`、`value_ranges={"样本量":{"min":120,"max":400},"准确率":{"min":0.81,"max":0.934}}`、`data_digest=sha256:5b1deb31…`。
+4. 浏览器（Playwright，生产站点，1512×950）：`.poem-card` 存在且随阶段切换
+   （项目阶段「问渠那得清如许／为有源头活水来」朱熹 → 打开项目后「不畏浮云遮望眼／只缘身在最高层」王安石）；
+   「图表类型」选择器 0 个、`<img>` 图表 0 个、控制台错误 0 条；`.note-panel` 存在。
+5. 版式实测：诗笺 1118×202，诗行竖排（`writing-mode: vertical-rl` 只在行上，容器保持横排，
+   否则 flex 主轴会跟着转成竖向、两行堆成 490 px 把首屏挤掉一半），水墨小景 112×96，朱砂印 35×45。
+6. 自愈：`systemctl kill -s SIGKILL scholarmind-backend-v2` → systemd 自动重启 → 约 20 s 后
+   `/api/v1/health` 200、公网 `platform-status` 恢复 `{"status":"ok"}`，serveo 固定子域不变、无需重新部署。
+
+### 9.3 仍未解决的边界
+
+- **本机关机/断网即不可用**：serveo 固定子域消除了换域名重部署，但没有消除“托管在本机”这件事。
+  要 7×24 仍需把后端迁到云主机；Render 免费档 512 MB 现在够用（常驻 134 MB），但磁盘临时、
+  15 分钟休眠，需要配合 `hf_persist.py` 快照与冷启动接受度。
+- **NSSM 8020 实例无法停用**：UAC 被拒，保留为兜底；它占用 8020 端口与同一 SQLite 文件（只读场景无冲突）。
+- 免费 serveo 对 `Accept: text/html` 的请求会返回警告页；JSON/`text/event-stream` 不受影响，前端 `fetch` 无感。
+
+## 10. 2026-11-30 八阶流程复验暴露的缺陷与修复
+
+八阶全流程（项目 → 上传 → 确认范围 → 全文诊断 → 问题与依据 → 选择目标 → 采纳修改 → 导出）
+用真实 2.83 MB 论文在浏览器里跑通后，暴露出四处**真实产品缺陷**（不是测试脚本问题），本轮全部修掉。
+
+### 10.1 Word 表格不被识别 → 数据笺恒 422
+
+`document_parser._handle_docx_table()` 把 Word 表格写成 `\t` 分隔的文本块，而 `table_source` 只认
+Markdown 管道表与 CSV 块，于是数据笺对 docx 论文永远回 `NOTE_NO_TABLE`（界面显示「此卷无表」）。
+
+- `table_source` 新增 `_raw_tsv_candidate`：首行含 `\t`、无 `|`、连续行字段数一致即作为表格候选（**不套数值启发**，
+  Word 单元格常见 `7 (3.5%)` 这类文本）。
+- 新增 `summarize_tables()` / `load_document_tables()`，并开放 `GET /api/v1/research/documents/{version_id}/tables`。
+- 效果：同一篇论文候选表 **0 → 5 张**。
+
+### 10.2 分类表被拒 → 数据笺只能吃纯数值表
+
+真实论文的表是「分类首列 + 若干数值列 + 文本列」。新增 `load_labeled_table()`：x 列默认首列，
+**整列全数值的 y 列自动纳入、整列非数值的自动跳过并写进 `cleaning.skipped_columns`**；
+若用户显式点名某列而该列含非数值，仍返回 422（绝不把 `65 (40.1%)` 当 65）。
+响应新增 `row_layout`（`columns` / `series`）、`x_numeric`、`x_name`、`x_labels`；前端墨线图按分类轴等距排布、保留原文标签。
+
+### 10.3 重开项目后诊断项「消失」
+
+任务与 finding 一直在库里，但前端只记住 `reviewTaskId`，换浏览器/清缓存就退回「尚未读取到诊断项」，
+按钮还写着「诊断任务尚未结束」——用户看到的是「我的诊断结果没了」。
+
+- 后端新增 `GET /api/v1/research/projects/{project_id}/tasks?kind=&limit=`（按 `owner_id` 过滤，`created_at desc`）。
+- 前端 `selectProject()` 调 `restoreSceneState()`：取该项目最近一次 `review` 任务，终态就 `loadFindings()`，否则挂流；
+  再取最近一次 `revision` 任务恢复提案。实测打开旧项目 132 条 finding 全部回来。
+
+### 10.4 诗笺阶段错位一格 + 勾选按钮点不动
+
+- `currentStep()` 原逻辑「有 finding 就跳第 5 步」，导致 4「问题与依据」永远不是当前步、诗笺整体滞后一格。
+  改为：有 finding 且未勾选 → 4；勾选后才进 5。
+- `shared.button()` 曾把 `aria-label` 设成 `title`（`创建 revision 任务（finding_ids = 已选项）`），
+  既违反 WCAG 2.5.3 Label-in-Name，也让自动化按可访问名找不到「为所选 N 项生成修改建议」。已删除该覆盖。
+- 勾选一项原先会重建全部 132 张卡片（丢焦点、丢滚动、与点击竞争）。改为只替换顶栏 + 该卡片的高亮，
+  新增 `.rw-finding.is-selected` 朱砂边。
+
+### 10.5 导出「附带变更记录」在无已采纳提案时必然 422
+
+后端契约是有意的（`EXPORT_SECTION_UNAVAILABLE`，绝不静默忽略假开关），问题在前端可达性：
+现在 `handleExport()` 命中该 422 时自动以 `include_change_log: false` 重试、取消勾选，并提示
+「该版本没有已采纳的修改提案，已按“不含变更记录”导出。」
+
+### 10.6 复验结果（本机预览，与生产同构）
+
+`tools/local_preview.py` 起静态产物 + `/api` 反代（没有可用公网隧道时也能跑真实浏览器验收）：
+
+| 阶段 | 证据 |
+| --- | --- |
+| 打开旧项目 | 132 条 `.rw-finding` 恢复，顶栏「已选 0 / 132 项」 |
+| 选择目标 | 勾 3 项 → 「已选 3 / 132 项」，诗笺切到「如切如磋／如琢如磨」 |
+| 采纳修改 | 生成提案，`.rw-hunk-pick-item` 3 条，按钮可用 |
+| 数据笺 | 识别 5 张表；`知识类别` 分类轴出 2 行、2 条墨线，摘要 `sha256:802bbe8c9a7…`，跳过文本列如实标注 |
+| 导出 | 108.5 KB `text/markdown`，`校验 通过`，下载地址 `/api/v1/research/artifacts/art_bf7cd9…/download` |
+| 控制台 | 0 条错误 |
+
+生产站点同一脚本（`FLOW_BASE=https://www.quannengyanjiu.cn`）复跑通过，`platform-status` 全 ok。
+
+### 10.7 serveo 固定子域被「僵尸会话」占用的处置
+
+多次强杀隧道后，serveo 侧旧会话仍占着 `scholarmind` 子域，重连一律
+`Error: remote port forwarding failed for listen port 80`（systemd 3 秒一次重试，公网 502）。
+处置：先用 `scholarmind2` 顶上恢复可用，待旧会话过期（约 15 分钟）后切回 `scholarmind`，
+再 `point_backend.py --prebuilt` + `vc deploy --prebuilt --prod --yes`（约 14 秒）。
+结论：**换固定子域名必须重新部署**，所以固定子域的稳定性值得守住；命名隧道（Cloudflare）在本机被代理阻断，暂不可用。

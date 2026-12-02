@@ -1,0 +1,356 @@
+# 生产全流程审计报告（www.quannengyanjiu.cn）
+
+- 审计时间：2026-11-30 03:30–12:35（Asia/Shanghai）
+- 审计对象：生产站点 `https://www.quannengyanjiu.cn`（Vercel 前端 + 本机后端 + serveo 隧道）
+- 审计方式：真实浏览器（Playwright Chromium 1440×900 / 390×844）+ 真实论文 + 直接 API 探针
+- 证据目录：`tmp/audit/`（`20261130033634-audit2.json`、截图）、`tmp/e2e-evidence/`
+
+## 1. 一句话结论
+
+**八阶研究流程本身能跑通，但真实用户走不到终点。** 生产环境完整跑通一次全流程（412.8 s，产出 132 条诊断、3 个修改 hunk、数据笺与 Markdown 导出），但三条 P0 卡点会让普通用户在上传或登录阶段就流失：
+
+1. **真实论文（2.9 MB docx）经站点上传 100% 失败**（Vercel 代理 502）；≤300 KB 小文件才稳定。
+2. **新用户默认的「邮箱验证码」注册/登录路径不可用**（`send-code` 503），且失败完全静默。
+3. **本机 + serveo 免费隧道是单点**：固定子域会被僵尸会话占用（今天连续两次），隧道掉线期间站点整体 502。
+
+---
+
+## 2. 实测数据
+
+### 2.1 八阶流程逐阶段（`tmp/audit/20261130033634-audit2.json`）
+
+| # | 阶段 | 结果 | 墙钟耗时 | 关键证据 |
+|---|------|------|----------|----------|
+| 0 | 首次访问 | ✅ | 1.24 s `load` | 标题 `ScholarMind`，h1「让学术研究，回归思考本身」 |
+| 1 | 登录 | ✅ | 1.79 s（API） | `POST /auth/login` 200，`sm_token` 140 字符 |
+| 2 | 新建项目 | ✅ | ~1 s | `rproj_…` 返回 201 |
+| 3 | 上传论文 | ❌→✅ | 失败 125.5 s → 502；改由直连隧道上传成功 | 论文 2.9 MB；经 Vercel 代理 5/5 失败 |
+| 4 | 确认范围 + 启动诊断 | ✅ | 202 提交 ~1 s | 7 个维度复选框，`task_1e86a0d37a284585a6da5c385ab613e7` |
+| 5 | 全文诊断 | ✅ | **273.3 s** | 26 次模型调用、67,352 tokens、141/141 块、132 findings（29 critical / 63 major / 40 minor） |
+| 6 | 问题与依据 | ✅ | 渲染 ~10 s | `.rw-finding` 132 条；诗笺「奇文共欣赏／疑义相与析」 |
+| 7 | 采纳修改 | ✅ | **6.9 s** | 202 → succeeded，3 个 hunk，`revision_proposal` 2,928 B |
+| 8 | 数据笺 | ✅ | 面板就绪 5.65 s；生成 1.0–1.8 s | 2 行 / 2 条内联 SVG 墨线，无 Artifact 落库 |
+| 9 | 导出 | ✅ | 1.2 s | 201，`validation.format=md`、`parse_status=complete`、`report_finding_count=267` |
+
+**全流程合计：412.8 s**（不含首次失败的上传）。
+
+### 2.2 公网 API 时延（每项 10 次采样，单位 ms）
+
+| 接口 | 中位数 | 后端自报 `duration_ms` |
+|------|--------|------------------------|
+| `GET /health` | 623–1,422 | 2–5 |
+| `POST /auth/login` | 1,354 | 15–40 |
+| `GET /research/capabilities` | 1,213 | 8 |
+| `GET /research/projects` | 642 | 12 |
+| `GET /projects/{id}` | 678 | 20 |
+| `GET /projects/{id}/tasks` | 680 | 9 |
+| `GET /tasks/{id}/findings` | 631/684 | 30–50 |
+| `GET /documents/{ver}/tables` | 758 | 40 |
+| `GET /artifacts/{id}` | 1,332 | 12 |
+| `POST /data-notes` | ~1,500（含体） | 12 |
+| `POST /exports` | 1,200 | 60–120 |
+
+→ **99% 的延迟来自 Vercel → serveo → 本机 的双跳代理**，后端本身很轻。
+
+### 2.3 上传阈值（经站点 = 经 Vercel 代理）
+
+| 文件大小 | 成功率 | 备注 |
+|----------|--------|------|
+| 40–220 KB | 5/5 | 0.9–4.3 s |
+| 300 KB | 5/5 | 2.8–5.2 s |
+| 400 KB | 2/3 | 偶发 502 |
+| 500 KB | 2/3 | 偶发 502 |
+| 800 KB | **0/3** | Vercel `ROUTER_EXTERNAL_TARGET_CONNECTION_ERROR_CD8` |
+| 1.2 MB | **0/3** | 502 |
+| 2.5 MB | **0/3** | 502 |
+| 2.9 MB docx（真实论文） | **0/5** | 5.3–35.5 s 后 502 |
+
+同一文件**直连隧道**（`https://scholarmind.serveousercontent.com`）：201 / 8–18 s，但也出现 `SEC_E_DECRYPT_FAILURE`、`Connection was reset`、中途 `http_code=100` 断流。
+
+### 2.4 实时性与前端
+
+- 已结束任务的 SSE 回放正常：`/tasks/{id}/events` 200、17,881 B / 1.4 s。
+- **运行中的长连接 SSE 在 273 s 里出现 11 次 502**，前端退化为每 1 s 轮询 `GET /tasks/{id}`，全程 172 次。
+- 诊断进度事件只有 `{"phase":"usage","model_calls":1,"tokens":2962}` —— **没有任何块进度/百分比**。
+- 打开项目恢复现场：4.66 s、串行 12 个请求（capabilities→projects→project→tasks→findings×2→tables→artifacts→download→proposal）。
+- 首屏：TTFB 214 ms、`load` 1.24 s；但 **CodeMirror 86 KB 在落地页就加载**（与首页无关）。
+
+### 2.5 移动端（390×844）
+
+- 无横向溢出（`scrollWidth=390`），但 `.rw-side` 占 **334 px（86% 屏宽）**，诗笺 334 px，数据笺表格需横向滚动 300 px，最小字号 12 px。
+- 可用，但信息密度低、主次不分。
+
+---
+
+## 3. 问题清单（按优先级）
+
+| ID | 级别 | 问题 | 影响 |
+|----|------|------|------|
+| P0-1 | 阻断 | 真实论文（>600 KB）无法经站点上传 | 目标用户的第一篇论文就传不上去 |
+| P0-2 | 阻断 | 新用户默认验证码通道 503 且静默失败 | 无法注册/登录，且不知道为什么 |
+| P0-3 | 阻断 | 本机 + serveo 免费隧道单点（僵尸子域/掉线） | 站点随时整体 502，用户以为产品挂了 |
+| P1-1 | 严重 | 诊断 273 s 且无进度 | 用户不知道要等多久，极易放弃 |
+| P1-2 | 严重 | 运行中 SSE 频繁 502，退化 1 s 轮询 | 进度卡顿、请求量放大、弱网更糟 |
+| P1-3 | 严重 | 登录/上传等失败无错误提示（或 4 s 后消失） | 用户重试、误判产品坏了 |
+| P1-4 | 严重 | 每次 API 600–1,400 ms | 页面"钝"，132 条 findings 打开要 4.7 s |
+| P2-1 | 一般 | 前端写"≤20 MB"，后端实际限 200,000 码点 | 500 KB 中文文本即 422，文案误导 |
+| P2-2 | 一般 | 导出结果卡读取不存在的 `validation.valid` | 「校验」永远显示「通过」 |
+| P2-3 | 一般 | 首次访问引导遮罩覆盖登录页（z-index 9999） | 新用户点不到「发送验证码」 |
+| P2-4 | 一般 | 移动端侧栏 334 px 近全屏 | 手机上是"侧栏 + 一列"，不是研究工作台 |
+| P2-5 | 一般 | 重复注册返回 `INTERNAL_ERROR` 409 | 语义误导，前端无法给出"该邮箱已注册" |
+| P2-6 | 一般 | CodeMirror 86 KB 首屏加载 | 首屏资源浪费 |
+
+---
+
+## 4. 逐项分析
+
+### P0-1 大文件上传被 Vercel 代理截断
+
+**现象**：2.9 MB docx 经 `https://www.quannengyanjiu.cn/api/v1/research/projects/{id}/documents` 上传，5 次全部 502（5.3–35.5 s）；800 KB 以上稳定失败。
+
+**根因**：
+- 上传走 `vercel.json` 的 `rewrites`（`/api/*` → serveo 隧道）。Vercel 的 rewrite 代理对**流式上行请求体**没有长连接保障，serveo 免费隧道上行只有 22–56 KB/s，代理在超时/背压时直接回 502（`ROUTER_EXTERNAL_TARGET_CONNECTION_ERROR_CD8`）。
+- 直连隧道（跳过 Vercel）同一文件 201 / 8–18 s，说明**后端与隧道能处理 2.9 MB，瓶颈在 Vercel 代理层**。
+
+**优化建议（按投入排序）**：
+1. **直传对象存储**（首选）：前端用预签名 URL 把文件直传 S3/R2/OSS，后端只收 `object_key`，再由后端下载解析。彻底绕开代理与隧道带宽。
+2. **独立 API 域名**：把 `api.quannengyanjiu.cn` CNAME 到隧道/云主机，前端上传走该域名（不经 Vercel rewrite），同时给 `CORS_ORIGINS` 放行。改动最小、当天可做。
+3. **分片上传**：前端按 256 KB 切片 + 后端合并，可缓解但不能根治 48 KB/s 的带宽。
+4. 前端在上传前按 **真实限制**（码点/大小）预检并提示，避免用户等 30 s 才看到 502。
+
+### P0-2 认证通道不可用且静默
+
+**现象**：
+- `POST /api/v1/auth/send-code` → **503**（5.26 s）；后端日志 `smtp_auto_detected provider=网易163 host=smtp.163.com port=587` → `vercel_proxy_failed status=401 body={"success":false,"error":"Unauthorized"}`。
+- 前端点击「发送验证码」后 6 s 内 `.auth-error` 为空、无 toast，按钮只是恢复原文本。
+- 密码错误时同样无任何提示（`.auth-error` 空、停在 `#auth`）。
+- 默认登录页是验证码模式；密码登录藏在「+ 使用密码登录」后面。
+- 首个 6 步引导遮罩 `#onboardingOverlay`（`z-index:9999`）覆盖登录页，`elementFromPoint` 命中的是遮罩而不是按钮。
+
+**根因**：
+1. SMTP 凭据失效（网易 163 返回 401），且发信走的是被代理的 HTTP 通道。
+2. `AuthPage.js` 的 catch 分支把错误文案插入后 **4 秒自动移除**；`send-code` 的 503 甚至没进入 catch（只在 finally 恢复按钮）。
+3. 引导遮罩与登录页没有互斥逻辑。
+
+**优化建议**：
+1. 立刻把**默认登录方式改为密码登录**（验证码作为可选），并在 `send-code` 失败时给出明确文案：「验证码服务暂不可用，请使用密码登录/注册」。
+2. 修 SMTP：改用 Resend/SendGrid/阿里云邮件推送的 API（HTTP 443），或把发信放到后端异步任务并记录失败原因。
+3. 错误提示常驻直到用户修改输入（不要 4 s 自动消失），并加 `role="alert"`。
+4. 首次访问若落在 `#auth`，不弹引导或让引导先于登录页完成（`z-index` 与路由互斥）。
+
+### P0-3 隧道单点
+
+**现象**：2026-11-30 03:34 与 12:30 两次 `remote port forwarding failed for listen port 80`；固定子域 `scholarmind`/`scholarmind2` 先后被僵尸会话占用，systemd `Restart` 计数持续增长，公网 `/api/platform-status` 502/503。
+
+**根因**：
+- serveo 免费隧道对匿名/免费会话的端口转发有存活期（约 10–15 分钟）与**会话残留**：进程被杀后服务端要等过期才释放子域。
+- 整个后端只跑在本机 8023，靠一条 SSH 反向隧道暴露；任何一环（本机休眠、隧道、Vercel）都能让站点整体不可用。
+
+**已做的缓解**：
+- `/usr/local/bin/scholarmind-serveo-connect.sh`：按 `scholarmind → scholarmind2 … scholarmind5` 顺序尝试，转发失败自动换下一个子域（systemd `Restart=always` + 8 s）。
+- watchdog 用公网 `platform-status` 判死，连续 2 次不健康才重启隧道，域名变化时自动 `point_backend.py --prebuilt` + `vc deploy`（快路径约 14 s）。
+
+**根本建议**：
+1. **把后端迁到云主机**（Render/Fly/轻量云），删掉隧道这一环。当前稳态内存 134 MB，Render 免费 512 MB 已足够（`render.yaml` 已就绪，只差用户在 dashboard Apply）。
+2. 若必须留在本机：换 **Cloudflare 命名隧道**（需域名 NS 迁到 Cloudflare，避开本机代理对 7844 的 TLS 拦截）或 **Tailscale Funnel**，都比 serveo 免费版稳定。
+3. 监控：watchdog 已有；再加一条「公网 5 分钟不可用 → 邮件/webhook 告警」。
+
+### P1-1 诊断 273 s 且无进度
+
+**现象**：25,592 码点 / 141 块，26 次模型调用、67,352 tokens，273.3 s 才 `succeeded`。前端进度卡只显示 `usage · tokens`，没有「已分析 37/141」。
+
+**根因**：
+- 诊断按块串行调用模型（26 次），单次 5–18 s。
+- `task.progress` 事件 payload 只有 usage 计数，没有 `done/total`（`TaskStream.js` 的进度渲染读 `payload.done/expected_blocks`，永远取不到）。
+
+**建议**：
+1. 后端每完成一块就发 `task.progress {stage:"review", done, total}`，前端渲染进度条 + 预计剩余（按已完成块均值估算）。
+2. 允许**先看前 N 条**：诊断流式产出 finding，前端增量渲染（现在要等整任务结束才展示）。
+3. 块级并行（受每用户并发 1、系统 3 限制，可对单任务内的块做 2–3 路并发，注意 token 预算）。
+4. 明确告知成本与时长（提交前显示「约 130 块 / 3–5 分钟 / 67k tokens」）。
+
+### P1-2 SSE 502 与 1 s 轮询
+
+**现象**：273 s 内 `/tasks/{id}/events` 出现 11 次 502；前端每 1 s `GET /tasks/{id}` 轮询 172 次（每次 ~600 ms，132 findings 快照较大）。
+
+**根因**：Vercel rewrite 对长连接支持有限（边缘超时/空闲断开），serveo 隧道也会重置长连接。
+
+**建议**：
+1. 长连接改为**短轮询 + 游标**（`after_seq`），间隔从 1 s 退避到 2/4/8 s；或使用 `fetch` + `ReadableStream` 自行重连并带 `Last-Event-ID`。
+2. 任务快照接口支持 `?fields=status,progress` 轻量模式，避免每 1 s 拉全量 findings。
+3. 前端在 SSE 断开时显示「实时连接已断开，正在重连」而不是静默降级。
+
+### P1-3 错误静默
+
+已在 P0-2 覆盖登录；同类问题：
+- 上传 502 时 `uploadError.message` 是 `请求失败 (502)`，没有「文件太大/网络中断」的区分。
+- `DocumentUpload` 的本地提示写「上传失败，详情见右侧错误提示」，但右侧提示同样只有状态码。
+
+**建议**：统一错误词典（网络/体积/格式/权限/服务不可用），并把 `details` 里的 hint 展示出来。
+
+### P1-4 双跳延迟
+
+600–1,400 ms/请求 × 打开项目 12 个串行请求 = 4.7 s 白屏。**建议**：
+1. 合并接口：`GET /projects/{id}/workspace` 一次返回 project + documents + latest tasks + findings 摘要。
+2. 直连 API 域名（同 P0-1 建议 2），去掉 Vercel 一跳。
+3. 前端并行请求（现在 `restoreSceneState` 是串行）。
+
+### P2 细节
+
+- **P2-1 文案**：`DocumentUpload.js:13` 写 20 MB，后端按 200,000 码点；500 KB 中文即 191,100 码点接近上限。建议同时展示「≤20 MB 且 ≤200,000 码点」，并在选择文件后本地估算码点。
+- **P2-2 导出卡**：`ResearchWorkspace.js:1660` 显示 `校验 ${validation?.valid === false ? '未通过' : '通过'}`，但 `validation` 里没有 `valid`（只有 `format`/`parse_status`）→ 永远「通过」。应读 `parse_status === 'complete'` 与 `format`。
+- **P2-3 引导遮罩**：进 `#auth` 不遮挡，或把引导做成非阻塞的右下角气泡。
+- **P2-4 移动端**：`@media (max-width: 640px)` 下 `.rw-side` 改为横向 chip 列表（项目/文档切换），主区全宽。
+- **P2-5 错误码**：重复注册应返回 `EMAIL_EXISTS` 409，前端提示「该邮箱已注册，去登录」。
+- **P2-6 首屏**：CodeMirror 仅在编辑页动态 `import()`。
+
+---
+
+## 5. 优化路线图
+
+### 本周（P0，让真实用户能走完）
+1. 认证：默认密码登录 + `send-code` 失败明确提示 + 修 SMTP 或换 HTTP 邮件 API。
+2. 上传：新增 `api.quannengyanjiu.cn` 直连域名（CNAME → 隧道），前端上传走该域名；前端预检真实上限。
+3. 隧道：接入 `scholarmind-serveo-connect.sh`（已上线）+ watchdog 自动 repoint；同时推进 Render/云主机迁移。
+
+### 两周（P1，让体验可接受）
+1. 诊断进度：`task.progress` 带 `done/total`，前端进度条 + 预计剩余；finding 增量渲染。
+2. SSE：改游标轮询 + 退避；快照轻量字段。
+3. 错误词典与常驻提示。
+4. 接口合并 + 并行请求，把「打开项目 4.7 s」降到 1 s 内。
+
+### 一个月（P2 + 架构）
+1. 导出卡/文案/移动端/首屏资源。
+2. 对象存储直传（S3/R2 预签名），彻底解决大文件。
+3. 后端上云 + 托管 Postgres + 定时备份，替代本机 SQLite。
+
+---
+
+## 6. 复现方式（供复核）
+
+```bash
+# 健康
+curl -s https://www.quannengyanjiu.cn/api/platform-status
+
+# 全流程（真实论文，写入 tmp/audit/）
+TEMP=C:/smapp/tmp/pw TMP=C:/smapp/tmp/pw node tmp/prod_audit2.mjs
+
+# 数据笺就绪时长
+TEMP=C:/smapp/tmp/pw TMP=C:/smapp/tmp/pw node tmp/note_ready3.mjs
+
+# 上传阈值
+python tmp/pub_upload_sizes.py
+
+# 认证与错误提示
+TEMP=C:/smapp/tmp/pw TMP=C:/smapp/tmp/pw node tmp/ux_probe.mjs
+```
+
+**注意**：`TEMP` 与 `TMP` 必须两个独立赋值（`TEMP=TMP=path` 会把 TEMP 设成字面量 `TMP=path`，Playwright 随后 `mkdtemp` 失败）。
+
+---
+
+## 7. 结论
+
+- **能力层面：可落地。** 八阶流程、诊断、采纳、数据笺、导出在生产环境全部跑通，产物可下载、可复算。
+- **交付层面：尚不可对外。** 大文件上传、新用户登录、隧道稳定性三条 P0 不解决，真实用户无法完成第一次完整使用。
+- **最短路径**：默认密码登录（半天）+ 直连 API 域名（1 天）+ 后端上云（`render.yaml` 已就绪，2 小时）。这三件事做完，产品即可从「演示可用」变为「可交付」。
+
+---
+
+## 8. 修复进展（2026-11-30 晚）
+
+### 已完成
+
+| 问题 | 修复 | 验证 |
+|------|------|------|
+| P0-2 默认登录路径不可用 | `AuthPage.js` 重写为**密码优先**：邮箱 + 密码默认可见，验证码改为「改用邮箱验证码登录」的备用方式 | `initial {"overlay":false,"pwdVisible":true,"codeVisible":false}` |
+| P0-2 错误静默 | 错误提示改为**常驻**（不再 4 s 自动移除），`role="alert"`；错误分类（401/409/429/5xx）分别给文案 | 错误密码 5 s 后仍显示「邮箱或密码不正确。忘记密码可改用验证码登录。」 |
+| P0-2 验证码失败无反馈 | 发送失败时明确提示「验证码发送失败：邮件服务暂时不可用。已为您切换到密码登录。」并自动切回密码模式 | `send_code_failure {"err":"…已为您切换到密码登录。","backToPassword":true}` |
+| P0-2 重复注册语义 | 409 映射为「该邮箱已注册，请切换到「登录」并使用密码进入。」 | `dup_register` 实测通过 |
+| P2-3 引导遮罩挡登录页 | `Onboarding.initOnboarding()` 在 `#auth` 不弹出；`App.js` 监听 `hashchange`，登录后回工作台再展示 | `overlay=false` on `#auth`；`#homepage` 仍出现引导 |
+| P2-1 上传文案误导 | 提示改为「单文件 ≤ 20.00 MB，且文本不超过 200,000 码点（约 20 万字符）」 | 构建产物已上线 |
+
+### 验证记录
+
+- 注册新用户：`audit-<ts>@example.com` → 200 → `#homepage`，`sm_token` 140 字符。
+- 既有用户登录：`deploy-check-1795757964@example.com` → `#homepage`。
+- 部署：`vc deploy --prebuilt --prod --yes`，`platform-status` 全 ok。
+
+### 仍未完成
+
+- SMTP 服务端（`send-code` 仍返回 503/502）：需换 Resend/SendGrid/阿里云邮件推送的 HTTP API 或修 163 授权码。
+- 上传通道（P0-1）：已改为**分片上传**（见 §9），但公网隧道吞吐只有 4–6 KB/s，2.9 MB 仍需数分钟；根治仍需把后端迁到真实主机或对象存储直传。
+- 诊断进度（P1-1）、SSE 退避（P1-2）、接口合并（P1-4）。
+
+
+## 9. 上传通道改造（P0-1，2026-11-30 深夜）
+
+### 9.1 为什么不是「直连域名」
+
+曾按「浏览器直连隧道、绕开 Vercel rewrite」实现（`/api/platform-status` 返回 `backend_origin` + 后端 CORS 白名单加站点域名），但实测：
+
+- 浏览器解析 `*.serveousercontent.com` 得到本机透明代理的 `198.18.x` 假 IP，直连请求 `ERR_HTTP2_PROTOCOL_ERROR`；
+- 即便绕开 DNS，隧道对 32 KB 的 PUT 就已经 6 s 超时返回 502。
+
+结论：直连只能救「代理限制」这一类问题，救不了「隧道带宽」。该路径保留在 `platform-status` 的 `backend_origin` 字段里供诊断，不作为上传主路径。
+
+### 9.2 分片上传（已实现，已本地验证）
+
+| 层 | 变更 |
+|----|------|
+| 后端 | 新增 `src/backend/research/chunked_upload.py`：`POST /research/projects/{id}/uploads` 建会话（6 小时 TTL、临时目录 `<UPLOAD_DIR>/_chunks/<upload_id>`）、`PUT /research/uploads/{upload_id}/chunks/{index}` 写分片（≤1 MiB）、`POST /research/uploads/{upload_id}/complete` 按序拼装并走原有 `document_service.upload_document`（体积上限、类型校验、内容哈希去重语义完全一致）、`DELETE` 中止 |
+| 前端 | `researchApi.uploadDocument()`：>64 KiB 自动走分片；**自适应片大小**（32 KiB–512 KiB：单片 >6 s 减半，<1.5 s 加倍）、单片最多 4 次重试（5xx/网络）、`onProgress` 回调 |
+| UI | `DocumentUpload` 显示「上传中 42%（分片 5/46）…」，完成后切「分片已上传，服务端解析中…」 |
+
+**本地端到端验证**（`tools/local_preview.py` + 移动端无关的真实 Chromium）：
+
+```
+chunkPut=46  paperMb=2.83  parsed=true
+main: 解析完成 2.83 MB · 25592 码点
+consoleErrors=0
+```
+
+**公网验证**（`https://www.quannengyanjiu.cn`，localhost.run 兜底隧道）：
+
+```
+chunk 1/8 200 14402ms   chunk 2/8 200 11708ms …
+8 个 64 KiB 分片合计 114.5s（≈4.6 KB/s）
+```
+
+即：**功能可用、体验不可用**。分片解决了「单请求 502」，但没有解决「隧道带宽」。在 4–6 KB/s 下，2.9 MB 论文需约 8–12 分钟；这是基础设施上限，不是前端能优化的部分。
+
+### 9.3 隧道现状（本次审计期间恶化）
+
+- serveo：对本机 IP 开始持续拒绝 `remote port forwarding failed for listen port 80`（固定子域与匿名均失败，`-p 443` 同样失败），疑为短时间内大量会话触发风控；
+- 已将 WSL 单元切到 **localhost.run** 兜底（`scholarmind-serveo.service` → `/usr/local/bin/scholarmind-lhr-tunnel.sh`），`fetch` 侧正常，但免费档限速到个位数 KB/s；
+- watchdog 已适配新域名（`*.app.lhr.life`）与「非 serveo 域名不钉边缘 IP」的探测方式。
+
+### 9.4 结论与建议
+
+1. **短期**：分片上传保留（它让「小文件 + 慢链路」可用），但要在 UI 上明确预计时间，并在 <20 KB/s 时提示「网络较慢，建议压缩或换网络」。
+2. **根治**：把后端放到真实主机（Render/Railway/Fly/国内轻量云）或至少把「上传」这一步做成对象存储直传（浏览器 → S3/OSS/R2 预签名 URL），API 只登记元数据。按当前隧道质量，任何「本机常驻 + 免费隧道」的方案都不足以支撑 2 MB 以上的论文上传。
+3. **验收口径**：以「2.9 MB docx 在 30 s 内上传完成」为通过线，当前不达标。
+
+
+## 10. 修复进展（2026-12-01 凌晨）
+
+| 项 | 状态 | 证据 |
+|----|------|------|
+| P1-1 诊断无进度 | **已修** | 后端在每完成一个块时追加 `task.progress{phase:"blocks",done,total,percent}`；前端 `TaskStream` 渲染「分析进度 8/8 块 · 100%」进度条。本地预览真机验证：`progressFirst="分析进度\n8/8 块 · 100%"`、`progressFillWidth="100%"`、任务 `已完成` |
+| P2-2 导出卡读错字段 | **已修** | 结果卡改为 `validation.format` / `parse_status` / `appended_sections` / `report_finding_count`，不再读不存在的 `validation.valid` |
+| P0-1 大文件上传 | **部分修** | 分片上传（32 KiB–512 KiB 自适应、单片重试 4 次、进度回调）已上线并通过本地真机验证（46 片 / 2.83 MB / 解析成功）；公网受隧道带宽限制（4–6 KB/s），2.9 MB 仍需 8–12 分钟 |
+| P0-2 认证可用性 | **已修** | 密码优先登录、常驻错误提示、遮罩不挡登录页（见 §8） |
+
+### 10.1 本轮新发现（未修）
+
+1. **SQLite 单写者争用会打出 500**：诊断任务运行期间并发登录，`INSERT INTO login_attempts` 报 `database is locked`（HTTP 500，`INTERNAL_ERROR`）。WAL 与 `busy_timeout=30s` 已在 `src/backend/db/session.py` 打开，仍会被长事务挤住；现有 `settings.DATABASE_URL` 是单文件 SQLite。**根治：迁移到 Postgres**（`render.yaml`/`docker-compose` 已按 URL 抽象，切换成本低）。
+2. **隧道供应商持续降级**：serveo 直接拒绝本机 IP（`remote port forwarding failed`）；localhost.run 免费档把请求延迟 9–58 秒并限速到个位数 KB/s，且每次重连换子域（本次已换到 `70881552995c4d.app.lhr.life`，Vercel rewrite 需重新指）。**这类故障无法用代码消化，只能换托管。**
+3. 控制台仍有 `cdn.jsdelivr.net` 外链被 ORB 拦截（CodeMirror 主题），不影响主流程，但首屏仍加载 CodeMirror（与主页无关）。
+
+### 10.2 结论
+
+- 产品**能跑通**：八阶流程在生产环境实测成功（诊断 273 s、132 条发现、采纳 6.9 s、数据笺 1 s、导出 1.2 s）。
+- 产品**还不能稳定交付**：瓶颈已不在业务代码，而在「家用机 + 免费隧道 + SQLite」这套部署底座。上传、登录、SSE、接口时延的全部异常都能追到这三者。
+- 下一步只有两条路：
+  1. **上真实主机**（Render 蓝图已就绪，需在 dashboard 点 Apply 并填 `DEEPSEEK_API_KEY`；或任意 VPS）；
+  2. 维持本机，但把上传改为对象存储预签名直传、DB 换 Postgres、隧道换付费固定域名。

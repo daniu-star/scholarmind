@@ -806,6 +806,41 @@ async def retry_task(
     return _accepted(task, BillingState(task.billing_state))
 
 
+async def list_project_tasks(
+    db: AsyncSession,
+    actor: Actor,
+    project_id: str,
+    *,
+    kind: Optional[str] = None,
+    limit: int = 20,
+) -> List[TaskSnapshot]:
+    """按项目列出当前用户的任务（新→旧）。
+
+    前端切换项目后需要恢复「诊断到哪一步、有哪些诊断项、修改提案是否已生成」，
+    否则重开项目就像丢了一半现场。归属由 :func:`require_project` 保证，
+    查询再按 ``owner_id`` 过滤一层，避免越权枚举。
+    """
+    await require_project(db, actor, project_id)
+    safe_limit = max(1, min(int(limit or 20), 50))
+    statement = select(ResearchTask).where(
+        ResearchTask.project_id == project_id,
+        ResearchTask.owner_id == actor.user_id,
+    )
+    if kind:
+        try:
+            kind_value = TaskKind(str(kind))
+        except ValueError:
+            raise invalid(
+                "INVALID_TASK_KIND",
+                f"未知的任务类型：{kind!r}。",
+                {"allowed": [item.value for item in TaskKind]},
+            )
+        statement = statement.where(ResearchTask.kind == kind_value.value)
+    statement = statement.order_by(ResearchTask.created_at.desc(), ResearchTask.id.desc())
+    rows = (await db.execute(statement.limit(safe_limit))).scalars().all()
+    return [await _snapshot(db, row) for row in rows]
+
+
 async def list_findings(db: AsyncSession, actor: Actor, task_id: str) -> List[Finding]:
     """按任务列出诊断项（先校验任务归属，避免枚举他人任务）。"""
     task = await require_task(db, actor, task_id)

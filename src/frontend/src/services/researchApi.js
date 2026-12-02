@@ -90,22 +90,108 @@ export function getProject(projectId) {
   return api.get(`${RESEARCH}/projects/${encodeURIComponent(projectId)}`);
 }
 
+export function listProjectTasks(projectId, params = {}) {
+  return api.get(`${RESEARCH}/projects/${encodeURIComponent(projectId)}/tasks${queryString(params)}`);
+}
+
 export function updateProject(projectId, payload) {
   return api.patch(`${RESEARCH}/projects/${encodeURIComponent(projectId)}`, payload);
 }
 
 // ── 文档 ──────────────────────────────────────────────────────
-export function uploadDocument(projectId, file) {
+// 大文件上传：隧道吞吐只有 20~60 KB/s，单次请求体越大越容易被代理判超时（502）。
+// 因此大文件切成小分片逐个 PUT，按实测耗时自适应调整片大小，服务端拼装后入库。
+const DEFAULT_CHUNK = 64 * 1024;
+const MIN_CHUNK = 32 * 1024;
+const MAX_CHUNK = 512 * 1024;
+const SLOW_CHUNK_MS = 6000;
+const FAST_CHUNK_MS = 1500;
+
+async function putChunkWithRetry(path, blob, onRetry) {
+  let lastError = null;
+  for (let attempt = 1; attempt <= 4; attempt += 1) {
+    try {
+      return await api.putBinary(path, blob);
+    } catch (err) {
+      lastError = err;
+      const retriable = !err?.status || err.status >= 500;
+      if (!retriable || attempt === 4) throw err;
+      onRetry?.(attempt);
+      await new Promise((resolve) => setTimeout(resolve, 700 * attempt));
+    }
+  }
+  throw lastError;
+}
+
+async function uploadInChunks(projectId, file, onProgress) {
+  const session = await api.post(`${RESEARCH}/projects/${encodeURIComponent(projectId)}/uploads`);
+  const uploadId = session.upload_id;
+  const maxChunk = Math.min(session.max_chunk_size || MAX_CHUNK, MAX_CHUNK);
+  let chunkSize = Math.min(session.chunk_size || DEFAULT_CHUNK, maxChunk);
+  let offset = 0;
+  let index = 0;
+  try {
+    while (offset < file.size) {
+      const size = Math.min(chunkSize, file.size - offset);
+      const blob = file.slice(offset, offset + size);
+      onProgress?.({
+        percent: Math.round((offset / file.size) * 100),
+        chunk: index + 1,
+        total: Math.ceil(file.size / chunkSize),
+        phase: 'upload',
+      });
+      const startedAt = Date.now();
+      await putChunkWithRetry(
+        `${RESEARCH}/uploads/${encodeURIComponent(uploadId)}/chunks/${index}`,
+        blob,
+        (attempt) => onProgress?.({
+          percent: Math.round((offset / file.size) * 100),
+          chunk: index + 1,
+          total: Math.ceil(file.size / chunkSize),
+          phase: 'retry',
+          attempt,
+        })
+      );
+      const elapsed = Date.now() - startedAt;
+      if (elapsed > SLOW_CHUNK_MS && chunkSize > MIN_CHUNK) {
+        chunkSize = Math.max(MIN_CHUNK, Math.floor(size / 2));
+      } else if (elapsed < FAST_CHUNK_MS && chunkSize < maxChunk) {
+        chunkSize = Math.min(maxChunk, chunkSize * 2);
+      }
+      offset += size;
+      index += 1;
+      onProgress?.({
+        percent: Math.round((offset / file.size) * 100),
+        chunk: index,
+        total: Math.ceil(file.size / chunkSize),
+        phase: 'upload',
+      });
+    }
+    onProgress?.({ percent: 100, chunk: index, total: index, phase: 'parse' });
+    return await api.post(`${RESEARCH}/uploads/${encodeURIComponent(uploadId)}/complete`, {
+      filename: file.name || 'document.txt',
+      mime: file.type || null,
+      total_chunks: index,
+    });
+  } catch (err) {
+    api.delete(`${RESEARCH}/uploads/${encodeURIComponent(uploadId)}`).catch(() => {});
+    throw err;
+  }
+}
+
+export async function uploadDocument(projectId, file, options = {}) {
   if (!(file instanceof Blob)) {
     throw new Error('uploadDocument 需要 File 或 Blob');
   }
-  const form = new FormData();
+  const onProgress = typeof options.onProgress === 'function' ? options.onProgress : null;
   const filename = file.name || 'document.txt';
+  const path = `${RESEARCH}/projects/${encodeURIComponent(projectId)}/documents`;
+  if (file.size > DEFAULT_CHUNK) {
+    return uploadInChunks(projectId, file, onProgress);
+  }
+  const form = new FormData();
   form.append('file', file, filename);
-  return api.upload(
-    `${RESEARCH}/projects/${encodeURIComponent(projectId)}/documents`,
-    form
-  );
+  return api.upload(path, form);
 }
 
 export function getDocument(documentId) {
@@ -115,6 +201,12 @@ export function getDocument(documentId) {
 export function getDocumentBlocks(documentId, params = {}) {
   return api.get(
     `${RESEARCH}/documents/${encodeURIComponent(documentId)}/blocks${queryString(params)}`
+  );
+}
+
+export function listDocumentTables(documentVersionId) {
+  return api.get(
+    `${RESEARCH}/documents/${encodeURIComponent(documentVersionId)}/tables`
   );
 }
 
@@ -209,14 +301,9 @@ export function getExportUrl(artifactId) {
   return `${RESEARCH}/artifacts/${encodeURIComponent(artifactId)}/download`;
 }
 
-// T22：在已授权文档版本的数值表上出图；校验信息随成果返回，前端不自行算数。
-export function createChart(payload) {
-  return api.post(`${RESEARCH}/charts`, payload);
-}
-
-// 图表要放进 <img>，但不能把 Bearer token 拼进 URL；取回 blob 再转 object URL。
-export function fetchArtifactBlob(artifactId) {
-  return downloadWithAuth(artifactId, { save: false });
+// 架构 V2：服务端只出「数」。数据笺不产生二进制，直接返回列/行/值域/摘要。
+export function createDataNote(payload) {
+  return api.post(`${RESEARCH}/data-notes`, payload);
 }
 
 function filenameFromDisposition(header, fallback) {

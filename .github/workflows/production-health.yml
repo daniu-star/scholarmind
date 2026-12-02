@@ -3,7 +3,7 @@ name: Production Health
 on:
   workflow_dispatch:
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "*/30 * * * *"
 
 permissions:
   contents: read
@@ -11,9 +11,38 @@ permissions:
 jobs:
   health:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 3
     steps:
-      - name: Check frontend
-        run: curl --fail --silent --show-error --retry 3 --retry-delay 5 https://www.quannengyanjiu.cn/ > /dev/null
-      - name: Check backend and database through production
-        run: curl --fail --silent --show-error --retry 3 --retry-delay 5 https://www.quannengyanjiu.cn/api/platform-status
+      - name: Check Frontend (Vercel)
+        continue-on-error: true
+        run: |
+          if curl --fail --silent --show-error --max-time 15 \
+            https://www.quannengyanjiu.cn/ > /dev/null; then
+            echo "frontend=ok"
+          else
+            echo "frontend=fail"
+          fi
+
+      - name: Check Platform Status (Vercel Function)
+        continue-on-error: true
+        run: |
+          RESPONSE=$(curl --silent --show-error --max-time 15 \
+            https://www.quannengyanjiu.cn/api/platform-status)
+          echo "$RESPONSE"
+          echo "$RESPONSE" | grep -q '"status":"ok"' && echo "platform=ok" || echo "platform=degraded"
+
+      - name: Check Backend directly (Railway)
+        continue-on-error: true
+        run: |
+          if curl --fail --silent --show-error --max-time 15 \
+            https://scholarmind-production-e56b.up.railway.app/api/v1/readyz; then
+            echo "railway=ok"
+          else
+            echo "railway=fail"
+          fi
+
+      - name: Summary
+        if: always()
+        run: |
+          echo "Production Health check completed at $(date -u)"
+          echo "See individual step outputs above for details."

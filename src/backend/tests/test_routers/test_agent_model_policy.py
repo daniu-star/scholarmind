@@ -110,7 +110,8 @@ async def policy_client(tmp_path, monkeypatch):
     captured: list[str] = []
 
     async def _mock_chat_messages(messages, *, temperature=0.7, max_tokens=2048,
-                                  response_format=None, model=None, stream=False):
+                                  response_format=None, model=None, stream=False,
+                                  session_key=None, extra_body=None, tools=None):
         captured.append(model)
         # 返回最小可用的 LLMResponse；内容不含 chart/cnki 触发词，避免技能副作用
         from src.backend.utils.llm_client import LLMResponse

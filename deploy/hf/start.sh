@@ -10,4 +10,5 @@ exec uvicorn src.backend.app:create_app \
   --host 0.0.0.0 \
   --port "${PORT:-8020}" \
   --proxy-headers \
-  --forwarded-allow-ips '*'
+  --forwarded-allow-ips '*' \
+  --workers 1

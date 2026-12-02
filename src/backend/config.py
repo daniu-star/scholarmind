@@ -173,6 +173,8 @@ class Settings(BaseSettings):
     ALLOWED_EXTENSIONS: set = {"csv", "xlsx", "json", "pdf", "docx", "md", "txt", "r", "py", "ipynb", "tex", "bib"}
 
     CORS_ORIGINS: list = [
+        "https://www.quannengyanjiu.cn",
+        "https://quannengyanjiu.cn",
         "http://localhost:5173",
         "http://127.0.0.1:5173",  # Vite 前端
         "http://localhost:8080",

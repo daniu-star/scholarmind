@@ -1,13 +1,11 @@
 """
 SkillRouter — 技能检测、工具执行与选项解析
-从 agent_service.py 拆分，负责技能匹配、图表生成、CNKI 检索、选项提取。
+从 agent_service.py 拆分，负责技能匹配、CNKI 检索、选项提取。
 """
 from __future__ import annotations
 
 import structlog
 from typing import Optional, TYPE_CHECKING
-
-from ...services import chart_service
 
 if TYPE_CHECKING:
     pass
@@ -17,7 +15,6 @@ logger = structlog.get_logger(__name__)
 # 内置技能关键词映射（Function Calling 注册前的过渡方案）
 _BUILTIN_SKILL_KEYWORDS: dict[str, list[str]] = {
     'cnki_search': ['检索', '搜索', '查找文献', '知网', 'CNKI', '文献检索', '找论文', '查一下'],
-    'chart_generation': ['图表', '柱状图', '折线图', '饼图', '散点图', '热力图', '生成图', '可视化', 'chart', 'plot'],
     'polish': ['润色', '降重', '改写', '润饰', 'polish'],
     'literature_review': ['综述', '文献回顾', '研究现状', '梳理文献'],
     'architecture': ['架构', '框架', '大纲', '结构', '章节', 'outline'],
@@ -61,14 +58,11 @@ class SkillRouter:
         combined = (reply + ' ' + user_message).lower()
         hints = {
             'cnki_search': '需要检索学术文献吗？我可以帮你在知网、Semantic Scholar 等数据库中搜索。',
-            'chart_generation': '需要可视化呈现吗？我可以生成柱状图、折线图、饼图等学术图表。',
             'polish': '需要润色文本吗？我可以帮你优化语言表达并降低 AIGC 检测率。',
         }
         for skill_id, hint in hints.items():
             if skill_id not in self.detect_skills(reply, user_message):
-                # 检测弱信号：提到数据但未触发图表
-                if skill_id == 'chart_generation' and any(w in combined for w in ['数据', '统计', '比例', '趋势']):
-                    return hint
+                # 检测弱信号：提到文献但未触发检索
                 if skill_id == 'cnki_search' and any(w in combined for w in ['参考', '引用', '文献']):
                     return hint
         return None
@@ -140,32 +134,6 @@ class SkillRouter:
                     options.append(opt)
         # 仅当连续编号 ≥ 2 行才视为选项列表
         return options[:8] if len(options) >= 2 else []
-
-    # ── 图表技能执行 ──
-    async def execute_chart_skill(self, reply: str, user_message: str, session_id: str = '') -> Optional[dict]:
-        """执行图表生成技能"""
-        try:
-            from ...utils.llm_client import llm_client
-            prompt = f'根据以下对话内容，推荐最合适的图表类型。只返回 JSON：{{"chart_type": "类型", "title": "标题"}}\n\n用户: {user_message}\nAI: {reply[:500]}'
-            result = await llm_client.chat_json(
-                system='你是数据可视化专家，只返回 JSON。chart_type 可选: bar/line/pie/scatter/heatmap/radar/box/histogram/area/bubble/waterfall/funnel',
-                user=prompt, temperature=0.3, max_tokens=200
-            )
-            chart_type = result.get('chart_type', 'bar') if isinstance(result, dict) else 'bar'
-            title = result.get('title', '学术图表') if isinstance(result, dict) else '学术图表'
-            chart_path = chart_service.generate_chart(
-                chart_type=chart_type, title=title, session_id=session_id
-            )
-            if self.chart_repo:
-                import uuid
-                await self.chart_repo.save_record(
-                    chart_id=uuid.uuid4().hex, chart_type=chart_type,
-                    title=title, filepath=chart_path, session_id=session_id
-                )
-            return {'chart_type': chart_type, 'title': title, 'filepath': chart_path}
-        except Exception as e:
-            logger.warning(f'Chart generation failed: {e}')
-            return None
 
     # ── CNKI 检索技能执行 ──
     async def execute_cnki_skill(self, reply: str, user_message: str) -> Optional[dict]:
