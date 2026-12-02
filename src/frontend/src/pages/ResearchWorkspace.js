@@ -1798,6 +1798,7 @@ async function ensureNoteTable(force = false) {
     s.note.tableError = err?.message || '读取文档表格失败';
   } finally {
     s.note.tableLoading = false;
+    noteSignature = '';
     syncNote();
   }
 }
@@ -1831,6 +1832,9 @@ function renderNoteImpl() {
     s.note.values.xColumn,
     s.note.values.yColumns,
   ].join('|');
+  // 只要宿主节点被换过（步骤重渲染）或不在文档里，就必须重建，否则会留下
+  // 「先打开一个项目」这类过期提示。
+  if (!document.contains(els.note)) noteSignature = '';
   if (signature === noteSignature && els.note.childElementCount) return;
   noteSignature = signature;
   els.note.replaceChildren(
