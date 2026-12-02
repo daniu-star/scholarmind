@@ -414,3 +414,18 @@ chunk 1/8 200 14402ms   chunk 2/8 200 11708ms …
 | 打开项目后数据笺仍提示「先打开一个项目」 | 面板宿主节点被步骤重渲染换掉后，`noteSignature` 未失效，`replaceChildren` 被跳过，留下旧提示 | 宿主不在文档里时重置签名；`ensureNoteTable` 结束前强制重建 |
 
 复验结果（`tmp/e2e-evidence/*-tail.json`）：表格下拉 `disabled=false`、5 个选项；选「表 2（知识类别）」后生成数据笺 → 2 行 2 条墨线、笺注「值域 · 条数 96–134 / 占比 41.7–58.3 / 摘要 sha256:802bbe8c9a7…」；导出 `201`，结果卡「106.6 KB · MD · 原文解析完整 · 附章 diagnosis_report · 报告 133 条」；移动端 390×844 无横向溢出；控制台 0 错误；整段 50.3 s。提交 `811579a`。
+
+### 12.7 隧道常驻：ngrok 交给 systemd
+
+之前 ngrok 跑在会话内的后台进程里，会话一结束站点就断。现改为 WSL systemd 单元，与后端同机制：
+
+| 单元 | 作用 | 关键配置 |
+|------|------|----------|
+| `scholarmind-ngrok.service` | 常驻 ngrok 固定域名隧道 | `ExecStart=/mnt/c/vtmp/ngrok/ngrok.exe start api --config=C:/vtmp/ngrok/ngrok-hb.yml --log=stdout --log-format=logfmt --log-level=info`、`Restart=always`、`RestartSec=10`、日志 append 到 `/mnt/c/vtmp/logs/serveo.log`（沿用 watchdog 的日志路径） |
+| `scholarmind-serveo.service` | 已 `disable --now` | 保留单元文件，回滚时可直接再启用 |
+
+- 配置文件 `C:/vtmp/ngrok/ngrok-hb.yml`：`agent.heartbeat_interval: 10s`、`heartbeat_tolerance: 90s`（低于 10s 会被服务端拒：`ERR_NGROK_111`），`tunnels.api` 指向 `127.0.0.1:8023` 与 `kindred-oxidant-green.ngrok-free.dev`。
+- `/usr/local/bin/scholarmind-restart-tunnel.sh` 改为消费触发文件后 `systemctl restart scholarmind-ngrok.service`（原来重启的是 serveo 单元）。
+- 验证：`systemctl is-active` → `ngrok`/`backend-v2`/`restart-tunnel.timer` 三者 `active`、`NRestarts=0`；隧道 `/api/v1/health` 连续 3 次 200；公网 `platform-status` 连续 3 次 `{"status":"ok",...,"backend_origin":"https://kindred-oxidant-green.ngrok-free.dev"}`；首页 `200 / 1.03 s`。
+- 本机 schannel 对 ngrok 证书报 `server closed abruptly (missing close_notify)`，探测需 `curl --http1.1 --ssl-no-revoke`；这只是本机吊销检查的问题，浏览器与 Vercel 边缘不受影响。
+- `scholarmind-watchdog.service` 仍 `inactive`：固定域名下它没有可做的事（不会 republish），且它的后端兜底走的是 NSSM 的 8020 服务；等托管迁到固定主机后再恢复更合适。
