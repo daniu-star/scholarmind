@@ -15,6 +15,7 @@ from ..db.session import (
     init_db,
 )
 from ..services.entitlement_service import EntitlementError, EntitlementService
+from ..services import email_service
 from ..models.orm import VerificationCode
 
 

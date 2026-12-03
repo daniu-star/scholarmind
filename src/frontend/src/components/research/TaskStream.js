@@ -68,7 +68,7 @@ export function TaskStream({ onReconnect, onCancel, onRetry, onResume, onDisconn
   const left = createElement('div');
   left.appendChild(createElement('h2', { className: 'rw-card-title' }, '任务与事件流'));
   left.appendChild(
-    createElement('p', { className: 'rw-card-sub' }, 'GET /tasks/{id}/events（SSE）。离开页面只断开本地流，不取消服务端任务。')
+    createElement('p', { className: 'rw-card-sub' }, 'GET /tasks/{id}/event-batch（短轮询）。离开页面只断开本地读取，不取消服务端任务。')
   );
   head.appendChild(left);
 

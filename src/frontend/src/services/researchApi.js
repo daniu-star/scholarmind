@@ -292,6 +292,17 @@ export function getTask(taskId) {
   return api.get(`${RESEARCH}/tasks/${encodeURIComponent(taskId)}`);
 }
 
+export function listTaskEventBatch(taskId, { afterSequence = 0, limit = 200, signal } = {}) {
+  const query = new URLSearchParams({
+    after_sequence: String(afterSequence),
+    limit: String(limit),
+  });
+  return api.get(
+    `${RESEARCH}/tasks/${encodeURIComponent(taskId)}/event-batch?${query.toString()}`,
+    { signal }
+  );
+}
+
 export function cancelTask(taskId) {
   return api.post(`${RESEARCH}/tasks/${encodeURIComponent(taskId)}/cancel`, null);
 }

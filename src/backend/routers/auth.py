@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 from datetime import datetime, timezone, timedelta
 import ipaddress
 from typing import Optional
@@ -152,16 +154,47 @@ def _public_user(user: User, entitlements: dict | None = None) -> dict:
 
 
 async def _record_login_attempt(db, identifier: str, success: bool, reason: str | None = None) -> None:
-    """使用原始 SQL 记录登录尝试（避免 LoginAttempt ORM INSERT 的 NOT NULL 问题）"""
-    from sqlalchemy import text as _t
+    """记录登录尝试（审计）。
 
-    await db.execute(
-        _t(
-            "INSERT INTO login_attempts (identifier, success, failure_reason, created_at) "
-            "VALUES (:id, :ok, :reason, CURRENT_TIMESTAMP)"
-        ),
-        {"id": identifier or "", "ok": success, "reason": reason},
+    审计日志属于旁路信息：诊断任务运行期间 SQLite 写入可能被锁住，
+    这里用 SAVEPOINT + 短重试，失败就放弃，绝不让「记日志」把登录变成 500。
+    """
+    from sqlalchemy import text as _t
+    import structlog
+    from sqlalchemy.exc import SQLAlchemyError
+
+    log = structlog.get_logger(__name__)
+    statement = _t(
+        "INSERT INTO login_attempts (identifier, success, failure_reason, created_at) "
+        "VALUES (:id, :ok, :reason, CURRENT_TIMESTAMP)"
     )
+    params = {"id": identifier or "", "ok": success, "reason": reason}
+    # 审计写不该让登录等待诊断任务的写锁：把本连接的 busy_timeout 临时压到 300ms。
+    lowered = False
+    try:
+        await db.execute(_t("PRAGMA busy_timeout=300"))
+        lowered = True
+    except Exception:  # noqa: BLE001 - PRAGMA 失败不影响登录
+        pass
+    try:
+        for attempt in range(3):
+            try:
+                async with db.begin_nested():
+                    await db.execute(statement, params)
+                return
+            except SQLAlchemyError as exc:
+                if "locked" not in str(exc).lower():
+                    log.warning("login_attempt_audit_failed error=%s", exc)
+                    return
+                if attempt < 2:
+                    await asyncio.sleep(0.2 * (attempt + 1))
+        log.warning("login_attempt_audit_skipped reason=database_locked")
+    finally:
+        if lowered:
+            try:
+                await db.execute(_t("PRAGMA busy_timeout=30000"))
+            except Exception:  # noqa: BLE001 - 恢复失败无需处理
+                pass
 
 
 async def _upsert_user_device(

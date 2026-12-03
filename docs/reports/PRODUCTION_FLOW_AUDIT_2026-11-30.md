@@ -430,6 +430,42 @@ chunk 1/8 200 14402ms   chunk 2/8 200 11708ms …
 - 本机 schannel 对 ngrok 证书报 `server closed abruptly (missing close_notify)`，探测需 `curl --http1.1 --ssl-no-revoke`；这只是本机吊销检查的问题，浏览器与 Vercel 边缘不受影响。
 - `scholarmind-watchdog.service` 仍 `inactive`：固定域名下它没有可做的事（不会 republish），且它的后端兜底走的是 NSSM 的 8020 服务；等托管迁到固定主机后再恢复更合适。
 
+## 14. 事件游标与诊断期写锁（2026-12-03）
+
+### 14.1 SSE → 短轮询
+
+审计期 `/tasks/{id}/events` 经 Vercel 函数出现 11 次 502，前端只能靠 1 s 整快照轮询兜底（172 次）。本轮改为游标拉取：
+
+| 层 | 改动 | 位置 |
+| --- | --- | --- |
+| 后端 | 新增 `GET /api/v1/research/tasks/{task_id}/event-batch?after_sequence=&limit=` → `{items, next_sequence, status, terminal, has_more}`；与 SSE 共用 `_event_payload()` | `src/backend/routers/research.py` |
+| 测试 | 4 例：游标过滤、`limit`/`has_more`、终态、他人任务 404 | `src/backend/tests/test_research/test_event_batch.py` |
+| 前端 | `listTaskEventBatch()` + `runStream()` 改短轮询（有事件 600 ms、空闲 2 s、失败指数退避上限 15 s、401 即停） | `src/frontend/src/services/researchApi.js`、`src/frontend/src/pages/ResearchWorkspace.js` |
+
+实测（诊断运行期间）：`{"batch":16,"batchFail":0,"sse":0}`，0 个 502。
+
+### 14.2 诊断期间登录 500 的根因与修复
+
+复现：诊断任务运行中 `POST /auth/login` → `INTERNAL_ERROR: (sqlite3.OperationalError) database is locked [SQL: INSERT INTO login_attempts ...]`。
+
+根因：`review_workflow` 在块进度/用量事件后从不提交，整条 4.5 分钟流水线持有一个写事务，SQLite 单写者下其它写全部排队。
+
+| 修复 | 内容 |
+| --- | --- |
+| `src/backend/research/review_workflow.py` | `_emit_usage`/`_emit_blocks` 追加事件后 `await db.commit()`，失败 `rollback` 并 warning，不中断诊断；补模块级 `logger` |
+| `src/backend/db/session.py` | 连接钩子增加 `PRAGMA busy_timeout=30000` |
+| `src/backend/routers/auth.py` | 审计写改 SAVEPOINT + 3 次重试；插入前把本连接 `busy_timeout` 压到 300 ms、结束后恢复，**审计失败绝不把登录变成 500 或长等待** |
+
+复验（本地 8023，边跑 2.9 MB 论文诊断边登录）：
+
+| 阶段 | 修复前 | 修复后 |
+| --- | --- | --- |
+| 诊断中登录 | HTTP 500 | 200 |
+| 诊断中登录耗时 | 10–98 s（等锁） | 1.95–2.82 s |
+| 事件批次 | — | 每次 1–3 条，`status` 从 `queued`→`running`，终态 `succeeded`/`terminal=true` |
+
+测试：`pytest src/backend/tests/test_research src/backend/tests/test_auth_entitlements.py -q` → **323 passed**；`ruff check src/backend` 全绿。
+
 ## 13. 邮件验证码通道（2026-12-03）
 
 审计里 `POST /auth/send-code` 一直 503，本轮把它修到位，结论是「通道本来是通的，是我们用错了端口、又让前端走进死路」。
