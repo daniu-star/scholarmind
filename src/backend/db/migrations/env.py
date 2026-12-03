@@ -36,6 +36,12 @@ db_url = settings.DATABASE_URL
 # 将异步驱动替换为同步驱动（Alembic 不支持异步）
 if "+aiosqlite" in db_url:
     db_url = db_url.replace("+aiosqlite", "")
+if "+asyncpg" in db_url:
+    db_url = db_url.replace("+asyncpg", "+psycopg")
+    # asyncpg 使用 ssl=require；psycopg 用 sslmode=require
+    db_url = db_url.replace("ssl=require", "sslmode=require")
+elif db_url.startswith("postgresql://"):
+    db_url = db_url.replace("postgresql://", "postgresql+psycopg://", 1)
 config.set_main_option("sqlalchemy.url", db_url)
 
 # 配置日志

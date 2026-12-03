@@ -32,6 +32,7 @@ from datetime import datetime, timezone
 from typing import Any, AsyncIterator, Dict, List, Optional
 
 import structlog
+import uuid
 from fastapi import (
     APIRouter,
     Depends,
@@ -405,7 +406,7 @@ class UploadCompleteRequest(BaseModel):
 
     filename: str = Field(min_length=1, max_length=255)
     mime: Optional[str] = Field(default=None, max_length=128)
-    total_chunks: int = Field(ge=1, le=128)
+    total_chunks: int = Field(ge=1, le=512)
     sha256: Optional[str] = Field(default=None, min_length=64, max_length=64)
 
 
@@ -908,6 +909,9 @@ async def create_task(
 
 async def _enqueue(db: AsyncSession, actor: C.Actor, task_id: str) -> None:
     """把已登记任务交给执行后端；失败时明确 503 而不是假装已排队。"""
+    if getattr(settings, "SERVERLESS_MODE", False):
+        # 无常驻 worker 时不排队；由客户端调 POST /tasks/{id}/run
+        return
     try:
         module = _research_module("task_service")
     except ResearchAPIError:
@@ -985,10 +989,10 @@ async def _fetch_task_status(session: AsyncSession, task_id: str) -> str:
     return _status_value(result.scalar_one_or_none())
 
 
-def _event_frame(event: Any) -> str:
-    """SSE 帧：``id: <sequence>\\nevent: <type>\\ndata: <json>\\n\\n``。"""
+def _event_payload(event: Any) -> Dict[str, Any]:
+    """事件载荷：SSE 帧与 JSON 轮询共用同一份字段。"""
     payload = event.payload_json if isinstance(event.payload_json, dict) else {}
-    data = {
+    return {
         "schema_version": C.SCHEMA_VERSION,
         "task_id": event.task_id,
         "sequence": int(event.sequence),
@@ -997,6 +1001,11 @@ def _event_frame(event: Any) -> str:
         "type": _status_value(event.type),
         "payload": payload,
     }
+
+
+def _event_frame(event: Any) -> str:
+    """SSE 帧：``id: <sequence>\\nevent: <type>\\ndata: <json>\\n\\n``。"""
+    data = _event_payload(event)
     body = json.dumps(data, ensure_ascii=False, default=str)
     return f"id: {int(event.sequence)}\nevent: {_status_value(event.type)}\ndata: {body}\n\n"
 
@@ -1067,6 +1076,39 @@ async def stream_task_events(
         media_type="text/event-stream",
         headers=_SSE_HEADERS,
     )
+
+
+@router.get("/tasks/{task_id}/event-batch")
+async def list_task_event_batch(
+    task_id: str,
+    request: Request,
+    after_sequence: int = Query(default=0, ge=0),
+    limit: int = Query(default=200, ge=1, le=500),
+    user_id: int = Depends(require_research_user),
+):
+    """按游标拉取事件（JSON）。
+
+    SSE 经过某些代理（Vercel 函数会把响应缓冲到结束）无法增量到达，
+    前端因此改用这个端点做短轮询：一次只取游标之后的事件，比反复拉整份
+    任务快照便宜得多，也不需要长连接。
+    """
+    actor = _actor(user_id)
+    factory = getattr(request.app.state, "db_session_factory", None)
+    if factory is None:
+        raise unavailable("DB_UNAVAILABLE", "事件查询暂不可用：数据库会话工厂未初始化。")
+    async with factory() as session:
+        await require_task(session, actor, task_id)
+        events = await _fetch_events(session, task_id, int(after_sequence), limit)
+        task_status = await _fetch_task_status(session, task_id)
+    items = [_event_payload(event) for event in events]
+    next_sequence = int(items[-1]["sequence"]) if items else int(after_sequence)
+    return {
+        "items": items,
+        "next_sequence": next_sequence,
+        "status": task_status,
+        "terminal": task_status in _TERMINAL_VALUES,
+        "has_more": len(items) >= limit,
+    }
 
 
 @router.post("/tasks/{task_id}/resume", response_model=C.TaskSnapshot)
@@ -1143,6 +1185,43 @@ async def retry_task(
     await _enqueue(db, _actor(user_id), accepted.task_id)
     await _commit(db)
     return accepted
+
+
+@router.post(
+    "/tasks/{task_id}/run",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=C.TaskSnapshot,
+)
+async def run_task(
+    task_id: str,
+    user_id: int = Depends(require_research_user),
+    db: AsyncSession = Depends(get_db),
+) -> C.TaskSnapshot:
+    """客户端触发的同步执行（无服务器托管时替代常驻 worker）。
+
+    租约 + 检查点保证可重入：同一任务被并发触发时，后到者抢占失败直接返回当前快照；
+    执行中途被平台掐断，下一次调用会从最近一次检查点续跑。
+    """
+
+    actor = _actor(user_id)
+    task = await _service_call("ownership", "require_task", db, actor, task_id)
+    holder = f"client-run:{int(user_id)}:{uuid.uuid4().hex[:8]}"
+    # 无服务器平台单次调用有上限（Vercel Hobby 300 s），租约必须短于它，
+    # 否则被平台掐断后要等满租约才有下一次执行能接管续跑。
+    lease_seconds = 240 if getattr(settings, "SERVERLESS_MODE", False) else None
+    await _service_call(
+        "task_runner",
+        "execute_task",
+        db,
+        task,
+        holder=holder,
+        lease_seconds=lease_seconds,
+    )
+    await _commit(db)
+    return _coerce(
+        C.TaskSnapshot,
+        await _service_call("task_service", "get_task_snapshot", db, actor, task_id),
+    )
 
 
 @router.get("/tasks/{task_id}/findings")

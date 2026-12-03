@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import structlog
 import smtplib
+import socket
 import time
 from concurrent.futures import ThreadPoolExecutor
 from email.header import Header
@@ -110,6 +111,79 @@ class EmailSendError(RuntimeError):
 
 
 _last_resend_error: str | None = None
+
+
+_reach_cache: dict[str, tuple[float, bool]] = {}
+_REACH_TTL = 60.0
+
+
+def _tcp_reachable(host: str, port: int, timeout: float = 1.5) -> bool:
+    """SMTP 端口是否可达（结果缓存 60 秒）。
+
+    有些网络（例如挂着透明代理的家用宽带上行）能解析 smtp.163.com 却连不上
+    25/465/587，此时「配置了账号」并不等于「能发信」。只查配置会让前端显示
+    验证码入口、用户点下去等 5 秒再报错，所以这里做一次快速 TCP 探测。
+    """
+    key = f"{host}:{port}"
+    cached = _reach_cache.get(key)
+    if cached and (time.monotonic() - cached[0]) < _REACH_TTL:
+        return cached[1]
+    ok = False
+    try:
+        with socket.create_connection((host, port), timeout=timeout):
+            ok = True
+    except OSError:
+        ok = False
+    _reach_cache[key] = (time.monotonic(), ok)
+    return ok
+
+
+def email_channel_status() -> dict:
+    """当前邮件通道是否可用（供前端提前隐藏验证码入口）。
+
+    - smtp：本机直连 SMTP，需要 SMTP_USER + SMTP_PASSWORD，且端口可达
+    - resend：Resend HTTP API，需要 RESEND_API_KEY（HTTPS 一般不受影响）
+    - proxy：Vercel 邮件代理；代理端用请求里的凭据发信，因此同样依赖
+      SMTP_USER + SMTP_PASSWORD（缺凭据时代理只会回 401，徒增 5 秒等待）
+    """
+    smtp_configured = bool(settings.SMTP_USER and settings.SMTP_PASSWORD)
+    resend = bool(settings.RESEND_API_KEY)
+    proxy = bool(
+        smtp_configured and settings.VERCEL_EMAIL_PROXY_URL and settings.VERCEL_EMAIL_PROXY_KEY
+    )
+
+    smtp_host, smtp_port = "smtp.163.com", 465
+    if smtp_configured:
+        if settings.SMTP_HOST and settings.SMTP_PORT > 0:
+            smtp_host, smtp_port = settings.SMTP_HOST, settings.SMTP_PORT
+        else:
+            smtp_host, smtp_port, _ = _detect_smtp(settings.SMTP_USER)
+            if smtp_port == 587:
+                smtp_port = 465
+    smtp_reachable = bool(smtp_configured) and _tcp_reachable(smtp_host, smtp_port)
+    available = smtp_reachable or resend
+
+    if available:
+        hint = ""
+    elif smtp_configured:
+        hint = (
+            f"发信端口 {smtp_host}:{smtp_port} 不可达（当前网络可能封禁 SMTP），"
+            "请改用密码登录或配置 RESEND_API_KEY"
+        )
+    else:
+        hint = (
+            "未配置发信通道：请在 .env 设置 SMTP_USER/SMTP_PASSWORD（邮箱授权码）"
+            "或 RESEND_API_KEY"
+        )
+
+    return {
+        "smtp": smtp_configured,
+        "smtp_reachable": smtp_reachable,
+        "resend": resend,
+        "proxy": proxy,
+        "available": available,
+        "hint": hint,
+    }
 
 
 def get_last_resend_error() -> str | None:
@@ -247,22 +321,46 @@ async def _send_via_smtp(target_email: str, code: str) -> None:
 
     _SMTP_TIMEOUT = 5  # 秒（Task 4: 从 8 降到 5，配合并发竞速缩短整体耗时）
 
-    def _send_sync():
-        # 端口 465 使用 SSL 直连，其他端口使用 STARTTLS
-        if port == 465:
-            with smtplib.SMTP_SSL(host, port, timeout=_SMTP_TIMEOUT) as server:
+    def _deliver(use_port: int, use_ssl: bool) -> None:
+        if use_ssl:
+            with smtplib.SMTP_SSL(host, use_port, timeout=_SMTP_TIMEOUT) as server:
                 server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
                 server.send_message(msg)
         else:
-            with smtplib.SMTP(host, port, timeout=_SMTP_TIMEOUT) as server:
+            with smtplib.SMTP(host, use_port, timeout=_SMTP_TIMEOUT) as server:
                 server.starttls()
                 server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
                 server.send_message(msg)
 
+    def _send_sync():
+        # 先按配置端口发；失败再退一次 465（SSL 直连）。
+        # 实测 163/126 的 587+STARTTLS 会被直接断链，而 465 正常——
+        # 只认配置端口会让「账号配好了却发不出信」变成必然。
+        # 先试 465（SSL 直连）：163/126 的 587+STARTTLS 会被直接断链，
+        # 而 465 在国内邮箱上普遍可用；失败的尝试记为 last_error 供上层上报。
+        attempts = [(465, True)]
+        if port != 465:
+            attempts.append((port, port == 465))
+        last_error: Exception | None = None
+        for use_port, use_ssl in attempts:
+            try:
+                _deliver(use_port, use_ssl)
+                return use_port
+            except Exception as exc:  # noqa: BLE001 - 逐端口重试后再上报
+                last_error = exc
+                logger.warning(
+                    f"smtp_delivery_failed host={host} port={use_port} ssl={use_ssl} "
+                    f"error={type(exc).__name__}: {exc}"
+                )
+        if last_error is not None:
+            raise last_error
+
     try:
         loop = asyncio.get_running_loop()
-        await loop.run_in_executor(_smtp_executor, _send_sync)
-        logger.info(f"verification_email_sent to={_mask_email(target_email)} via={host}:{port}")
+        used_port = await loop.run_in_executor(_smtp_executor, _send_sync)
+        logger.info(
+            f"verification_email_sent to={_mask_email(target_email)} via={host}:{used_port}"
+        )
     except smtplib.SMTPAuthenticationError as e:
         raise EmailSendError(
             f"{provider} 登录失败：用户名或授权码错误。请检查 SMTP_USER 和 SMTP_PASSWORD。原错误：{e}"
@@ -441,7 +539,11 @@ async def send_verification_email(target_email: str, code: str) -> None:
         )
         task_to_name[t] = "smtp"
     if (
-        settings.VERCEL_EMAIL_PROXY_URL
+        # 代理端用请求里的 smtp_user/smtp_password 发信；没有凭据时它只会回 401，
+        # 白白占用 6 秒超时窗口，所以这里与 smtp 通道同条件。
+        settings.SMTP_USER
+        and settings.SMTP_PASSWORD
+        and settings.VERCEL_EMAIL_PROXY_URL
         and settings.VERCEL_EMAIL_PROXY_KEY
         and not _is_channel_backed_off("vercel")
     ):

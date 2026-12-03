@@ -16,6 +16,7 @@
 """
 from __future__ import annotations
 
+import logging
 from types import SimpleNamespace
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
@@ -51,6 +52,8 @@ from .pipelines.base import (
     ReviewRequest,
 )
 from .pipelines.review.pipeline import ReviewPipeline, finding_payload
+
+logger = logging.getLogger(__name__)
 
 #: 报告中的限制声明（FR-07：不得声称做过统计检验/实验复现/外部核实）。
 DIAGNOSIS_DISCLAIMER = (
@@ -623,6 +626,11 @@ async def run_review(
                     "source": "review_workflow",
                 },
             )
+            try:
+                await db.commit()
+            except Exception:  # noqa: BLE001 - 用量落盘失败不应中断诊断
+                logger.warning("用量事件落盘失败（诊断继续）", exc_info=True)
+                await db.rollback()
         usage_state["calls"] = max(prior_calls, total_calls)
         usage_state["tokens"] = max(prior_tokens, total_tokens)
 
@@ -648,6 +656,11 @@ async def run_review(
                 "source": "review_workflow",
             },
         )
+        try:
+            await db.commit()
+        except Exception:  # noqa: BLE001 - 进度落盘失败不应中断诊断
+            logger.warning("块进度落盘失败（诊断继续）", exc_info=True)
+            await db.rollback()
 
     async def _on_progress(progress: Dict[str, Any]) -> None:
         _merge_drafts(

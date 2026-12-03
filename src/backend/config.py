@@ -147,6 +147,8 @@ class Settings(BaseSettings):
     # /api/v1/health」，E2E 因健康检查 90s 超时误判为环境缺失。
     # 生产默认 False；RAG 首次真实调用仍会懒加载。
     DISABLE_VECTOR_PREWARM: bool = False
+    # 无服务器托管（Vercel 等）：任务由客户端触发 POST /tasks/{id}/run
+    SERVERLESS_MODE: bool = False
     # ── 研究域私有全文检索：可选的本地 embedding 后端（FR-05）──────────
     # 留空 = 纯词法检索（默认，诚实标注 degraded=True）。填写本机已缓存的
     # sentence-transformers 模型名（如 "BAAI/bge-small-zh-v1.5"）后，检索会在
@@ -415,12 +417,24 @@ class Settings(BaseSettings):
                 self.DATABASE_URL = f"{prefix}:///{p.resolve().as_posix()}"
 
     def ensure_dirs(self):
+        # 无服务器运行时（Vercel 等）根目录只读：目录创建失败不应让应用起不来，
+        # 由平台可写目录（如 /tmp）承担缓存类数据，失败仅告警。
         for d in [self.UPLOAD_DIR, self.SKILLS_DIR, self.CHARTS_DIR, self.CONVERSATIONS_DIR, self.CHROMA_DIR]:
-            Path(d).mkdir(parents=True, exist_ok=True)
-        # 确保 DB_PATH 的父目录存在
-        Path(self.DB_PATH).parent.mkdir(parents=True, exist_ok=True)
-        # 确保 ORM 数据库父目录存在
-        Path(self.DATABASE_URL.replace("sqlite+aiosqlite:///", "")).parent.mkdir(parents=True, exist_ok=True)
+            try:
+                Path(d).mkdir(parents=True, exist_ok=True)
+            except OSError:
+                continue
+        for extra in (Path(self.DB_PATH).parent,):
+            try:
+                extra.mkdir(parents=True, exist_ok=True)
+            except OSError:
+                pass
+        if self.DATABASE_URL.lower().startswith("sqlite"):
+            db_path = self.DATABASE_URL.partition(":///")[2]
+            try:
+                Path(db_path).expanduser().parent.mkdir(parents=True, exist_ok=True)
+            except OSError:
+                pass
 
     def get_cors_origins(self) -> list:
         """获取 CORS 允许的来源列表

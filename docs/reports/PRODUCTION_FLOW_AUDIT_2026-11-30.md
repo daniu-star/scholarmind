@@ -354,3 +354,139 @@ chunk 1/8 200 14402ms   chunk 2/8 200 11708ms …
 - 下一步只有两条路：
   1. **上真实主机**（Render 蓝图已就绪，需在 dashboard 点 Apply 并填 `DEEPSEEK_API_KEY`；或任意 VPS）；
   2. 维持本机，但把上传改为对象存储预签名直传、DB 换 Postgres、隧道换付费固定域名。
+
+---
+
+## 12. 2026-12-02 隧道重建：ngrok 固定域名 + Vercel 代理函数
+
+### 12.1 根因：不是隧道抖动，是 Host 头
+
+前面所有「上传 502 / 登录 502 / SSE 502」里，有一半与隧道无关。`vercel.json` 的 rewrite 会把浏览器原始 `Host: www.quannengyanjiu.cn` 一起转发给上游；ngrok 只接受 `Host` 等于自己域名的请求，否则回 **421**，Vercel 再包成 **502 + body `no tunnel`**。所以「同一时刻直连 ngrok 是 200、经站点是 502」同时成立。
+
+修法：新增 `api/proxy.js`（Vercel Node 函数），把 `/api/*` 全部转成一次服务端 `fetch`：
+
+| 处理 | 说明 |
+|------|------|
+| 路径 | rewrite 写成 `/api/:path((?!platform-status$|proxy$|send-email$|send-team-invite$).*)` → `/api/proxy?__p=:path`（Vercel 用 path-to-regexp，裸正则会被判 `invalid_rewrite`） |
+| 请求头 | 去掉 `host`、`connection`、`content-length`、`accept-encoding` 等 hop-by-hop 头，补 `ngrok-skip-browser-warning: true` |
+| 体积 | `module.exports.config = { api: { bodyParser: false } }` + `for await (const chunk of req)` 原始转发，2.9 MB 上传不再被解析器截断 |
+| 响应 | 透传状态码与响应头（去掉 `content-encoding`），`Cache-Control: no-store`；上游不可达回 502 `PROXY_UPSTREAM_UNAVAILABLE`（`retryable: true`） |
+
+修好后浏览器内每 1 秒打 `/api/v1/health`，**25/25 全部 200**（同一脚本在修复前 25/25 是 502）。
+
+### 12.2 隧道：ngrok 免费固定域名
+
+| 项 | 值 |
+|----|----|
+| 隧道 | `ngrok http 8023 --url https://kindred-oxidant-green.ngrok-free.dev`（免费版 1 条 + 固定域名，免信用卡） |
+| 配置 | `C:/vtmp/ngrok/ngrok-hb.yml`：`heartbeat_interval: 10s`、`heartbeat_tolerance: 90s`（小于 10 s 会被判 `ERR_NGROK_111`） |
+| 吞吐 | 单次 multipart 上传 2.9 MB → **201 / 15.4 s（约 192 KB/s）**，是 localhost.run 的 40 倍 |
+| 插页 | 免费版对浏览器请求回警告页；带 `ngrok-skip-browser-warning: true` 头即为正常响应（前端 `TUNNEL_HEADERS` 已覆盖 fetch / SSE / 下载 / refresh） |
+
+### 12.3 上传：分片直连后端
+
+`/api/proxy` 仍要过 Vercel 边缘（2.9 MB 约 4 分半），因此上传改走**直连后端域名**：
+
+- `researchApi.uploadDocument` 先读 `/api/platform-status` 的 `backend_origin`（缓存 60 s；`localStorage.sm_upload_direct = '0'` 可关闭），分片 PUT 与 `complete` 直接打到 `https://kindred-oxidant-green.ngrok-free.dev`，失败才回落同源；
+- CORS 已在 `src/backend/config.py` 白名单里放开 `https://www.quannengyanjiu.cn`（预检返回 `access-control-allow-origin`）；
+- 分片参数：256 KiB 默认、64 KiB–1 MiB 自适应、单片 12 次指数退避（上限 12 s）、整包 8 次换会话重试；**404 也视为可重试**，因为隧道断开时 ngrok 回的是 HTML 404 而不是 JSON；
+- 实测：44 个分片请求全部 201、`complete 201`、面板出现「解析完成」、控制台 0 错误，整包 **2 分 45 秒**。
+
+### 12.4 仍未解决
+
+1. **`send-code` 仍 503**：邮件走 SMTP（网易 163），经隧道/函数被拦成 401 → 需要换 HTTP 邮件 API（Resend/Postmark）或部署到能直连 SMTP 的主机。
+2. **SSE 经函数会缓冲**：Vercel 函数按响应整体返回，`text/event-stream` 的心跳优势消失；前端已退化为 1 s 轮询 `GET /tasks/{id}`，功能可用但请求量高。
+3. **SQLite 单写者**：诊断期并发登录仍可能 `database is locked` → 500。
+4. **常驻性**：ngrok 目前是本次会话的后台进程，机器重启即失效；watchdog 已停用（避免它读旧日志把域名改回 lhr），需要改成 systemd 单元 + 新域名探测再启用。
+5. **Render 路线暂停**：免费 Web Service 也要绑卡（$1 预授权），用户没有美元账户。
+
+### 12.5 本轮改动清单
+
+`api/proxy.js`（新增）、`vercel.json`（代理 rewrite）、`api/platform-status.js`（`backend_origin`）、`src/frontend/src/services/api.js`（`TUNNEL_HEADERS`、`putBinary`）、`src/frontend/src/services/researchApi.js`（直连上传 + 重试策略）、`src/backend/research/chunked_upload.py`（256 KiB / 512 片）、`src/backend/routers/research.py`（`total_chunks` 上限）、`scripts/local_watchdog.py`（ngrok 域名与跳过插页头）。提交 `ff8073b`。
+
+### 12.6 复验中发现并修掉的两个前端缺陷
+
+八阶复验（新项目 `八阶复验 20261202142309`、133 条发现）在「数据笺」一步卡住，顺藤摸出两个真实缺陷：
+
+| 缺陷 | 根因 | 修法 |
+|------|------|------|
+| 多表文档无法切换表格（下拉框永远禁用） | `src/frontend/src/utils/dom.js` 的 `createElement` 对所有属性调 `setAttribute`；`DataNotePanel` 传 `disabled: undefined` 被序列化成 `disabled="undefined"`，而布尔属性只要存在就生效 | `createElement` 跳过 `undefined/null/false`，`true` 写成空属性值 |
+| 打开项目后数据笺仍提示「先打开一个项目」 | 面板宿主节点被步骤重渲染换掉后，`noteSignature` 未失效，`replaceChildren` 被跳过，留下旧提示 | 宿主不在文档里时重置签名；`ensureNoteTable` 结束前强制重建 |
+
+复验结果（`tmp/e2e-evidence/*-tail.json`）：表格下拉 `disabled=false`、5 个选项；选「表 2（知识类别）」后生成数据笺 → 2 行 2 条墨线、笺注「值域 · 条数 96–134 / 占比 41.7–58.3 / 摘要 sha256:802bbe8c9a7…」；导出 `201`，结果卡「106.6 KB · MD · 原文解析完整 · 附章 diagnosis_report · 报告 133 条」；移动端 390×844 无横向溢出；控制台 0 错误；整段 50.3 s。提交 `811579a`。
+
+### 12.7 隧道常驻：ngrok 交给 systemd
+
+之前 ngrok 跑在会话内的后台进程里，会话一结束站点就断。现改为 WSL systemd 单元，与后端同机制：
+
+| 单元 | 作用 | 关键配置 |
+|------|------|----------|
+| `scholarmind-ngrok.service` | 常驻 ngrok 固定域名隧道 | `ExecStart=/mnt/c/vtmp/ngrok/ngrok.exe start api --config=C:/vtmp/ngrok/ngrok-hb.yml --log=stdout --log-format=logfmt --log-level=info`、`Restart=always`、`RestartSec=10`、日志 append 到 `/mnt/c/vtmp/logs/serveo.log`（沿用 watchdog 的日志路径） |
+| `scholarmind-serveo.service` | 已 `disable --now` | 保留单元文件，回滚时可直接再启用 |
+
+- 配置文件 `C:/vtmp/ngrok/ngrok-hb.yml`：`agent.heartbeat_interval: 10s`、`heartbeat_tolerance: 90s`（低于 10s 会被服务端拒：`ERR_NGROK_111`），`tunnels.api` 指向 `127.0.0.1:8023` 与 `kindred-oxidant-green.ngrok-free.dev`。
+- `/usr/local/bin/scholarmind-restart-tunnel.sh` 改为消费触发文件后 `systemctl restart scholarmind-ngrok.service`（原来重启的是 serveo 单元）。
+- 验证：`systemctl is-active` → `ngrok`/`backend-v2`/`restart-tunnel.timer` 三者 `active`、`NRestarts=0`；隧道 `/api/v1/health` 连续 3 次 200；公网 `platform-status` 连续 3 次 `{"status":"ok",...,"backend_origin":"https://kindred-oxidant-green.ngrok-free.dev"}`；首页 `200 / 1.03 s`。
+- 本机 schannel 对 ngrok 证书报 `server closed abruptly (missing close_notify)`，探测需 `curl --http1.1 --ssl-no-revoke`；这只是本机吊销检查的问题，浏览器与 Vercel 边缘不受影响。
+- `scholarmind-watchdog.service` 仍 `inactive`：固定域名下它没有可做的事（不会 republish），且它的后端兜底走的是 NSSM 的 8020 服务；等托管迁到固定主机后再恢复更合适。
+
+## 14. 事件游标与诊断期写锁（2026-12-03）
+
+### 14.1 SSE → 短轮询
+
+审计期 `/tasks/{id}/events` 经 Vercel 函数出现 11 次 502，前端只能靠 1 s 整快照轮询兜底（172 次）。本轮改为游标拉取：
+
+| 层 | 改动 | 位置 |
+| --- | --- | --- |
+| 后端 | 新增 `GET /api/v1/research/tasks/{task_id}/event-batch?after_sequence=&limit=` → `{items, next_sequence, status, terminal, has_more}`；与 SSE 共用 `_event_payload()` | `src/backend/routers/research.py` |
+| 测试 | 4 例：游标过滤、`limit`/`has_more`、终态、他人任务 404 | `src/backend/tests/test_research/test_event_batch.py` |
+| 前端 | `listTaskEventBatch()` + `runStream()` 改短轮询（有事件 600 ms、空闲 2 s、失败指数退避上限 15 s、401 即停） | `src/frontend/src/services/researchApi.js`、`src/frontend/src/pages/ResearchWorkspace.js` |
+
+实测（诊断运行期间）：`{"batch":16,"batchFail":0,"sse":0}`，0 个 502。
+
+### 14.2 诊断期间登录 500 的根因与修复
+
+复现：诊断任务运行中 `POST /auth/login` → `INTERNAL_ERROR: (sqlite3.OperationalError) database is locked [SQL: INSERT INTO login_attempts ...]`。
+
+根因：`review_workflow` 在块进度/用量事件后从不提交，整条 4.5 分钟流水线持有一个写事务，SQLite 单写者下其它写全部排队。
+
+| 修复 | 内容 |
+| --- | --- |
+| `src/backend/research/review_workflow.py` | `_emit_usage`/`_emit_blocks` 追加事件后 `await db.commit()`，失败 `rollback` 并 warning，不中断诊断；补模块级 `logger` |
+| `src/backend/db/session.py` | 连接钩子增加 `PRAGMA busy_timeout=30000` |
+| `src/backend/routers/auth.py` | 审计写改 SAVEPOINT + 3 次重试；插入前把本连接 `busy_timeout` 压到 300 ms、结束后恢复，**审计失败绝不把登录变成 500 或长等待** |
+
+复验（本地 8023，边跑 2.9 MB 论文诊断边登录）：
+
+| 阶段 | 修复前 | 修复后 |
+| --- | --- | --- |
+| 诊断中登录 | HTTP 500 | 200 |
+| 诊断中登录耗时 | 10–98 s（等锁） | 1.95–2.82 s |
+| 事件批次 | — | 每次 1–3 条，`status` 从 `queued`→`running`，终态 `succeeded`/`terminal=true` |
+
+测试：`pytest src/backend/tests/test_research src/backend/tests/test_auth_entitlements.py -q` → **323 passed**；`ruff check src/backend` 全绿。
+
+## 13. 邮件验证码通道（2026-12-03）
+
+审计里 `POST /auth/send-code` 一直 503，本轮把它修到位，结论是「通道本来是通的，是我们用错了端口、又让前端走进死路」。
+
+### 13.1 三个真实原因
+
+| 现象 | 根因 | 修法 |
+|------|------|------|
+| 发送必 503，耗时 5.2 s | `_detect_smtp` 对 163 返回 587，而 163 的 587+STARTTLS 会被直接断链（实测 `SMTPServerDisconnected`），465 却能登录 | `_send_sync` 改成 465 (SSL) 优先、失败再退配置端口，日志回报实际端口 |
+| 日志里 `vercel_proxy_failed 401` | Vercel 邮件代理要求 `X-API-Key` 等于 Vercel 侧环境变量；本地 key 与线上不一致，代理只会回 401，还白占 6 s 超时窗口 | 代理通道与 SMTP 通道同条件（都需要 SMTP 凭据），401 会被记为失败并退避 5 分钟 |
+| 前端默认就是验证码模式，失败无提示 | 没有「通道是否可用」的概念，能力缺失时用户只能撞墙 | 新增 `GET /api/v1/auth/email-capability`（含 TCP 可达性探测、60 s 缓存）；`AuthPage` 在不可用时隐藏验证码入口并常驻说明 |
+
+### 13.2 实测
+
+- 直连后端 `send_verification_email(SMTP_USER, code)`：修复前 5.6 s（先撞 587 再走 465），修复后 **0.6 s**（一步 465 成功）。
+- 经公网 `POST https://www.quannengyanjiu.cn/api/v1/auth/send-code`：**200 / 1.67 s / `email_sent: true`**（修复前 503 / 5.26 s）。
+- 本机回环路径：`send-code` 返 `delivery_mode=local` 并带码 → `POST /auth/login {email, code}` **200**，`access_token` 140 字符，验证码登录链路本身无问题。
+- 浏览器（生产）：`.auth-mode-toggle` 可见（「改用邮箱验证码登录」）、`.auth-email-unavailable` 隐藏、切换后验证码输入可用、控制台 0 错误。
+- 单测：`test_auth_entitlements.py` **12 passed**（新增 4 条：无通道 / 通道不可达 / 通道可用时仍走投递 / 能力查询），`ruff` 全绿。
+
+### 13.3 仍未解决
+
+- 换成别的网络环境（例如本机上行被封 SMTP）时，`smtp_reachable` 会变 false，前端会自动隐藏入口——这是有意的降级，不是缺陷。
+- 真正的兜底仍是换 HTTP 邮件 API（Resend 等），需要外部账号；当前 SMTP 465 可用，暂不引入。

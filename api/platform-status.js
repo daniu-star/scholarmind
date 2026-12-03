@@ -1,6 +1,6 @@
 'use strict';
 
-const DEFAULT_BACKEND_ORIGIN = 'https://859343a19b0d7c.app.lhr.life';
+const DEFAULT_BACKEND_ORIGIN = ''; // same-origin: the API runs as a Vercel Python function
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
@@ -14,7 +14,10 @@ module.exports = async (req, res) => {
   const timeout = setTimeout(() => controller.abort(), 15000);
 
   try {
-    const response = await fetch(`${backendOrigin}/api/v1/readyz`, {
+    const proto = req.headers['x-forwarded-proto'] || 'https';
+    const host = req.headers['x-forwarded-host'] || req.headers.host;
+    const sameOrigin = `${proto}://${host}`;
+    const response = await fetch(`${backendOrigin || sameOrigin}/api/v1/readyz`, {
       headers: { Accept: 'application/json' },
       signal: controller.signal,
     });

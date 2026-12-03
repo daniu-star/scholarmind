@@ -67,7 +67,7 @@ def create_app() -> FastAPI:
                 from src.backend.research.dispatcher import create_dispatcher
 
                 session_factory = getattr(app.state, "db_session_factory", None)
-                if session_factory is not None:
+                if session_factory is not None and not settings.SERVERLESS_MODE:
                     dispatcher = create_dispatcher(session_factory)
                     await dispatcher.start()
                     app.state.research_dispatcher = dispatcher

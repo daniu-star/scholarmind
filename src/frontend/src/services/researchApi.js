@@ -3,10 +3,31 @@
 // - JSON 请求一律复用 services/api.js 的 request（含 Bearer 注入、401 刷新、ApiError）。
 // - SSE 必须用 fetch + ReadableStream：EventSource 不能带 Authorization 头。
 // - 断线只结束本地流，不调用任何取消接口；服务端任务由任务状态机自行推进。
-import { api, ApiError, NetworkError } from './api.js';
+import { api, ApiError, NetworkError, TUNNEL_HEADERS } from './api.js';
 import { state } from '../app/store.js';
 
 const RESEARCH = '/api/v1/research';
+
+// 上传优先直连后端域名：经 Vercel 函数转发时每个分片都要多走一跳（实测 11 KB/s），
+// 直连隧道能到 100+ KB/s。域名从 /api/platform-status 拿，缓存 60 s；解析失败回退同源。
+let directOriginCache = { origin: '', at: 0 };
+async function uploadOrigin() {
+  if (localStorage.getItem('sm_upload_direct') === '0') return null;
+  const now = Date.now();
+  if (directOriginCache.origin && now - directOriginCache.at < 60_000) return directOriginCache.origin;
+  try {
+    const res = await fetch('/api/platform-status', { cache: 'no-store' });
+    const data = await res.json();
+    const origin = String(data?.backend_origin || '');
+    if (/^https:\/\/[a-z0-9.-]+$/i.test(origin)) {
+      directOriginCache = { origin, at: now };
+      return origin;
+    }
+  } catch {
+    /* 忽略：回退同源 */
+  }
+  return null;
+}
 const IDEMPOTENCY_PATTERN = /^[A-Za-z0-9._:-]{8,128}$/;
 
 // services/api.js 未导出内部 getBaseUrl，这里保持同样的优先级：
@@ -31,7 +52,8 @@ function readToken() {
 
 function authHeaders(extra = {}) {
   const token = readToken();
-  return token ? { Authorization: `Bearer ${token}`, ...extra } : { ...extra };
+  const base = { ...TUNNEL_HEADERS, ...extra };
+  return token ? { Authorization: `Bearer ${token}`, ...base } : base;
 }
 
 function queryString(params = {}) {
@@ -99,58 +121,82 @@ export function updateProject(projectId, payload) {
 }
 
 // ── 文档 ──────────────────────────────────────────────────────
-// 大文件上传：隧道吞吐只有 20~60 KB/s，单次请求体越大越容易被代理判超时（502）。
-// 因此大文件切成小分片逐个 PUT，按实测耗时自适应调整片大小，服务端拼装后入库。
-const DEFAULT_CHUNK = 64 * 1024;
-const MIN_CHUNK = 32 * 1024;
-const MAX_CHUNK = 512 * 1024;
-const SLOW_CHUNK_MS = 6000;
-const FAST_CHUNK_MS = 1500;
+// 大文件上传：隧道（ngrok / localhost.run / serveo）在单请求体偏大或请求过密时会丢会话，
+// 因此把文件切成小片逐个 PUT，按耗时自适应，并在会话中途失效时自动换会话续传。
+const DEFAULT_CHUNK = 256 * 1024;
+const MIN_CHUNK = 64 * 1024;
+const MAX_CHUNK = 1024 * 1024;
+const SLOW_CHUNK_MS = 4000;
+const FAST_CHUNK_MS = 800;
+const CHUNK_ATTEMPTS = 12;
 
-async function putChunkWithRetry(path, blob, onRetry) {
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function isRetriable(err) {
+  const status = err?.status;
+  // 隧道（ngrok / localhost.run）在会话抖动时会直接回 502/503，甚至用 HTML 404 表示
+  // “tunnel not found”；这些都不是业务错误，重试即可。真正的 404 UPLOAD_NOT_FOUND
+  // 也只意味着需要换一个新会话，因此 404 同样按可重试处理。
+  return !status || status === 404 || status === 408 || status === 429 || status >= 500;
+}
+
+async function putChunkWithRetry(path, blob, onRetry, baseUrl) {
   let lastError = null;
-  for (let attempt = 1; attempt <= 4; attempt += 1) {
+  for (let attempt = 1; attempt <= CHUNK_ATTEMPTS; attempt += 1) {
     try {
-      return await api.putBinary(path, blob);
+      return await api.putBinary(path, blob, baseUrl ? { baseUrl } : {});
     } catch (err) {
       lastError = err;
-      const retriable = !err?.status || err.status >= 500;
-      if (!retriable || attempt === 4) throw err;
+      if (!isRetriable(err) || attempt === CHUNK_ATTEMPTS) throw err;
       onRetry?.(attempt);
-      await new Promise((resolve) => setTimeout(resolve, 700 * attempt));
+      await sleep(Math.min(12000, 800 * 2 ** (attempt - 1)));
     }
   }
   throw lastError;
 }
 
-async function uploadInChunks(projectId, file, onProgress) {
-  const session = await api.post(`${RESEARCH}/projects/${encodeURIComponent(projectId)}/uploads`);
+/** 单个会话内的完整分片上传；会话失效（404）时抛出，由外层换会话重来。 */
+async function postWithRetry(path, body, baseUrl) {
+  let lastError = null;
+  for (let attempt = 1; attempt <= CHUNK_ATTEMPTS; attempt += 1) {
+    try {
+      return await api.post(path, body, baseUrl ? { baseUrl, headers: TUNNEL_HEADERS } : {});
+    } catch (err) {
+      lastError = err;
+      if (!isRetriable(err) || attempt === CHUNK_ATTEMPTS) throw err;
+      await sleep(Math.min(12000, 800 * 2 ** (attempt - 1)));
+    }
+  }
+  throw lastError;
+}
+
+async function uploadOnce(projectId, file, onProgress, baseUrl) {
+  const session = await api.post(`${RESEARCH}/projects/${encodeURIComponent(projectId)}/uploads`, undefined, baseUrl ? { baseUrl, headers: TUNNEL_HEADERS } : {});
   const uploadId = session.upload_id;
   const maxChunk = Math.min(session.max_chunk_size || MAX_CHUNK, MAX_CHUNK);
-  let chunkSize = Math.min(session.chunk_size || DEFAULT_CHUNK, maxChunk);
+  let chunkSize = Math.min(Math.max(session.chunk_size || DEFAULT_CHUNK, MIN_CHUNK), maxChunk);
   let offset = 0;
   let index = 0;
+  const report = (extra) => onProgress?.({
+    percent: Math.round((offset / file.size) * 100),
+    chunk: index + (extra?.after ? 0 : 1),
+    total: Math.ceil(file.size / chunkSize),
+    phase: 'upload',
+    ...extra,
+  });
   try {
     while (offset < file.size) {
       const size = Math.min(chunkSize, file.size - offset);
       const blob = file.slice(offset, offset + size);
-      onProgress?.({
-        percent: Math.round((offset / file.size) * 100),
-        chunk: index + 1,
-        total: Math.ceil(file.size / chunkSize),
-        phase: 'upload',
-      });
+      report({ attempt: 0 });
       const startedAt = Date.now();
       await putChunkWithRetry(
         `${RESEARCH}/uploads/${encodeURIComponent(uploadId)}/chunks/${index}`,
         blob,
-        (attempt) => onProgress?.({
-          percent: Math.round((offset / file.size) * 100),
-          chunk: index + 1,
-          total: Math.ceil(file.size / chunkSize),
-          phase: 'retry',
-          attempt,
-        })
+        (attempt) => report({ phase: 'retry', attempt }),
+        baseUrl,
       );
       const elapsed = Date.now() - startedAt;
       if (elapsed > SLOW_CHUNK_MS && chunkSize > MIN_CHUNK) {
@@ -160,23 +206,37 @@ async function uploadInChunks(projectId, file, onProgress) {
       }
       offset += size;
       index += 1;
-      onProgress?.({
-        percent: Math.round((offset / file.size) * 100),
-        chunk: index,
-        total: Math.ceil(file.size / chunkSize),
-        phase: 'upload',
-      });
+      report({ after: true });
     }
     onProgress?.({ percent: 100, chunk: index, total: index, phase: 'parse' });
-    return await api.post(`${RESEARCH}/uploads/${encodeURIComponent(uploadId)}/complete`, {
+    return await postWithRetry(`${RESEARCH}/uploads/${encodeURIComponent(uploadId)}/complete`, {
       filename: file.name || 'document.txt',
       mime: file.type || null,
       total_chunks: index,
-    });
+    }, baseUrl);
   } catch (err) {
-    api.delete(`${RESEARCH}/uploads/${encodeURIComponent(uploadId)}`).catch(() => {});
+    if (!isRetriable(err)) {
+      api.delete(`${RESEARCH}/uploads/${encodeURIComponent(uploadId)}`).catch(() => {});
+    }
     throw err;
   }
+}
+
+async function uploadInChunks(projectId, file, onProgress) {
+  const origin = await uploadOrigin();
+  let lastError = null;
+  for (let attempt = 1; attempt <= 8; attempt += 1) {
+    try {
+      return await uploadOnce(projectId, file, onProgress, origin);
+    } catch (err) {
+      lastError = err;
+      // 4xx（除 408/429）说明是内容或权限问题，换会话也没用，直接抛出。
+      if (!isRetriable(err) || attempt === 8) throw err;
+      onProgress?.({ percent: 0, chunk: 0, total: 0, phase: 'reconnect', attempt });
+      await sleep(5000 * attempt);
+    }
+  }
+  throw lastError;
 }
 
 export async function uploadDocument(projectId, file, options = {}) {
@@ -186,7 +246,7 @@ export async function uploadDocument(projectId, file, options = {}) {
   const onProgress = typeof options.onProgress === 'function' ? options.onProgress : null;
   const filename = file.name || 'document.txt';
   const path = `${RESEARCH}/projects/${encodeURIComponent(projectId)}/documents`;
-  if (file.size > DEFAULT_CHUNK) {
+  if (file.size > MIN_CHUNK) {
     return uploadInChunks(projectId, file, onProgress);
   }
   const form = new FormData();
@@ -230,6 +290,25 @@ export function createTask(payload, idempotencyKey) {
 
 export function getTask(taskId) {
   return api.get(`${RESEARCH}/tasks/${encodeURIComponent(taskId)}`);
+}
+
+/**
+ * 无服务器部署没有常驻 worker：任务受理后由客户端触发执行。
+ * 服务端有租约与检查点，重复触发是安全的（并发触发会被租约拒绝）。
+ */
+export function runTask(taskId) {
+  return api.post(`${RESEARCH}/tasks/${encodeURIComponent(taskId)}/run`, {});
+}
+
+export function listTaskEventBatch(taskId, { afterSequence = 0, limit = 200, signal } = {}) {
+  const query = new URLSearchParams({
+    after_sequence: String(afterSequence),
+    limit: String(limit),
+  });
+  return api.get(
+    `${RESEARCH}/tasks/${encodeURIComponent(taskId)}/event-batch?${query.toString()}`,
+    { signal }
+  );
 }
 
 export function cancelTask(taskId) {

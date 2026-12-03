@@ -21,8 +21,10 @@ from .errors import ResearchAPIError, invalid, not_found, payload_too_large
 from .ownership import require_project
 
 CHUNK_SIZE = 1024 * 1024
-DEFAULT_CHUNK_SIZE = 64 * 1024
-MAX_CHUNKS = 128
+# 隧道（ngrok/localhost.run）在请求过密时会丢弃会话，单请求越小请求数越多、越容易失败；
+# 实测 256 KiB 一片既不会触发代理的体积/超时限制，又能把 3 MB 文件压到 12 个请求。
+DEFAULT_CHUNK_SIZE = 256 * 1024
+MAX_CHUNKS = 512
 SESSION_TTL_SECONDS = 6 * 60 * 60
 
 

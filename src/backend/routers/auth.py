@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 from datetime import datetime, timezone, timedelta
 import ipaddress
 from typing import Optional
@@ -152,16 +154,55 @@ def _public_user(user: User, entitlements: dict | None = None) -> dict:
 
 
 async def _record_login_attempt(db, identifier: str, success: bool, reason: str | None = None) -> None:
-    """使用原始 SQL 记录登录尝试（避免 LoginAttempt ORM INSERT 的 NOT NULL 问题）"""
-    from sqlalchemy import text as _t
+    """记录登录尝试（审计）。
 
-    await db.execute(
-        _t(
-            "INSERT INTO login_attempts (identifier, success, failure_reason, created_at) "
-            "VALUES (:id, :ok, :reason, CURRENT_TIMESTAMP)"
-        ),
-        {"id": identifier or "", "ok": success, "reason": reason},
+    审计日志属于旁路信息：诊断任务运行期间 SQLite 写入可能被锁住，
+    这里用 SAVEPOINT + 短重试，失败就放弃，绝不让「记日志」把登录变成 500。
+    """
+    from sqlalchemy import text as _t
+    import structlog
+    from sqlalchemy.exc import SQLAlchemyError
+
+    log = structlog.get_logger(__name__)
+    statement = _t(
+        "INSERT INTO login_attempts (identifier, success, failure_reason, created_at) "
+        "VALUES (:id, :ok, :reason, CURRENT_TIMESTAMP)"
     )
+    params = {"id": identifier or "", "ok": success, "reason": reason}
+    # 审计写不该让登录等待诊断任务的写锁：把本连接的 busy_timeout 临时压到 300ms。
+    # 仅 SQLite 有该 PRAGMA；PostgreSQL 上发 PRAGMA 会让事务进入 aborted 状态。
+    is_sqlite = False
+    try:
+        bind = db.get_bind()
+        is_sqlite = getattr(getattr(bind, "dialect", None), "name", "") == "sqlite"
+    except Exception:  # noqa: BLE001 - 方言探测失败按非 SQLite 处理
+        is_sqlite = False
+    lowered = False
+    if is_sqlite:
+        try:
+            await db.execute(_t("PRAGMA busy_timeout=300"))
+            lowered = True
+        except Exception:  # noqa: BLE001 - PRAGMA 失败不影响登录
+            pass
+    try:
+        for attempt in range(3):
+            try:
+                async with db.begin_nested():
+                    await db.execute(statement, params)
+                return
+            except SQLAlchemyError as exc:
+                if "locked" not in str(exc).lower():
+                    log.warning("login_attempt_audit_failed error=%s", exc)
+                    return
+                if attempt < 2:
+                    await asyncio.sleep(0.2 * (attempt + 1))
+        log.warning("login_attempt_audit_skipped reason=database_locked")
+    finally:
+        if lowered:
+            try:
+                await db.execute(_t("PRAGMA busy_timeout=30000"))
+            except Exception:  # noqa: BLE001 - 恢复失败无需处理
+                pass
 
 
 async def _upsert_user_device(
@@ -309,6 +350,14 @@ def _local_verification_response(code: str) -> dict:
     }
 
 
+@router.get("/email-capability")
+async def email_capability():
+    """公开能力查询：前端据此隐藏「验证码登录」入口，避免用户走进死路。"""
+    from ..services.email_service import email_channel_status
+
+    return email_channel_status()
+
+
 @router.post("/send-code")
 async def send_verification_code(
     req: SendCodeRequest, request: Request, db=Depends(get_db)
@@ -328,6 +377,18 @@ async def send_verification_code(
         await db.commit()
         if _is_local_development_request(request):
             return _local_verification_response(code)
+        from ..services.email_service import email_channel_status
+
+        if not email_channel_status()["available"]:
+            await _revoke_failed_code(db, target, code)
+            raise HTTPException(
+                status_code=503,
+                detail=(
+                    "邮箱验证码暂不可用：服务端未配置发信通道。"
+                    "请改用密码登录；如需启用验证码，请配置 SMTP_USER/SMTP_PASSWORD "
+                    "或 RESEND_API_KEY。"
+                ),
+            )
         # 同步发送邮件，捕获错误并返回给用户
         try:
             await send_code_background(code, target)

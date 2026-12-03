@@ -15,7 +15,7 @@ import {
   createTask,
   getTask,
   getFindings,
-  streamTaskEvents,
+  listTaskEventBatch,
   cancelTask,
   resumeTask,
   retryTask,
@@ -28,6 +28,7 @@ import {
   createDataNote,
   listProjectTasks,
   listDocumentTables,
+  runTask,
   newIdempotencyKey,
 } from '../services/researchApi.js';
 import {
@@ -483,75 +484,110 @@ async function afterTerminal(taskId, snapshot) {
   saveState();
 }
 
+function pause(ms, signal) {
+  return new Promise((resolve) => {
+    if (signal.aborted) {
+      resolve();
+      return;
+    }
+    const timer = setTimeout(() => {
+      s.reconnectTimer = null;
+      resolve();
+    }, ms);
+    s.reconnectTimer = timer;
+    signal.addEventListener(
+      'abort',
+      () => {
+        clearTimeout(timer);
+        s.reconnectTimer = null;
+        resolve();
+      },
+      { once: true }
+    );
+  });
+}
+
+// 事件读取：短轮询 event-batch 游标接口，不用 SSE 长连接。
+// 原因：Vercel 函数会把事件流缓冲到响应结束，长连接在隧道下频繁 502；
+// 短轮询一次只取游标之后的事件，比反复拉整份任务快照便宜，也不怕断线。
 async function runStream(taskId) {
   stopStream({ silent: true });
   const controller = new AbortController();
   s.streamAbort = controller;
-  let attempt = 0;
+  let failures = 0;
+  setStream({
+    state: 'connecting',
+    lastSequence: s.streamSeq,
+    message: '正在读取任务事件（短轮询；服务端任务不受影响）。',
+  });
 
-  while (!controller.signal.aborted && attempt <= MAX_RECONNECTS) {
-    setStream({
-      state: attempt === 0 ? 'connecting' : 'reconnecting',
-      lastSequence: s.streamSeq,
-      message: attempt === 0 ? '正在连接事件流…' : `第 ${attempt} 次重连，从序号 ${s.streamSeq ?? '起点'} 续订…`,
-    });
-    let aborted = false;
+  while (!controller.signal.aborted) {
+    let batch = null;
     try {
-      const result = await streamTaskEvents(taskId, {
+      batch = await listTaskEventBatch(taskId, {
+        afterSequence: s.streamSeq ?? 0,
         signal: controller.signal,
-        afterSequence: s.streamSeq ?? undefined,
-        onOpen: () => setStream({ state: 'open', lastSequence: s.streamSeq, message: '已连接；事件按序号追加。' }),
-        onEvent: (frame) => {
-          taskStream?.pushEvent(frame);
-          if (frame.id !== null && frame.id !== undefined) {
-            s.streamSeq = frame.id;
-            setStream({ state: 'open', lastSequence: s.streamSeq, message: `收到事件 #${frame.id}` });
-          }
-          const type = frame.data?.type || frame.event;
-          if (type && /^task\.(completed|partial|failed|cancelled|needs_input|recoverable)$/.test(type)) {
-            refreshSnapshot(taskId);
-          }
-        },
       });
-      aborted = result.aborted;
-      if (!aborted) {
-        // 服务端主动关闭（60s 无新事件或任务结束）：先核对快照再决定是否续订。
-        s.streamSeq = result.lastSequence ?? s.streamSeq;
-      }
+      failures = 0;
     } catch (err) {
-      if (err?.name === 'AbortError' || controller.signal.aborted) {
-        aborted = true;
-      } else if (isUnauthorizedError(err)) {
-        setStream({ state: 'error', message: '登录状态失效，事件流已停止。' });
+      if (err?.name === 'AbortError' || controller.signal.aborted) break;
+      if (isUnauthorizedError(err)) {
+        setStream({ state: 'error', message: '登录状态失效，事件读取已停止。' });
         s.status = 'unauthorized';
         sync();
         return;
-      } else {
-        setStream({ state: 'error', message: `事件流异常：${err?.message || err}` });
+      }
+      failures += 1;
+      if (failures > MAX_RECONNECTS) {
+        setStream({
+          state: 'error',
+          message: '事件读取连续失败，已停止；可点击「重新连接事件流」继续，服务端任务未取消。',
+        });
+        return;
+      }
+      const delay = Math.min(1000 * 2 ** Math.min(failures, 4), 15000);
+      setStream({
+        state: 'reconnecting',
+        lastSequence: s.streamSeq,
+        message: `第 ${failures} 次失败：${err?.message || err}；${delay / 1000}s 后重试。`,
+      });
+      await pause(delay, controller.signal);
+      continue;
+    }
+
+    if (batch?.status === 'queued') kickTask(taskId);
+    // 无服务器平台单次调用有上限：跑满被掐断后任务仍是 running，
+    // 租约过期需要有人再触发一次才能从检查点续跑。
+    if (batch?.status === 'running') kickTask(taskId, KICK_RESUME_INTERVAL);
+    const items = Array.isArray(batch?.items) ? batch.items : [];
+    for (const item of items) {
+      taskStream?.pushEvent({ id: item.sequence, event: item.type, data: item });
+      if (item.sequence !== null && item.sequence !== undefined) s.streamSeq = item.sequence;
+      if (item.type && /^task\.(completed|partial|failed|cancelled|needs_input|recoverable)$/.test(item.type)) {
+        void refreshSnapshot(taskId);
       }
     }
-
-    if (controller.signal.aborted || aborted) {
-      setStream({ state: 'aborted', message: '已断开本地事件流；服务端任务继续执行，可随时重新连接。' });
-      return;
+    if (items.length) {
+      setStream({ state: 'open', lastSequence: s.streamSeq, message: `收到 ${items.length} 条事件（#${s.streamSeq}）。` });
+    } else {
+      setStream({
+        state: 'open',
+        lastSequence: s.streamSeq,
+        message: `暂无新事件（任务 ${batch?.status || '进行中'}）。`,
+      });
     }
 
-    const snapshot = await refreshSnapshot(taskId);
-    if (snapshot && isTerminal(snapshot.status)) {
-      setStream({ state: 'closed', message: '任务已结束，事件流已关闭。' });
+    if (!items.length && batch?.terminal) {
+      await refreshSnapshot(taskId);
+      setStream({ state: 'closed', message: '任务已结束，事件读取已停止。' });
       return;
     }
-
-    attempt += 1;
-    const delay = Math.min(1000 * 2 ** Math.min(attempt, 4), 15000);
-    setStream({ state: 'reconnecting', lastSequence: s.streamSeq, message: `${delay / 1000}s 后自动续订（后台任务未取消）。` });
-    await new Promise((resolve) => {
-      s.reconnectTimer = setTimeout(resolve, delay);
-    });
-    s.reconnectTimer = null;
-    if (controller.signal.aborted) return;
+    await pause(items.length ? 600 : 2000, controller.signal);
   }
-  setStream({ state: 'error', message: '重连次数已达上限；可点击「重新连接事件流」继续，服务端任务未取消。' });
+  setStream({
+    state: 'aborted',
+    message: '已断开本地事件读取；服务端任务继续执行，可随时重新连接。',
+  });
 }
 
 // ── 数据加载 ─────────────────────────────────────────────────
@@ -878,6 +914,27 @@ function baseTaskPayload(kind) {
   };
 }
 
+// 无服务器部署（Vercel 函数 + Postgres）没有常驻 worker：
+// 任务受理后必须由客户端触发一次「执行」，否则永远停在 queued。
+// 这里做轻量去重（同一任务 15 秒内不重复触发），服务端租约兜底并发。
+const KICK_MIN_INTERVAL = 15000;
+function kickTask(taskId) {
+  if (!taskId) return;
+  const now = Date.now();
+  const last = s.kickAt?.[taskId] || 0;
+  if (now - last < KICK_MIN_INTERVAL) return;
+  s.kickAt = { ...(s.kickAt || {}), [taskId]: now };
+  setStream({ state: 'running', message: '已触发执行，等待服务端返回进度…' });
+  runTask(taskId)
+    .then(() => {
+      refreshSnapshot(taskId);
+    })
+    .catch((err) => {
+      if (isUnauthorizedError(err)) return;
+      setStream({ state: 'error', message: `触发执行失败：${err?.message || err}；稍后会自动重试。` });
+    });
+}
+
 async function startReview() {
   const versionId = currentVersionId();
   if (!s.project?.id || !versionId) {
@@ -918,6 +975,7 @@ async function startReview() {
     setStream({ state: 'connecting', message: '诊断任务已受理，正在连接事件流…' });
     taskStream?.setTask({ id: accepted.task_id, status: accepted.status || 'queued', kind: 'review', state_revision: accepted.state_revision, attempt_no: 1 });
     runStream(accepted.task_id);
+    kickTask(accepted.task_id);
     await refreshSnapshot(accepted.task_id);
     sync();
   } catch (err) {
@@ -981,6 +1039,7 @@ async function startRevision(findingIds, note = '') {
     setStream({ state: 'connecting', message: '修改建议任务已受理，正在连接事件流…' });
     taskStream?.setTask({ id: accepted.task_id, status: accepted.status || 'queued', kind: 'revision', state_revision: accepted.state_revision, attempt_no: 1 });
     runStream(accepted.task_id);
+    kickTask(accepted.task_id);
     await refreshSnapshot(accepted.task_id);
     sync();
   } catch (err) {
@@ -1222,6 +1281,7 @@ async function handleRetry() {
     saveState();
     sync();
     runStream(accepted.task_id);
+    kickTask(accepted.task_id);
     await refreshSnapshot(accepted.task_id);
     showToast(`已重试，新尝试编号 ${accepted.attempt_no ?? ''}`.trim(), 'info');
   } catch (err) {
@@ -1798,6 +1858,7 @@ async function ensureNoteTable(force = false) {
     s.note.tableError = err?.message || '读取文档表格失败';
   } finally {
     s.note.tableLoading = false;
+    noteSignature = '';
     syncNote();
   }
 }
@@ -1831,6 +1892,9 @@ function renderNoteImpl() {
     s.note.values.xColumn,
     s.note.values.yColumns,
   ].join('|');
+  // 只要宿主节点被换过（步骤重渲染）或不在文档里，就必须重建，否则会留下
+  // 「先打开一个项目」这类过期提示。
+  if (!document.contains(els.note)) noteSignature = '';
   if (signature === noteSignature && els.note.childElementCount) return;
   noteSignature = signature;
   els.note.replaceChildren(

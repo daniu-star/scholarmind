@@ -8,12 +8,18 @@
     },
     "api/platform-status.js": {
       "maxDuration": 10
+    },
+    "api/py.py": {
+      "maxDuration": 300,
+      "memory": 1024,
+      "includeFiles": "src/backend/**/*.py",
+      "excludeFiles": "{.env,.env.*,.hf_token,.mcp.json,*.md,*.log,*.db,*.png,*.pdf,*.zip,\u6570\u636e\u5e93/**,.mypy_cache/**,.pytest_cache/**,.ruff_cache/**,tmp/**,logs/**,dist/**,.trae/**,.claude/**,.codex/**,.agents/**,.playwright-mcp/**,pytest-of-*/**}"
     }
   },
   "rewrites": [
     {
-      "source": "/api/((?!platform-status|send-email|send-team-invite).*)",
-      "destination": "https://70881552995c4d.app.lhr.life/api/$1"
+      "source": "/api/:path((?!platform-status$|py$|proxy$|send-email$|send-team-invite$).*)",
+      "destination": "/api/py?__p=:path"
     },
     {
       "source": "/((?!api/|ws/).*)",

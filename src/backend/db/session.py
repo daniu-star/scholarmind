@@ -56,6 +56,7 @@ def create_async_engine_from_url(url: str | None = None) -> AsyncEngine:
         def _on_connect(dbapi_connection, _):
             cursor = dbapi_connection.cursor()
             cursor.execute("PRAGMA journal_mode=WAL")
+            cursor.execute("PRAGMA busy_timeout=30000")
             cursor.execute("PRAGMA foreign_keys=ON")
             cursor.close()
 

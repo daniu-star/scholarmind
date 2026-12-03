@@ -15,6 +15,7 @@ from ..db.session import (
     init_db,
 )
 from ..services.entitlement_service import EntitlementError, EntitlementService
+from ..services import email_service
 from ..models.orm import VerificationCode
 
 
@@ -236,3 +237,116 @@ async def test_loopback_development_code_login_is_immediate(account_client, monk
     )
     assert login.status_code == 200, login.text
     assert login.json()["access_token"]
+
+def _patch_email_settings(monkeypatch, **values):
+    """同时命中 src.backend.* 与 backend.* 两套模块实例（仓库里两者都存在）。"""
+    import importlib
+
+    seen = 0
+    for name in ("src.backend.services.email_service", "backend.services.email_service"):
+        try:
+            module = importlib.import_module(name)
+        except Exception:  # pragma: no cover - 另一套命名空间不存在时跳过
+            continue
+        for key, value in values.items():
+            monkeypatch.setattr(module.settings, key, value)
+        seen += 1
+    assert seen >= 1
+
+
+def _patch_tcp_reachable(monkeypatch, ok: bool):
+    import importlib
+
+    for name in ("src.backend.services.email_service", "backend.services.email_service"):
+        try:
+            module = importlib.import_module(name)
+        except Exception:  # pragma: no cover
+            continue
+        monkeypatch.setattr(module, "_tcp_reachable", lambda host, port, timeout=1.5: ok)
+
+
+@pytest.mark.asyncio
+async def test_email_capability_reports_missing_channel(account_client, monkeypatch):
+    _patch_email_settings(monkeypatch, SMTP_USER="", SMTP_PASSWORD="", RESEND_API_KEY="")
+
+    response = await account_client.get("/api/v1/auth/email-capability")
+
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["available"] is False
+    assert payload["smtp"] is False and payload["resend"] is False
+    assert "未配置发信通道" in payload["hint"]
+
+
+@pytest.mark.asyncio
+async def test_send_code_refuses_when_no_channel_configured(account_client, monkeypatch):
+    """没有发信通道时直接拒绝，不要先建码再等 5 秒超时。"""
+    _patch_email_settings(monkeypatch, SMTP_USER="", SMTP_PASSWORD="", RESEND_API_KEY="")
+    monkeypatch.setattr(
+        "src.backend.routers.auth._is_local_development_request", lambda request: False
+    )
+
+    async def must_not_send(code: str, target: str) -> None:
+        raise AssertionError("未配置发信通道时不应尝试投递")
+
+    monkeypatch.setattr("src.backend.routers.auth.send_code_background", must_not_send)
+
+    response = await account_client.post(
+        "/api/v1/auth/send-code",
+        json={"target": "no-channel@example.com", "purpose": "login"},
+    )
+
+    assert response.status_code == 503, response.text
+    assert "未配置发信通道" in response.text
+    async with account_client.session_factory() as db:  # type: ignore[attr-defined]
+        count = await db.scalar(
+            select(func.count(VerificationCode.id)).where(
+                VerificationCode.target == "no-channel@example.com"
+            )
+        )
+    assert count == 0
+
+
+@pytest.mark.asyncio
+async def test_send_code_still_reaches_delivery_when_channel_configured(account_client, monkeypatch):
+    _patch_email_settings(
+        monkeypatch, SMTP_USER="sender@example.com", SMTP_PASSWORD="app-password", RESEND_API_KEY=""
+    )
+    _patch_tcp_reachable(monkeypatch, True)
+    monkeypatch.setattr(
+        "src.backend.routers.auth._is_local_development_request", lambda request: False
+    )
+
+    async def fail_delivery(code: str, target: str) -> None:
+        raise email_service.EmailSendError("smtp down")
+
+    monkeypatch.setattr("src.backend.routers.auth.send_code_background", fail_delivery)
+
+    capability = await account_client.get("/api/v1/auth/email-capability")
+    assert capability.json()["available"] is True
+
+    response = await account_client.post(
+        "/api/v1/auth/send-code",
+        json={"target": "has-channel@example.com", "purpose": "login"},
+    )
+
+    assert response.status_code == 503, response.text
+    assert "未配置发信通道" not in response.text
+    assert "暂时无法发送" in response.text
+
+@pytest.mark.asyncio
+async def test_email_capability_reports_unreachable_smtp(account_client, monkeypatch):
+    """账号配了但端口连不上时，也要如实返回不可用（前端据此隐藏入口）。"""
+    _patch_email_settings(
+        monkeypatch, SMTP_USER="sender@example.com", SMTP_PASSWORD="app-password", RESEND_API_KEY=""
+    )
+    _patch_tcp_reachable(monkeypatch, False)
+
+    response = await account_client.get("/api/v1/auth/email-capability")
+
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["smtp"] is True
+    assert payload["smtp_reachable"] is False
+    assert payload["available"] is False
+    assert "不可达" in payload["hint"]

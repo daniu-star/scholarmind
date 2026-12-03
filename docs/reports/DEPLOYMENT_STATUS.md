@@ -341,3 +341,104 @@ Markdown 管道表与 CSV 块，于是数据笺对 docx 论文永远回 `NOTE_NO
 处置：先用 `scholarmind2` 顶上恢复可用，待旧会话过期（约 15 分钟）后切回 `scholarmind`，
 再 `point_backend.py --prebuilt` + `vc deploy --prebuilt --prod --yes`（约 14 秒）。
 结论：**换固定子域名必须重新部署**，所以固定子域的稳定性值得守住；命名隧道（Cloudflare）在本机被代理阻断，暂不可用。
+
+## 11. 2026-12-02 免费云托管（Render）尝试与结论
+
+用户要求「自行把后端拉起来，把配置文件里的 key 填进去」。本轮按 Render 免费档执行，
+最终**被 Render 的实名信用卡校验拦住**，服务未创建；生产仍跑在本机常驻方案上（§9）。
+
+### 11.1 实际执行到哪一步
+
+| 步骤 | 结果 |
+| --- | --- |
+| HF Space（docker） | 403/402：`hosting Gradio and Docker Spaces on free cpu-basic requires a PRO subscription` |
+| Render Blueprint（`render.yaml`） | 弹「Add Card / 需信用卡验证（$1 临时授权）」，无法继续 |
+| Render New Web Service（绕过 Blueprint） | 表单全部填好、选中 `$0/month Free`，点 Deploy 仍弹同一张 Add Card 模态 |
+| 环境变量批量导入 | 成功：`Add from .env` 文本框一次性导入 16 条（见下表） |
+| Koyeb / Zeabur / Fly / Railway | Koyeb 需重新登录；Zeabur 公告 2026-12-31 停止运营；Fly 需绑卡；Railway 试用已过期 |
+| 生产健康 | `platform-status` ok，`backend_origin=https://da6bcd3965b7be.app.lhr.life`，WSL 四单元 active |
+
+### 11.2 已填入 Render 的环境变量（值未落盘）
+
+`ENVIRONMENT=production`、`DEBUG=false`、`DATABASE_URL=sqlite+aiosqlite:////data/scholarmind.db`、
+`DATA_DIR=/data`、`UPLOAD_DIR=/data/uploads`、`CHARTS_DIR=/data/charts`、
+`CONVERSATIONS_DIR=/data/conversations`、`SKILLS_DIR=/data/skills`、
+`DISABLE_VECTOR_PREWARM=true`、`RESEARCH_ENABLED=true`、
+`CORS_ORIGINS=["https://www.quannengyanjiu.cn","https://quannengyanjiu.cn"]`、
+`HF_DATA_REPO=123chenjunliang/scholarmind-data`、`DEEPSEEK_API_KEY`（取自 `src/backend/.env`）、
+`HF_TOKEN`（取自 `C:/smapp/.hf_token`）、`JWT_SECRET_KEY`（本地生成 48 字符）。
+服务名 `scholarmind-api`、分支 `main`、Docker、Free 计划、区域 Oregon。
+
+**密钥处理**：上述值只存在于浏览器表单与进程内存，临时文件 `tmp/render_env.txt`、`tmp/jwt.txt`
+及生成的内联脚本用完即删（`git status` 已确认无残留）；未写入任何仓库文件。
+
+### 11.3 模型 key 自检
+
+用 `src/backend/.env` 的 `DEEPSEEK_API_KEY` 直连 `DEEPSEEK_BASE_URL` 的 `/chat/completions`：
+`key_status=OK model=deepseek-v4-flash`（key 有效，额度可调用）。因此只要托管平台能创建服务，
+把同一条 key 填进环境变量即可运行。
+
+### 11.4 要继续走免费云托管，需要的最小人工动作
+
+1. 在 Render 完成一次信用卡实名验证（$1 临时授权，不扣费）——之后再点 Deploy 即可，
+   环境变量表已在 §11.2，可一键 `Add from .env` 粘贴。
+2. 或提供任意一家已绑卡的平台账号（Fly/Koyeb/Railway 任一），我将用同一份 `Dockerfile` +
+   §11.2 变量直接部署。
+3. 若都不做：本机常驻方案（§9）继续可用，但受「机器开机 + 家宽上行」约束，
+   上传吞吐仍是 4–50 KB/s（见 `PRODUCTION_FLOW_AUDIT_2026-11-30.md` §9）。
+
+### 11.5 结论
+
+免费档里 **Render 是唯一与我们 `render.yaml` 完全对齐的平台，但它的免费 Web Service 仍要求
+绑定信用卡做身份验证**；HF Docker Space 要 PRO；Zeabur 即将停服；Railway 试用过期。
+所以「零成本零绑卡」的托管路径目前不存在，要么绑卡（$0 用量）、要么付一台轻量云/香港 VPS，
+要么继续本机常驻。
+
+## 13. 2026-12-03 方案 B：改用 Vercel Python 函数 + Neon Postgres（已上线）
+
+目标：不再依赖本机常驻进程与 ngrok 隧道，前端、后端、数据库全部托管。
+
+### 13.1 拓扑
+
+| 层 | 位置 | 说明 |
+| --- | --- | --- |
+| 前端 | Vercel 静态产物 | `npm run build:frontend`，`/assets/index-*.js` |
+| 后端 | Vercel Python 函数 `api/py.py` | ASGI 入口，把 `/api/py?__p=v1/x` 还原成 `/api/v1/x`，`maxDuration=300`、`memory=1024` |
+| 数据库 | Neon Postgres 18（AWS us-east-2） | `DATABASE_URL` 用直连主机 + `?ssl=require`；迁移由 `alembic upgrade head` 在部署时执行 |
+| 路由 | `vercel.json` rewrites | `/api/:path`（除 `platform-status|py|proxy|send-email|send-team-invite`）→ `/api/py?__p=:path` |
+
+### 13.2 无服务器适配（代码）
+
+- `SERVERLESS_MODE=true`：不启动 dispatcher、不把任务入队、冷启动不跑迁移（`config.py`、`app.py`、`core/events.py`、`routers/research.py`）。
+- `POST /api/v1/research/tasks/{id}/run`：客户端触发的同步执行；租约在无服务器模式下取 **240 s**（短于平台 300 s 上限），被平台掐断后下一次调用可接管并从检查点续跑。
+- 前端 `kickTask()`：任务 `queued` 时 15 s 一次、`running` 时 60 s 一次触发 `/run`；`event-batch` 短轮询读进度（不再走 SSE 长连接）。
+- 只读文件系统：`core/logging_config.py` 的文件日志、`core/events.py` 的 `logs/` 创建、`config.ensure_dirs()` 全部改为失败降级；可写路径统一指向 `/tmp/sm*`。
+- 构建期：`requirements.txt` 精简为 58 行（`includeFiles` 仅 `src/backend/**/*.py`），`pyproject.toml`/`uv.lock` 进 `.vercelignore`，否则 Vercel 会按空依赖安装；函数体积 `api/py.func` ≈ 196 KB。
+
+### 13.3 生产验证（2026-12-03）
+
+| 项 | 结果 |
+| --- | --- |
+| `GET /api/v1/health` | 200，`version 3.0.0`、`llm_reachable true` |
+| `GET /api/platform-status` | 200 `{"status":"ok","backend":"ok","database":true,"backend_origin":""}` |
+| 登录 | `POST /api/v1/auth/login` 200（1.0 s），JWT `sub=2` |
+| 上传 2.9 MB docx | 201，解析 `complete`、25592 码点 |
+| 诊断 | `POST /tasks` 202 → `POST /tasks/{id}/run` 执行；首轮跑到平台上限被掐断，重启后续跑至 **141/141 块**、**133 条诊断项** |
+| 预算 | 该论文实际用 130,838 tokens，超过默认 100,000 → 任务判 `partial`；已在 Vercel 把 `RESEARCH_MAX_TOKENS_PER_TASK` 提到 200000、`RESEARCH_TASK_TIMEOUT_SECONDS` 提到 2400 |
+| 数据笺 | `POST /data-notes` 200；UI 识别 5 张表，选分类轴表得到 2 行 + 2 条墨线 + 摘要/值域/清洗策略 |
+| 导出 | `POST /exports` 200，`validation.format=md`、`report_finding_count=133`；`GET /artifacts/{id}/download` 连续 3 次 200、108,571 B |
+| 浏览器八阶 | 登录 → 项目列表 → 打开项目（132/133 条诊断项恢复）→ 数据笺渲染全部通过，控制台 0 错误 |
+
+### 13.4 本轮修掉的真实缺陷
+
+1. `VITE_API_BASE` 仍指向 `https://api.quannengyanjiu.cn`（已废弃域名）→ 打包后所有 `api.*` 请求打到不存在的域，表现为「登录失败：网络连接失败」，而裸 `fetch` 正常。已删除该环境变量并改为同源。
+2. `api/platform-status.js` 仍把 `backend_origin` 报成 ngrok 域名 → 前端上传会先直连死隧道。已改为同源（空字符串），并用请求头还原 `readyz` 的绝对地址。
+3. 失败重投时租约 1200 s 远长于平台 300 s 上限 → 被掐断后 20 分钟内无执行器能接管。已按无服务器模式降到 240 s。
+4. `.claude/skills/*` 在仓库里是 reparse 文件，Vercel 解包时 `ENOENT readlink` 直接让部署失败；已从仓库移除（Agent 工具目录不属于运行时代码）。
+
+### 13.5 仍未解决
+
+- 上传与中间产物在 `/tmp`：不同实例不共享，跨实例续跑时 `_chunks` 会话可能找不到；导出产物已落库（下载三次均 200），但分片会话仍是单实例假设。
+- 单次调用 300 s 上限：大论文需要 2–3 次续跑，用户会看到约 5–8 分钟；期间任务显示 `running`。
+- 免费档冷启动 2–5 s；Neon 空闲后首个连接约 1 s。
+- 数据库无自动备份；`send-code` 依赖 SMTP 仍建议配 Resend。

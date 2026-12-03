@@ -4,9 +4,7 @@
 # ═══════════════════════════════════════════════════════════════
 
 # Python 后端（由 Railway Dockerfile 部署）
-src/
 .venv/
-requirements*.txt
 
 # 数据文件
 data/
@@ -64,3 +62,40 @@ logs/
 
 # 备份
 recovery_backups/
+
+# 非构建资产（本地语料、缓存、测试残留）
+数据库/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+pytest-of-*/
+pytest-*/*
+smdeploy_runtime/
+screenshots/
+logs/
+dist/
+.prototypes/
+cnki-downloader/
+*.db
+*.db-shm
+*.db-wal
+*.png
+skills/
+prototypes/
+
+# 智能体工具目录（含指向仓库外的符号链接，Vercel 读取时会 ENOENT）
+.claude
+**/.claude/**
+.agents/
+.codex/
+.trae/
+.playwright-mcp/
+.mcp.json
+
+.env.local
+
+.hf_token
+
+package-lock.json
+
+pyproject.toml
