@@ -193,15 +193,17 @@ async def register_user(
         _t(
             "INSERT INTO user_quotas (user_id, tokens_used, tokens_limit, plan, "
             "free_chats_used, free_chat_limit, generation_credits, "
-            "shared_pipeline_credits, external_review_expires_at, model_tier, created_at, updated_at) "
-            "VALUES (:uid, 0, :limit, 'free', 0, :chat_limit, 0, :pipeline_credits, "
-            ":trial_until, 'flash', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+            "shared_pipeline_credits, trial_generation_credits, trial_revision_credits, "
+            "external_review_expires_at, model_tier, created_at, updated_at) "
+            "VALUES (:uid, 0, :limit, 'free', 0, :chat_limit, 0, 0, :trial_generation, "
+            ":pipeline_credits, :trial_until, 'flash', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
         ),
         {
             "uid": user_id,
             "limit": settings.FREE_TIER_TOKEN_LIMIT,
             "chat_limit": settings.FREE_CHAT_LIMIT,
             "pipeline_credits": settings.FREE_TRIAL_PIPELINE_CREDITS,
+            "trial_generation": settings.FREE_TRIAL_GENERATION_CREDITS,
             "trial_until": _trial_until(),
         },
     )
@@ -381,15 +383,17 @@ async def verify_code_and_login(
             _t(
                 "INSERT INTO user_quotas (user_id, tokens_used, tokens_limit, plan, "
                 "free_chats_used, free_chat_limit, generation_credits, "
-                "shared_pipeline_credits, external_review_expires_at, model_tier, created_at, updated_at) "
-                "VALUES (:uid, 0, :limit, 'free', 0, :chat_limit, 0, :pipeline_credits, "
-                ":trial_until, 'flash', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+                "shared_pipeline_credits, trial_generation_credits, trial_revision_credits, "
+                "external_review_expires_at, model_tier, created_at, updated_at) "
+                "VALUES (:uid, 0, :limit, 'free', 0, :chat_limit, 0, 0, :trial_generation, "
+                ":pipeline_credits, :trial_until, 'flash', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
             ),
             {
                 "uid": uid,
                 "limit": settings.FREE_TIER_TOKEN_LIMIT,
                 "chat_limit": settings.FREE_CHAT_LIMIT,
                 "pipeline_credits": settings.FREE_TRIAL_PIPELINE_CREDITS,
+                "trial_generation": settings.FREE_TRIAL_GENERATION_CREDITS,
                 "trial_until": _trial_until(),
             },
         )

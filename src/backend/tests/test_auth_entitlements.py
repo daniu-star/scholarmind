@@ -60,7 +60,8 @@ async def _expire_trial(client: AsyncClient, user_id: int) -> None:
         await db.execute(
             text(
                 "UPDATE user_quotas SET external_review_expires_at = NULL, "
-                "shared_pipeline_credits = 0 WHERE user_id = :uid"
+                "shared_pipeline_credits = 0, trial_generation_credits = 0, "
+                "trial_revision_credits = 0 WHERE user_id = :uid"
             ),
             {"uid": user_id},
         )
@@ -72,16 +73,18 @@ async def test_phone_register_login_and_initial_20_free_chats(account_client):
     registered = await _register(account_client, "138 0013 8000")
     assert registered["user"]["phone"] == "+86138****00"
     assert registered["entitlements"]["free_chats_remaining"] == 20
-    # 注册即给一次完整体验：7 天内全文诊断与修改建议可用；试用额度同时
-    # 覆盖生成（共享额度只有 3 次，用完即回落到付费墙）。
+    # 注册即给一次完整体验：7 天内全文诊断可用，另给 3 次「采纳修改」额度。
+    # 生成/写作不在试用范围内（FREE_TRIAL_GENERATION_CREDITS 默认 0）。
     access = registered["entitlements"]["pipeline_access"]
     assert access == {
-        "generation": True,
+        "generation": False,
         "external_review": True,
         "modification": True,
     }
     assert registered["entitlements"]["external_review_active"] is True
-    assert registered["entitlements"]["shared_pipeline_credits"] == 3
+    assert registered["entitlements"]["trial_revision_credits"] == settings.FREE_TRIAL_PIPELINE_CREDITS
+    assert registered["entitlements"]["trial_generation_credits"] == 0
+    assert registered["entitlements"]["shared_pipeline_credits"] == 0
 
     login = await account_client.post(
         "/api/v1/auth/login",
@@ -128,11 +131,35 @@ async def test_free_chat_quota_is_atomic_and_stops_at_20(account_client):
 
 
 @pytest.mark.asyncio
+async def test_trial_credit_covers_modification_but_not_generation(account_client):
+    """试用额度只买「一次完整体验」：修改能用 3 次，生成立刻付费墙。"""
+    registered = await _register(account_client, "13700137000")
+    user_id = registered["user"]["id"]
+
+    async with account_client.session_factory() as db:  # type: ignore[attr-defined]
+        with pytest.raises(EntitlementError) as gen_error:
+            await EntitlementService.consume_pipeline(db, user_id, "generation")
+        assert gen_error.value.code == "PAYMENT_REQUIRED"
+
+        for remaining in (2, 1, 0):
+            usage = await EntitlementService.consume_pipeline(db, user_id, "modification")
+            assert usage["consumed"] == "trial_revision_credit"
+            snapshot = await EntitlementService.get_snapshot(db, user_id)
+            assert snapshot["trial_revision_credits"] == remaining
+
+        with pytest.raises(EntitlementError) as mod_error:
+            await EntitlementService.consume_pipeline(db, user_id, "modification")
+        assert mod_error.value.code == "PAYMENT_REQUIRED"
+
+
+@pytest.mark.asyncio
 async def test_new_user_trial_grants_one_full_experience_then_expires(account_client):
     registered = await _register(account_client, "13900139000")
     entitlements = registered["entitlements"]
     assert entitlements["external_review_active"] is True
-    assert entitlements["shared_pipeline_credits"] == settings.FREE_TRIAL_PIPELINE_CREDITS
+    assert entitlements["trial_revision_credits"] == settings.FREE_TRIAL_PIPELINE_CREDITS
+    assert entitlements["shared_pipeline_credits"] == 0
+    assert entitlements["pipeline_access"]["generation"] is False
     assert entitlements["membership_active"] is False
 
     expires = datetime.fromisoformat(entitlements["external_review_expires_at"]).replace(

@@ -563,14 +563,17 @@ chunk 1/8 200 14402ms   chunk 2/8 200 11708ms …
   - 生产浏览器实测：新建项目 → 点「归档」→ 弹窗文案「归档这个项目？… 文档、诊断记录与导出成果都保留，不会删除」→ 确认后该项目从列表消失、其余项目不变、`pageerror` 0。
   - 该账号此前遗留的 3 个「权益提示验收」与 2 个「归档验收」测试项目均已归档，用户列表恢复干净。
 
-### 16.5 新注册用户走不到核心流程（P0 产品决策待定）
+### 16.5 新注册用户走不到核心流程（P0，已按「一次完整体验」落地）
 
 - 复现（现注册免费账号 `chk…@example.com`，`plan=free`）：上传 Markdown 201 → `POST /research/tasks {kind:"review"}` 返回 **402** `PAYMENT_REQUIRED`「专家修订论文需要论文进阶包或月度会员。」，`details={"capability":"external_review","entitlement_code":"PAYMENT_REQUIRED"}`。
 - 代码依据：`src/backend/services/entitlement_service.py:104-118` 的 `external_active = membership_active or _active(quota.external_review_expires_at)`；新用户 `membership_expires_at` 与 `external_review_expires_at` 均为空、`generation_credits=0`、`shared_pipeline_credits=0` → `pipeline_access` 三项全 false。`src/backend/research/capabilities.py:482` 据此把 `task.review` / `task.draft_from_outline` / `task.revision` 标 `unauthorized`。
 - 影响：免费额度只覆盖 20 次对话（`FREE_CHAT_LIMIT`），**产品最核心的「上传论文 → 全文诊断 → 采纳修改 → 导出」四步一步都跑不了**；新用户注册后先看到「全文诊断需要会员权益」，没有任何试用路径，转化前就流失。
 - 已做的止血（不改商业策略）：研究页在权益拦截时给出「查看套餐」按钮（§16.1）；能力面板如实说明「当前会员权益不包含该任务类型」；错误码语义正确（402 + `entitlement_code`），不是 bug。
 - 决策与落地（用户 2026-12-03 选 A：给新用户一次完整体验）：
-  - `src/backend/config.py` 新增 `FREE_TRIAL_DAYS: int = 7`、`FREE_TRIAL_PIPELINE_CREDITS: int = 3`（都可配；`FREE_TRIAL_DAYS=0` 即关闭试用）。
-  - 注册时（`auth_service.register_user` 与验证码自动注册两条路径、`entitlement_service.ensure_quota` 兜底路径）初始化配额写入 `external_review_expires_at = now + FREE_TRIAL_DAYS` 与 `shared_pipeline_credits = FREE_TRIAL_PIPELINE_CREDITS`，不动表结构（列本来就有）。
-  - 效果：新用户 7 天内可直接跑「上传 → 全文诊断 → 采纳修改」，`pipeline_access` 从三项全 false 变为三项全 true；试用额度同时覆盖生成，共享额度 3 次用完后回到付费墙；`membership_active` 仍为 false，不会误显示为会员。
-  - 测试：`test_new_user_trial_grants_one_full_experience_then_expires`（注册即有 external_review、到期日 6–7 天内；清零后 `/auth/me` 回报 false）；`test_phone_register_login_and_initial_20_free_chats` 更新为三项 true + 3 次共享额度；`test_all_three_quick_pipelines_reject_user_without_entitlement` 改为先清空试用再验证 402；支付类测试在授予商品前清零试用，保持额度断言从零基线开始。`test_auth_entitlements.py` 13 passed、`test_payment_products.py` 7 passed、`ruff` 全绿。
+  - `src/backend/config.py` 新增 `FREE_TRIAL_DAYS: int = 7`、`FREE_TRIAL_PIPELINE_CREDITS: int = 3`、`FREE_TRIAL_GENERATION_CREDITS: int = 0`（都可配；`FREE_TRIAL_DAYS=0` 即关闭试用）。
+  - 注册时（`auth_service.register_user` 与验证码自动注册两条路径、`entitlement_service.ensure_quota` 兜底路径）写入 `external_review_expires_at = now + FREE_TRIAL_DAYS`、`trial_revision_credits = FREE_TRIAL_PIPELINE_CREDITS`、`trial_generation_credits = FREE_TRIAL_GENERATION_CREDITS`、`shared_pipeline_credits = 0`。
+  - **额度按用途拆桶**（第二轮迁移）：`trial_revision_credits` 只覆盖「采纳修改」，`trial_generation_credits` 只覆盖「写作/大纲生成」，付费套餐的 `shared_pipeline_credits` 仍两类通用。这样「送一次完整体验」不会被拿去跑写作。
+  - 迁移 `src/backend/db/migrations/versions/m8_trial_credit_split.py`（`down_revision = "m7_user_devices"`）：`batch_alter_table` 增两列；存量 `plan='free' AND shared_pipeline_credits > 0` 的用户把额度搬进 `trial_revision_credits` 并把 `shared` 清零；`downgrade` 反向合并。生产走 `SERVERLESS_MODE`，Alembic 不执行，因此 `src/backend/core/events.py` 的 `_ensure_schema_columns` 增加 `ADD COLUMN IF NOT EXISTS` 与同一段幂等 `UPDATE` 兜底，冷启动即自动完成同样的迁移。
+  - 效果：新用户 7 天内可直接跑「上传 → 全文诊断 → 采纳修改（3 次）→ 导出」，`pipeline_access` 为 `{generation:false, external_review:true, modification:true}`；生成/写作在试用期内仍是付费墙；`membership_active` 仍为 false，不会误显示为会员。
+  - 测试：`test_new_user_trial_grants_one_full_experience_then_expires`（注册即有 external_review、到期日 6–7 天内；清零后 `/auth/me` 回报 false）；新增 `test_trial_credit_covers_modification_but_not_generation`（生成立刻 `PAYMENT_REQUIRED`，修改依次 3→2→1→0 后同样 402）；`test_phone_register_login_and_initial_20_free_chats` 更新为「修改可用、生成不可用 + 3 次修订额度」；`test_all_three_quick_pipelines_reject_user_without_entitlement` 先清空试用再验证 402；支付类测试在授予商品前清零三个桶。`test_auth_entitlements.py` 15 passed、`test_payment_products.py` 7 passed、`test_research/test_capabilities.py` 17 passed、`ruff` 全绿。
+  - 生产验证：新注册账号回包 `trial_revision_credits=3 / trial_generation_credits=0 / shared_pipeline_credits=0`、`pipeline_access={generation:false,external_review:true,modification:true}`；拆分前注册的 `trial-…@example.com` 经兜底迁移后从 `shared=3` 变为 `trial_revision=3`、`shared=0`，额度未被收回。

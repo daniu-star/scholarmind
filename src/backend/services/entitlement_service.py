@@ -13,6 +13,24 @@ from ..core.datetime_utils import as_utc
 
 PipelineCapability = Literal["generation", "external_review", "modification"]
 
+
+async def _decrement_credit(
+    db: AsyncSession, user_id: int, consumed_name: str, column, column_name: str
+) -> object | None:
+    """原子扣减一个额度桶；桶为空返回 None，成功返回 UPDATE 结果。"""
+    try:
+        result = await db.execute(
+            update(UserQuota)
+            .where(UserQuota.user_id == user_id, column > 0)
+            .values({column_name: column - 1})
+        )
+    except Exception as e:  # noqa: BLE001 - 统一转换为可读错误
+        raise EntitlementError(
+            "ENTITLEMENT_SERVICE_ERROR",
+            "配额服务暂时不可用，请稍后重试。",
+        ) from e
+    return result if result.rowcount == 1 else None
+
 PRODUCTS: dict[str, dict] = {
     "paper_once": {
         "id": "paper_once",
@@ -89,9 +107,10 @@ class EntitlementService:
                 _t(
                     "INSERT INTO user_quotas (user_id, tokens_used, tokens_limit, plan, "
                     "free_chats_used, free_chat_limit, generation_credits, "
-                    "shared_pipeline_credits, external_review_expires_at, model_tier, created_at, updated_at) "
-                    "VALUES (:uid, 0, :limit, 'free', 0, :chat_limit, 0, :pipeline_credits, "
-                    ":trial_until, 'flash', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+                    "shared_pipeline_credits, trial_generation_credits, trial_revision_credits, "
+                    "external_review_expires_at, model_tier, created_at, updated_at) "
+                    "VALUES (:uid, 0, :limit, 'free', 0, :chat_limit, 0, 0, :trial_generation, "
+                    ":pipeline_credits, :trial_until, 'flash', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
                     " ON CONFLICT (user_id) DO NOTHING"
                 ),
                 {
@@ -99,6 +118,7 @@ class EntitlementService:
                     "limit": settings.FREE_TIER_TOKEN_LIMIT,
                     "chat_limit": settings.FREE_CHAT_LIMIT,
                     "pipeline_credits": settings.FREE_TRIAL_PIPELINE_CREDITS,
+                    "trial_generation": settings.FREE_TRIAL_GENERATION_CREDITS,
                     "trial_until": _trial_until(),
                 },
             )
@@ -122,9 +142,13 @@ class EntitlementService:
         generation_access = (
             membership_active
             or quota.generation_credits > 0
+            or quota.trial_generation_credits > 0
             or quota.shared_pipeline_credits > 0
         )
-        modification_access = membership_active or quota.shared_pipeline_credits > 0
+        trial_revision = int(quota.trial_revision_credits or 0)
+        modification_access = (
+            membership_active or trial_revision > 0 or quota.shared_pipeline_credits > 0
+        )
         return {
             "plan": quota.plan,
             "free_chats_used": quota.free_chats_used,
@@ -132,7 +156,9 @@ class EntitlementService:
             "free_chats_remaining": remaining,
             "generation_credits": quota.generation_credits,
             "shared_pipeline_credits": quota.shared_pipeline_credits,
-            "modification_credits": quota.shared_pipeline_credits,
+            "trial_generation_credits": int(quota.trial_generation_credits or 0),
+            "trial_revision_credits": trial_revision,
+            "modification_credits": trial_revision + quota.shared_pipeline_credits,
             "external_review_active": external_active,
             "external_review_expires_at": (
                 quota.external_review_expires_at.isoformat()
@@ -227,23 +253,18 @@ class EntitlementService:
                 "专家修订论文需要论文进阶包或月度会员。",
             )
 
-        if capability == "generation":
-            try:
-                result = await db.execute(
-                    update(UserQuota)
-                    .where(
-                        UserQuota.user_id == user_id,
-                        UserQuota.generation_credits > 0,
-                    )
-                    .values(generation_credits=UserQuota.generation_credits - 1)
-                )
-            except Exception as e:
-                raise EntitlementError(
-                    "ENTITLEMENT_SERVICE_ERROR",
-                    "配额服务暂时不可用，请稍后重试。",
-                ) from e
-            if result.rowcount == 1:
-                return {"consumed": "generation_credit", "capability": capability}
+        # 试用额度与付费额度分开消费：试用只为「一次完整体验」买单，
+        # 不能被拿去跑写作/生成；付费套餐的额度两类任务都能用。
+        buckets = (
+            [("generation_credit", UserQuota.generation_credits, "generation_credits"),
+             ("trial_generation_credit", UserQuota.trial_generation_credits, "trial_generation_credits")]
+            if capability == "generation"
+            else [("trial_revision_credit", UserQuota.trial_revision_credits, "trial_revision_credits")]
+        )
+        for name, column, column_name in buckets:
+            result = await _decrement_credit(db, user_id, name, column, column_name)
+            if result is not None:
+                return {"consumed": name, "capability": capability}
 
         try:
             result = await db.execute(
@@ -274,6 +295,14 @@ class EntitlementService:
         consumed = reservation.get("consumed")
         if consumed == "generation_credit":
             values = {"generation_credits": UserQuota.generation_credits + 1}
+        elif consumed == "trial_generation_credit":
+            values = {
+                "trial_generation_credits": UserQuota.trial_generation_credits + 1
+            }
+        elif consumed == "trial_revision_credit":
+            values = {
+                "trial_revision_credits": UserQuota.trial_revision_credits + 1
+            }
         elif consumed == "shared_pipeline_credit":
             values = {
                 "shared_pipeline_credits": UserQuota.shared_pipeline_credits + 1

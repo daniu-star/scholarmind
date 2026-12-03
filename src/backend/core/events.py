@@ -33,6 +33,10 @@ async def _ensure_schema_columns(engine) -> None:
         ("users", "email_verified", "BOOLEAN", "FALSE"),
         ("users", "failed_login_attempts", "INTEGER", "0"),
         ("users", "locked_until", "TIMESTAMP WITH TIME ZONE", None),
+        # 试用额度拆分（见 m8_trial_credit_split）：SERVERLESS_MODE 不跑 Alembic，
+        # 冷启动时用 ADD COLUMN IF NOT EXISTS 兜底，保证插入语句不会因缺列失败。
+        ("user_quotas", "trial_generation_credits", "INTEGER", "0"),
+        ("user_quotas", "trial_revision_credits", "INTEGER", "0"),
     ]
 
     try:
@@ -53,6 +57,20 @@ async def _ensure_schema_columns(engine) -> None:
                         logger.info(f"schema_auto_fix: added {table}.{col}")
                     except Exception:
                         pass  # 列已存在或其他非致命错误
+
+            # 试用额度搬家：拆分前免费档用户的试用额度记在 shared_pipeline_credits，
+            # 拆分后应落在 trial_revision_credits（幂等：搬完就把 shared 清零）。
+            try:
+                await conn.execute(sa_text(
+                    "UPDATE user_quotas "
+                    "SET trial_revision_credits = shared_pipeline_credits, "
+                    "    shared_pipeline_credits = 0 "
+                    "WHERE plan = 'free' AND shared_pipeline_credits > 0 "
+                    "  AND trial_revision_credits = 0"
+                ))
+                await conn.commit()
+            except Exception:
+                pass
 
             # 设备指纹+信任设备表（Alembic 未迁移时的兜底建表）
             # 兼容 SQLite 和 PostgreSQL：使用 IF NOT EXISTS + 通用数据类型

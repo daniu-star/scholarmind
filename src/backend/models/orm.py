@@ -228,6 +228,8 @@ class UserQuota(Base):
     free_chat_limit: Mapped[int] = mapped_column(Integer, default=20)
     generation_credits: Mapped[int] = mapped_column(Integer, default=0)
     shared_pipeline_credits: Mapped[int] = mapped_column(Integer, default=0)
+    trial_generation_credits: Mapped[int] = mapped_column(Integer, default=0)
+    trial_revision_credits: Mapped[int] = mapped_column(Integer, default=0)
     external_review_expires_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime, nullable=True
     )

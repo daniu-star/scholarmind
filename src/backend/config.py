@@ -328,6 +328,9 @@ class Settings(BaseSettings):
     # 让用户在“自己的论文”上看到价值，再决定是否购买。
     FREE_TRIAL_DAYS: int = 7
     FREE_TRIAL_PIPELINE_CREDITS: int = 3
+    # 试用额度按用途拆开：修改建议 credits 覆盖「采纳修改」，生成 credits 覆盖
+    # 「写作/大纲生成」。默认只给修改额度，避免试用被拿去跑写作。
+    FREE_TRIAL_GENERATION_CREDITS: int = 0
 
     # ── 微信支付 ──
     WECHAT_PAY_APP_ID: str = ""

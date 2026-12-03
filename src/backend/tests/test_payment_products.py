@@ -73,7 +73,8 @@ async def _expire_trial(client: AsyncClient, user_id: int) -> None:
         await db.execute(
             text(
                 "UPDATE user_quotas SET external_review_expires_at = NULL, "
-                "shared_pipeline_credits = 0 WHERE user_id = :uid"
+                "shared_pipeline_credits = 0, trial_generation_credits = 0, "
+                "trial_revision_credits = 0 WHERE user_id = :uid"
             ),
             {"uid": user_id},
         )
