@@ -8,12 +8,20 @@
     },
     "api/platform-status.js": {
       "maxDuration": 10
+    },
+    "api/py.py": {
+      "maxDuration": 300,
+      "memory": 1024,
+      "includeFiles": [
+        "src/backend/**/*.py",
+        "src/backend/**/*.json"
+      ]
     }
   },
   "rewrites": [
     {
-      "source": "/api/:path((?!platform-status$|proxy$|send-email$|send-team-invite$).*)",
-      "destination": "/api/proxy?__p=:path"
+      "source": "/api/:path((?!platform-status$|py$|proxy$|send-email$|send-team-invite$).*)",
+      "destination": "/api/py?__p=:path"
     },
     {
       "source": "/((?!api/|ws/).*)",

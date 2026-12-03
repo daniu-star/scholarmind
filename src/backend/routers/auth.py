@@ -170,12 +170,20 @@ async def _record_login_attempt(db, identifier: str, success: bool, reason: str 
     )
     params = {"id": identifier or "", "ok": success, "reason": reason}
     # 审计写不该让登录等待诊断任务的写锁：把本连接的 busy_timeout 临时压到 300ms。
-    lowered = False
+    # 仅 SQLite 有该 PRAGMA；PostgreSQL 上发 PRAGMA 会让事务进入 aborted 状态。
+    is_sqlite = False
     try:
-        await db.execute(_t("PRAGMA busy_timeout=300"))
-        lowered = True
-    except Exception:  # noqa: BLE001 - PRAGMA 失败不影响登录
-        pass
+        bind = db.get_bind()
+        is_sqlite = getattr(getattr(bind, "dialect", None), "name", "") == "sqlite"
+    except Exception:  # noqa: BLE001 - 方言探测失败按非 SQLite 处理
+        is_sqlite = False
+    lowered = False
+    if is_sqlite:
+        try:
+            await db.execute(_t("PRAGMA busy_timeout=300"))
+            lowered = True
+        except Exception:  # noqa: BLE001 - PRAGMA 失败不影响登录
+            pass
     try:
         for attempt in range(3):
             try:

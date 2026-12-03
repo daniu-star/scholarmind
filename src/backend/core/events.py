@@ -157,18 +157,22 @@ async def startup(app: FastAPI) -> None:
     app.state.llm_failure_reason = None
 
     # 开发环境：使用 Alembic 迁移（替代 Base.metadata.create_all）
-    try:
-        from alembic.config import Config as AlembicConfig
-        from alembic import command
+    # 服务器托管模式（Vercel 等）：表结构由部署时迁移，冷启动不再跑 Alembic。
+    if settings.SERVERLESS_MODE:
+        pass
+    else:
+        try:
+            from alembic.config import Config as AlembicConfig
+            from alembic import command
 
-        alembic_cfg = AlembicConfig(str(ALEMBIC_INI))
-        command.upgrade(alembic_cfg, "head")
-        logger.info("Alembic migration applied successfully")
-    except Exception as e:
-        logger.warning(f"Alembic migration failed, falling back to create_all: {e}")
-        from ..db.session import init_db
-        await init_db(engine)
-        logger.info("ORM tables created/verified (fallback)")
+            alembic_cfg = AlembicConfig(str(ALEMBIC_INI))
+            command.upgrade(alembic_cfg, "head")
+            logger.info("Alembic migration applied successfully")
+        except Exception as e:
+            logger.warning(f"Alembic migration failed, falling back to create_all: {e}")
+            from ..db.session import init_db
+            await init_db(engine)
+            logger.info("ORM tables created/verified (fallback)")
 
     # 自动修复缺失的数据库列（Alembic 不可用时，create_all 不会修改已有表）
     await _ensure_schema_columns(engine)

@@ -147,6 +147,8 @@ class Settings(BaseSettings):
     # /api/v1/health」，E2E 因健康检查 90s 超时误判为环境缺失。
     # 生产默认 False；RAG 首次真实调用仍会懒加载。
     DISABLE_VECTOR_PREWARM: bool = False
+    # 无服务器托管（Vercel 等）：任务由客户端触发 POST /tasks/{id}/run
+    SERVERLESS_MODE: bool = False
     # ── 研究域私有全文检索：可选的本地 embedding 后端（FR-05）──────────
     # 留空 = 纯词法检索（默认，诚实标注 degraded=True）。填写本机已缓存的
     # sentence-transformers 模型名（如 "BAAI/bge-small-zh-v1.5"）后，检索会在
@@ -419,8 +421,10 @@ class Settings(BaseSettings):
             Path(d).mkdir(parents=True, exist_ok=True)
         # 确保 DB_PATH 的父目录存在
         Path(self.DB_PATH).parent.mkdir(parents=True, exist_ok=True)
-        # 确保 ORM 数据库父目录存在
-        Path(self.DATABASE_URL.replace("sqlite+aiosqlite:///", "")).parent.mkdir(parents=True, exist_ok=True)
+        # 确保 ORM 数据库父目录存在（仅 SQLite 是本地文件；PostgreSQL 无需建目录）
+        if self.DATABASE_URL.lower().startswith("sqlite"):
+            db_path = self.DATABASE_URL.partition(":///")[2]
+            Path(db_path).expanduser().parent.mkdir(parents=True, exist_ok=True)
 
     def get_cors_origins(self) -> list:
         """获取 CORS 允许的来源列表
