@@ -490,3 +490,35 @@ chunk 1/8 200 14402ms   chunk 2/8 200 11708ms …
 
 - 换成别的网络环境（例如本机上行被封 SMTP）时，`smtp_reachable` 会变 false，前端会自动隐藏入口——这是有意的降级，不是缺陷。
 - 真正的兜底仍是换 HTTP 邮件 API（Resend 等），需要外部账号；当前 SMTP 465 可用，暂不引入。
+
+## 15. 不再把开发期信息暴露给用户（2026-12-03 晚）
+
+用户的原始反馈是「点进来显示后端服务未启动，请在终端执行」，这类信息不该出现在产品里。本轮按「用户看到的每一句都必须是产品语言」这条线做了全站排查，找到的根因不止一处。
+
+### 15.1 四类根因
+
+| 现象 | 根因 | 修法 |
+|------|------|------|
+| 整站提示「后端服务未启动」，登录直接失败 | `api.js` 允许把 `apiBase` 写成任意绝对地址并持久化；浏览器 localStorage 里留着已废弃的 `https://api.quannengyanjiu.cn`，于是所有请求都打到不存在的服务 | 新增 `sanitizeApiBase()`：只接受同源地址，其余一律回落空串（同源）；历史脏值自动失效，用户不需要清缓存 |
+| 探活失败弹「请在终端执行 uvicorn app:app --reload」 | `main.js` 把开发自测命令写进了产品 UI | 换成 `showBanner()/probe()` 循环：文案「服务连接中断，正在自动重试…」+「立即重试」，8 s 自动重试，恢复后自动收起 |
+| 研究/写作/计算页出现 `GET /tasks/{id}/findings`、`SSE`、`event-batch`、`Bearer`、`HTTP 500 · CODE` | 组件把接口路径和状态码当作说明文字 | 12 个文件统一改写成用户语言（如「任务在服务端执行，离开本页不会取消」），`ErrorState` 只在 5xx 时提示「把当前时间反馈给我们」 |
+| 顶部导航「智能体」进 404 | `AgentPage.js` 存在但 `router.js` 没注册 `agent` 路由 | 补 `pageLoaders['agent']` 与 `routes['agent']` |
+
+### 15.2 顺带修掉的两个真实缺陷
+
+1. **`#readiness` 恒 404，但资源其实加载成功。** 真因是 `ReadinessPage.js` 里写 `AGENTS.forEach(...)`，而 `utils/constants.js` 的 `AGENTS` 是**对象**（`{researcher: {...}}`）不是数组 → 渲染抛 `TypeError: c.forEach is not a function`。更糟的是 `router.js` 把渲染异常也当成 404 处理，于是「页面挂了」被显示成「地址不存在」。修法：改成 `Object.values(AGENTS).forEach(...)`；同时新增 `PageErrorPage`，渲染失败时显示「这个页面没能打开 / 重试 / 返回首页」，不再伪装 404。
+2. **能力面板把内部字段直接打印给用户。** `WorkspaceStates.js` 把 `cap.detail` 整个 `JSON.stringify` 拼进说明（会露出 `{"models":{...},"probe":"startup","llm_reachable":false}`），后端 `capabilities.py` 的模型探测失败文案也带着供应商名和「API」字样。修法：前端只展示 `reason` + 影响范围；后端把「探测超时」改述为「启动探测未在时限内返回，暂未确认模型可用；开始任务时会再次尝试，失败会明确告知原因。」
+
+### 15.3 验证（生产 `https://www.quannengyanjiu.cn`）
+
+- 全路由扫一遍（登录态、1440×900）：`landing / homepage / readiness / research / agent / writing / computational / pricing / about / settings` 全部渲染正常，`pageerror` 与 console error 均为 0。
+- 敏感词扫描（渲染后的可见文本）：`uvicorn / 终端 / npm run / 后端未启动 / 后端服务 / localhost / 127.0.0.1 / 请检查 / SSE / schema_version / Traceback / HTTP 5 / GET / / POST / / Bearer` —— 10 个页面命中数全为 0。
+- 构建产物扫描（`dist/assets/*.js` 共 18 个文件）：上述关键词命中数同样全为 0（仅 `schema_version` 作为请求体字段保留在代码里，不进 UI）。
+- 故障演练：`page.route` 掐断 `/api/v1/health` → banner 出现且文案正确；放开后 12 s 内自动消失。
+- 研究页实测：`.rw-workspace` 可见（`hidden=false`）、侧栏 322 px、8 步流程与诗笺正常、无 pageerror。
+
+### 15.4 仍未解决
+
+- 未登录且没有会员权益的新账号，研究页会显示「全文诊断任务 / 修改建议任务 / 大纲起草任务：无权限」。这是真实权益判断（`pipeline_access`），文案已改成「当前会员权益不包含该任务类型（未开通或已过期）」，但**文案背后的产品决策**（免费档能否跑完整流程）还没定，属于商业策略而非缺陷。
+- 移动端 390×844 下研究页侧栏仍占 334 px（近乎满屏），信息架构需要重排。
+- `#writing` 正文仅 200 余字符，编辑器与 Agent 面板的可用性尚未深测。

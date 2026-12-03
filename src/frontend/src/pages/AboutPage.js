@@ -59,7 +59,7 @@ export function AboutPage() {
       ...[
         { name: '免费版', price: '¥0', features: ['基础对话能力', '有限文献检索', 'Flash 快速模型', '单学科研究入口', '社区支持'], featured: false },
         { name: 'Pro 个人版', price: '¥39/月', features: ['无限对话次数', '全量文献检索', 'Pro 深度推理模型', '循环审稿打磨', '五大学科入口', '私有知识库'], featured: true },
-        { name: '企业版', price: '定制', features: ['团队协作空间', '私有化部署', '定制化 Agent', '专属客户支持', 'API 接口开放', 'SLA 服务保障'], featured: false },
+        { name: '企业版', price: '定制', features: ['团队协作空间', '私有化部署', '定制化 Agent', '专属客户支持', '系统对接与集成', 'SLA 服务保障'], featured: false },
       ].map(p =>
         createElement('div', { className: 'about-pricing-card' + (p.featured ? ' about-pricing-card--featured' : '') },
           p.featured ? createElement('span', { className: 'about-pricing-badge' }, '推荐') : null,

@@ -73,7 +73,7 @@ export function UnauthorizedState({ onLogin, message = '' } = {}) {
     createElement(
       'p',
       { className: 'rw-state-text' },
-      message || '研究域接口全部要求 Bearer Token。登录后本页会自动恢复最近一次的项目、文档与任务。'
+      message || '登录后即可继续：本页会自动回到你上次的项目、文档与任务。'
     )
   );
   wrap.appendChild(
@@ -180,10 +180,8 @@ export function CapabilityPanel({ capabilities = [], loading = false, error = nu
       line.appendChild(pill(meta.label, meta.tone));
       row.appendChild(line);
       if (cap.status !== 'ready') {
-        const rawDetail = cap.detail == null || cap.detail === ''
-          ? ''
-          : (typeof cap.detail === 'string' ? cap.detail : JSON.stringify(cap.detail));
-        const detail = [cap.reason, cap.granularity ? `粒度：${cap.granularity}` : '', rawDetail]
+        // 只展示面向用户的说明；原始 detail（内部字段名、模型列表、探测载荷）不进 UI。
+        const detail = [cap.reason, cap.granularity ? `影响范围：${cap.granularity}` : '']
           .filter(Boolean)
           .join(' · ');
         if (detail) row.appendChild(createElement('p', { className: 'rw-cap-reason' }, detail));

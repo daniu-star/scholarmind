@@ -124,21 +124,21 @@ export function SettingsPage() {
 
   grid.appendChild(leftCol);
 
-  // ========== 右栏：API + About ==========
+  // ========== 右栏：服务地址 + 关于 ==========
   const rightCol = createElement('div', {});
 
-  // API Base URL
+  // 服务地址（高级）：一般用户无需改动，留空即使用默认服务。
   const apiSection = createElement('div', { className: 'settings-section' },
-    createElement('label', { className: 'settings-label' }, 'API 基础地址'),
+    createElement('label', { className: 'settings-label' }, '服务地址（高级）'),
   );
   const apiInput = createElement('input', {
     type: 'text',
     className: 'form-input',
     value: state.settings.apiBase || '',
-    placeholder: '留空使用相对路径（推荐）',
+    placeholder: '留空即可',
   });
   const apiHint = createElement('p', { className: 'settings-hint' },
-    '一般无需修改；留空即使用官方服务。');
+    '一般无需修改；留空即使用默认服务。');
   const apiError = createElement('p', { className: 'settings-error' }, '');
   let apiDebounceTimer = null;
   apiInput.addEventListener('input', function(e) {

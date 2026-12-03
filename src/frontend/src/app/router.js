@@ -17,6 +17,24 @@ function NotFoundPage() {
   return page;
 }
 
+// 页面渲染出错时不能伪装成 404：404 意味着「地址不存在」，而地址是对的。
+function PageErrorPage(onRetry) {
+  const page = createElement('div', { className: 'page active page-error' });
+  const wrap = createElement('div', { className: 'not-found-wrap' });
+  wrap.innerHTML =
+    '<div class="page-error-icon">' + iconGraduationCap(56) + '</div>' +
+    '<p class="not-found-title">这个页面没能打开</p>' +
+    '<p class="not-found-desc">页面加载时出了点问题，已经记录下来。你可以重试，或先回到首页。</p>';
+  const retryBtn = createElement('button', { className: 'btn btn-primary not-found-btn' }, '重试');
+  retryBtn.addEventListener('click', () => { onRetry(); });
+  const homeBtn = createElement('button', { className: 'btn btn-outline not-found-btn' }, '返回首页');
+  homeBtn.addEventListener('click', () => navigateTo('homepage'));
+  wrap.appendChild(retryBtn);
+  wrap.appendChild(homeBtn);
+  page.appendChild(wrap);
+  return page;
+}
+
 // Code-split page loaders — each page dynamically imported
 const pageLoaders = {
   'landing':        () => import('../pages/LandingPage.js').then(m => m.LandingPage),
@@ -176,7 +194,7 @@ export function initRouter(container) {
       console.error('Page load failed:', pageId, err);
       if (currentPage) currentPage.remove();
       container.innerHTML = '';
-      container.appendChild(NotFoundPage());
+      container.appendChild(PageErrorPage(renderCurrent));
     });
   };
 

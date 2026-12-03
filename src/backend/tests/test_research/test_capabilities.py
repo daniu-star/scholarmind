@@ -107,7 +107,13 @@ async def test_unreachable_llm_probe_is_degraded_with_reason(db, research_store,
     )
     model = _by_name(response)["model.llm"]
     assert model.status is CapabilityStatus.DEGRADED
-    assert "connect timeout" in model.reason
+    # reason 面向用户：不出现供应商名 / API 字样，也不直接回显原始错误串。
+    assert "DeepSeek" not in model.reason
+    assert "API" not in model.reason
+    assert "connect timeout" not in model.reason
+    assert "暂未确认模型可用" in model.reason
+    # 原始原因仍保留在 detail 里供排障使用。
+    assert model.detail.get("failure_reason") == "connect timeout"
 
 
 @pytest.mark.asyncio

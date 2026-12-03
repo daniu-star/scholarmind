@@ -199,11 +199,22 @@ async def _check_model_llm(llm_state: Optional[Mapping[str, Any]]) -> Capability
             detail={"models": models, "probe": "startup", "llm_reachable": True},
         )
     if reachable is False:
+        # 启动探测失败不等于模型不可用：无服务器环境冷启动常常探测超时。
+        # 面向用户的措辞避免出现供应商名与「API」字样。
+        timeout_like = any(
+            token in (failure or "")
+            for token in ("超时", "timeout", "Timeout", "timed out")
+        )
+        reason = (
+            "启动探测未在时限内返回，暂未确认模型可用；开始任务时会再次尝试，失败会明确告知原因。"
+            if timeout_like
+            else "启动探测未通过，暂未确认模型可用；开始任务时会再次尝试，失败会明确告知原因。"
+        )
         return _info(
             "model.llm",
             CapabilityStatus.DEGRADED,
-            reason=f"凭证已配置，但启动探测不可达：{failure or '未返回原因'}",
-            granularity="模型推理（不可用时段内任务会失败并明确报错）",
+            reason=reason,
+            granularity="模型推理",
             detail={
                 "models": models,
                 "probe": "startup",
@@ -326,10 +337,10 @@ async def _check_vector_retrieval() -> CapabilityInfo:
             "retrieval.vector",
             CapabilityStatus.DEGRADED,
             reason=(
-                "未配置 RESEARCH_EMBEDDING_MODEL；检索在同一授权范围内使用词法匹配，"
-                "结果标注 retrieval_method=lexical / degraded=true。"
+                "全文语义检索未启用，当前按关键词匹配；匹配范围仍限于你的授权文档，"
+                "结果会标注为关键词命中。"
             ),
-            granularity="词法检索（未启用向量后端）",
+            granularity="关键词检索",
             detail={**detail, "retrieval_fallback": "lexical", "backend": "lexical"},
         )
     if not embed_ok:
@@ -337,10 +348,9 @@ async def _check_vector_retrieval() -> CapabilityInfo:
             "retrieval.vector",
             CapabilityStatus.DEGRADED,
             reason=(
-                f"已配置模型 {model}，但 sentence-transformers 不可用（{embed_err or '未安装'}）；"
-                "检索降级为词法匹配。"
+                "语义检索组件暂不可用，当前按关键词匹配；匹配范围仍限于你的授权文档。"
             ),
-            granularity="词法检索（vector 依赖缺失）",
+            granularity="关键词检索",
             detail={**detail, "retrieval_fallback": "lexical", "backend": "lexical"},
         )
     if not model_local and not allow_download:
@@ -348,21 +358,20 @@ async def _check_vector_retrieval() -> CapabilityInfo:
             "retrieval.vector",
             CapabilityStatus.DEGRADED,
             reason=(
-                f"已配置模型 {model}，但本机没有该模型缓存且未允许下载；"
-                "检索会降级为词法匹配（不会联网拉模型）。"
+                "语义检索所需的数据尚未就绪，当前按关键词匹配；不会在后台联网下载。"
             ),
-            granularity="词法检索（模型未缓存）",
+            granularity="关键词检索",
             detail={**detail, "retrieval_fallback": "lexical", "backend": "lexical"},
         )
     return _info(
         "retrieval.vector",
         CapabilityStatus.READY,
         reason=(
-            f"本地 embedding 模型 {model} 可用；检索在同一授权范围内按余弦相似度排序，"
-            "调用失败会诚实降级为词法并在结果里标注。" if model_local else
-            f"已允许下载 embedding 模型 {model}；首次检索时会加载（失败则降级词法并标注）。"
+            "语义检索可用；结果在同一授权范围内按语义相似度排序，"
+            "调用失败会退为关键词匹配并在结果里标注。" if model_local else
+            "语义检索已启用；首次检索时加载，加载失败会退为关键词匹配并在结果里标注。"
         ),
-        granularity="向量（余弦）+ 同范围词法兜底",
+        granularity="语义检索 + 同范围关键词兜底",
         detail={**detail, "backend": "sentence-transformers"},
     )
 
@@ -398,7 +407,7 @@ async def _check_sources_metadata() -> CapabilityInfo:
         "sources.metadata",
         CapabilityStatus.DEGRADED,
         reason="仅提供元数据检索（标题/作者/年份/摘要/DOI）；未执行实时连通性探测，全文权限不适用。",
-        granularity="metadata_only（不承诺全文）",
+        granularity="仅元数据（不承诺全文）",
         detail={**detail, "missing": missing},
     )
 
@@ -468,12 +477,12 @@ async def _check_task_engine() -> CapabilityInfo:
 
 def _entitlement_status(granted: bool, label: str) -> CapabilityInfo:
     if granted:
-        return _info(label, CapabilityStatus.READY, reason="当前权益覆盖该任务类型。", granularity="按权益")
+        return _info(label, CapabilityStatus.READY, reason="当前权益覆盖该任务类型。", granularity="会员权益")
     return _info(
         label,
         CapabilityStatus.UNAUTHORIZED,
         reason="当前会员权益不包含该任务类型（未开通或已过期）。",
-        granularity="按权益",
+        granularity="会员权益",
         detail={"required": "pipeline_access"},
     )
 
@@ -490,7 +499,7 @@ async def _check_entitlements(db: AsyncSession, user_id: int) -> List[Capability
                 name,
                 CapabilityStatus.UNKNOWN,
                 reason="权益快照不可读，无法判断用户是否具备该能力。",
-                granularity="按权益",
+                granularity="会员权益",
                 detail=detail,
             )
             for name in ("task.review", "task.draft_from_outline", "task.revision")
@@ -605,7 +614,7 @@ async def _check_code_execution(db: AsyncSession, user_id: int) -> CapabilityInf
             "code_execution",
             CapabilityStatus.DISABLED,
             reason="代码执行默认关闭（FR-01 / AT-049）；启用后也仅限管理员。",
-            granularity="sandbox（仅管理员）",
+            granularity="管理员专用",
             detail={"config_enabled": False},
         )
     is_admin = False
@@ -620,7 +629,7 @@ async def _check_code_execution(db: AsyncSession, user_id: int) -> CapabilityInf
             "code_execution",
             CapabilityStatus.UNKNOWN,
             reason="已开启代码执行，但无法确认当前用户是否为管理员。",
-            granularity="sandbox（仅管理员）",
+            granularity="管理员专用",
             detail={"config_enabled": True, "admin": None},
         )
     if not is_admin:
@@ -628,14 +637,14 @@ async def _check_code_execution(db: AsyncSession, user_id: int) -> CapabilityInf
             "code_execution",
             CapabilityStatus.UNAUTHORIZED,
             reason="代码执行已开启，但仅管理员可用（当前账号不是管理员）。",
-            granularity="sandbox（仅管理员）",
+            granularity="管理员专用",
             detail={"config_enabled": True, "admin": False},
         )
     return _info(
         "code_execution",
         CapabilityStatus.READY,
         reason="代码执行已开启且当前账号为管理员。",
-        granularity="sandbox（仅管理员）",
+        granularity="管理员专用",
         detail={"config_enabled": True, "admin": True},
     )
 
@@ -649,7 +658,7 @@ async def _check_browser_agent() -> CapabilityInfo:
             "browser_agent",
             CapabilityStatus.DISABLED,
             reason="浏览器代理未在首期开放（FR-13）：开关关闭，正式研究入口不可用。",
-            granularity="browser automation（未开放）",
+            granularity="暂未开放",
             detail=detail,
         )
     if not module_ok:
@@ -657,14 +666,14 @@ async def _check_browser_agent() -> CapabilityInfo:
             "browser_agent",
             CapabilityStatus.DISABLED,
             reason=f"开关已开启但代理路由不可导入（{module_err}）。",
-            granularity="browser automation",
+            granularity="浏览器自动化",
             detail=detail,
         )
     return _info(
         "browser_agent",
         CapabilityStatus.READY,
         reason="开关已开启且代理路由可导入；仅管理员可用。",
-        granularity="browser automation（管理员）",
+        granularity="管理员专用",
         detail=detail,
     )
 

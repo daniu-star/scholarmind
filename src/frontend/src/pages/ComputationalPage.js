@@ -1,4 +1,4 @@
-﻿import { createElement } from '../utils/dom.js';
+import { createElement } from '../utils/dom.js';
 import { state, watch } from '../app/store.js';
 import { showToast } from '../components/ConfirmDialog.js';
 import { agentApi } from '../services/agentApi.js';
@@ -369,9 +369,9 @@ export function ComputationalPage() {
       })
       .catch(err => {
         if (err.status === 403 || (err.message && err.message.includes('admin'))) {
-          outputContent.innerHTML = '<div class="computational-output-running" style="color:var(--color-warning)">代码执行功能需要管理员权限。请在设置中启用 CODE_EXECUTION_ENABLED 并配置权限。</div>';
+          outputContent.innerHTML = '<div class="computational-output-running" style="color:var(--color-warning)">这个环境暂未开放代码执行，需要时请联系管理员开通。</div>';
         } else {
-          outputContent.innerHTML = '<div class="computational-output-running" style="color:var(--color-danger)">执行失败：' + (err.message || '后端服务未就绪') + '</div>';
+          outputContent.innerHTML = '<div class="computational-output-running" style="color:var(--color-danger)">执行失败：' + (err.message || '请稍后重试。') + '</div>';
         }
         document.querySelector('.computational-exec-status').textContent = '就绪';
       });

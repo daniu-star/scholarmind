@@ -74,7 +74,7 @@ export function ReadinessPage() {
     createElement('p', { className: 'agent-quick-hint' }, '或直接选择一位AI助手开始对话'),
   );
   const agentGrid = createElement('div', { className: 'agent-quick-grid' });
-  AGENTS.forEach(a => {
+  Object.values(AGENTS).forEach(a => {
     const btn = createElement('button', { className: 'btn btn-outline agent-quick-btn', 'aria-label': a.name },
       createElement('div', { className: 'agent-quick-name' }, a.name),
       createElement('div', { className: 'agent-quick-desc' }, agentShortDescs[a.id] || a.desc),

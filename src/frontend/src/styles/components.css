@@ -1462,6 +1462,19 @@
 }
 .not-found-btn { min-height: 44px; padding: 10px 24px; }
 
+/* ========== 页面渲染失败（不是 404） ========== */
+.page-error {
+  display: flex; align-items: center; justify-content: center;
+  min-height: calc(100vh - 53px); padding: 40px 24px;
+}
+.page-error .not-found-wrap { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.page-error-icon {
+  color: var(--accent-amber); opacity: 0.55; margin-bottom: 16px;
+  display: flex; justify-content: center;
+}
+.page-error .not-found-btn { margin-top: 12px; }
+.page-error .not-found-btn + .not-found-btn { margin-left: 8px; }
+
 /* ========== B3: 淡入动画 — chat-bubble / typing-indicator 使用 ========== */
 @keyframes fadeInUp {
   from { opacity: 0; transform: translateY(10px); }
