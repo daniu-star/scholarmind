@@ -651,6 +651,12 @@ async function loadProjects() {
     s.creating = false;
     renderProjects();
     sync();
+    // 第一次进来（没有保存过现场）时自动打开最近的项目：
+    // 否则用户看到的是空工作区，还以为功能坏了。
+    const saved = loadSaved();
+    if (!s.project && !saved?.projectId && s.projects.length) {
+      void selectProject(s.projects[0].id);
+    }
   }
 }
 
