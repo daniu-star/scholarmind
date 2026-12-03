@@ -1206,7 +1206,17 @@ async def run_task(
     actor = _actor(user_id)
     task = await _service_call("ownership", "require_task", db, actor, task_id)
     holder = f"client-run:{int(user_id)}:{uuid.uuid4().hex[:8]}"
-    await _service_call("task_runner", "execute_task", db, task, holder=holder)
+    # 无服务器平台单次调用有上限（Vercel Hobby 300 s），租约必须短于它，
+    # 否则被平台掐断后要等满租约才有下一次执行能接管续跑。
+    lease_seconds = 240 if getattr(settings, "SERVERLESS_MODE", False) else None
+    await _service_call(
+        "task_runner",
+        "execute_task",
+        db,
+        task,
+        holder=holder,
+        lease_seconds=lease_seconds,
+    )
     await _commit(db)
     return _coerce(
         C.TaskSnapshot,

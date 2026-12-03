@@ -292,6 +292,14 @@ export function getTask(taskId) {
   return api.get(`${RESEARCH}/tasks/${encodeURIComponent(taskId)}`);
 }
 
+/**
+ * 无服务器部署没有常驻 worker：任务受理后由客户端触发执行。
+ * 服务端有租约与检查点，重复触发是安全的（并发触发会被租约拒绝）。
+ */
+export function runTask(taskId) {
+  return api.post(`${RESEARCH}/tasks/${encodeURIComponent(taskId)}/run`, {});
+}
+
 export function listTaskEventBatch(taskId, { afterSequence = 0, limit = 200, signal } = {}) {
   const query = new URLSearchParams({
     after_sequence: String(afterSequence),

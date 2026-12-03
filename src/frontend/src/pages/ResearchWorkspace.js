@@ -28,6 +28,7 @@ import {
   createDataNote,
   listProjectTasks,
   listDocumentTables,
+  runTask,
   newIdempotencyKey,
 } from '../services/researchApi.js';
 import {
@@ -554,6 +555,10 @@ async function runStream(taskId) {
       continue;
     }
 
+    if (batch?.status === 'queued') kickTask(taskId);
+    // 无服务器平台单次调用有上限：跑满被掐断后任务仍是 running，
+    // 租约过期需要有人再触发一次才能从检查点续跑。
+    if (batch?.status === 'running') kickTask(taskId, KICK_RESUME_INTERVAL);
     const items = Array.isArray(batch?.items) ? batch.items : [];
     for (const item of items) {
       taskStream?.pushEvent({ id: item.sequence, event: item.type, data: item });
@@ -909,6 +914,27 @@ function baseTaskPayload(kind) {
   };
 }
 
+// 无服务器部署（Vercel 函数 + Postgres）没有常驻 worker：
+// 任务受理后必须由客户端触发一次「执行」，否则永远停在 queued。
+// 这里做轻量去重（同一任务 15 秒内不重复触发），服务端租约兜底并发。
+const KICK_MIN_INTERVAL = 15000;
+function kickTask(taskId) {
+  if (!taskId) return;
+  const now = Date.now();
+  const last = s.kickAt?.[taskId] || 0;
+  if (now - last < KICK_MIN_INTERVAL) return;
+  s.kickAt = { ...(s.kickAt || {}), [taskId]: now };
+  setStream({ state: 'running', message: '已触发执行，等待服务端返回进度…' });
+  runTask(taskId)
+    .then(() => {
+      refreshSnapshot(taskId);
+    })
+    .catch((err) => {
+      if (isUnauthorizedError(err)) return;
+      setStream({ state: 'error', message: `触发执行失败：${err?.message || err}；稍后会自动重试。` });
+    });
+}
+
 async function startReview() {
   const versionId = currentVersionId();
   if (!s.project?.id || !versionId) {
@@ -949,6 +975,7 @@ async function startReview() {
     setStream({ state: 'connecting', message: '诊断任务已受理，正在连接事件流…' });
     taskStream?.setTask({ id: accepted.task_id, status: accepted.status || 'queued', kind: 'review', state_revision: accepted.state_revision, attempt_no: 1 });
     runStream(accepted.task_id);
+    kickTask(accepted.task_id);
     await refreshSnapshot(accepted.task_id);
     sync();
   } catch (err) {
@@ -1012,6 +1039,7 @@ async function startRevision(findingIds, note = '') {
     setStream({ state: 'connecting', message: '修改建议任务已受理，正在连接事件流…' });
     taskStream?.setTask({ id: accepted.task_id, status: accepted.status || 'queued', kind: 'revision', state_revision: accepted.state_revision, attempt_no: 1 });
     runStream(accepted.task_id);
+    kickTask(accepted.task_id);
     await refreshSnapshot(accepted.task_id);
     sync();
   } catch (err) {
@@ -1253,6 +1281,7 @@ async function handleRetry() {
     saveState();
     sync();
     runStream(accepted.task_id);
+    kickTask(accepted.task_id);
     await refreshSnapshot(accepted.task_id);
     showToast(`已重试，新尝试编号 ${accepted.attempt_no ?? ''}`.trim(), 'info');
   } catch (err) {

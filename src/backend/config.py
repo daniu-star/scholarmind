@@ -417,14 +417,24 @@ class Settings(BaseSettings):
                 self.DATABASE_URL = f"{prefix}:///{p.resolve().as_posix()}"
 
     def ensure_dirs(self):
+        # 无服务器运行时（Vercel 等）根目录只读：目录创建失败不应让应用起不来，
+        # 由平台可写目录（如 /tmp）承担缓存类数据，失败仅告警。
         for d in [self.UPLOAD_DIR, self.SKILLS_DIR, self.CHARTS_DIR, self.CONVERSATIONS_DIR, self.CHROMA_DIR]:
-            Path(d).mkdir(parents=True, exist_ok=True)
-        # 确保 DB_PATH 的父目录存在
-        Path(self.DB_PATH).parent.mkdir(parents=True, exist_ok=True)
-        # 确保 ORM 数据库父目录存在（仅 SQLite 是本地文件；PostgreSQL 无需建目录）
+            try:
+                Path(d).mkdir(parents=True, exist_ok=True)
+            except OSError:
+                continue
+        for extra in (Path(self.DB_PATH).parent,):
+            try:
+                extra.mkdir(parents=True, exist_ok=True)
+            except OSError:
+                pass
         if self.DATABASE_URL.lower().startswith("sqlite"):
             db_path = self.DATABASE_URL.partition(":///")[2]
-            Path(db_path).expanduser().parent.mkdir(parents=True, exist_ok=True)
+            try:
+                Path(db_path).expanduser().parent.mkdir(parents=True, exist_ok=True)
+            except OSError:
+                pass
 
     def get_cors_origins(self) -> list:
         """获取 CORS 允许的来源列表

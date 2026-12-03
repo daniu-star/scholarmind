@@ -293,6 +293,7 @@ async def execute_task(
     *,
     holder: str,
     client: Any = None,
+    lease_seconds: Optional[int] = None,
 ) -> None:
     """执行一个已排队任务；异常收敛为任务终态，不向调用方抛出。"""
     if task is None or not isinstance(task, ResearchTask):
@@ -307,7 +308,10 @@ async def execute_task(
 
     try:
         attempt = await repository.open_attempt(
-            db, task, lease_holder=holder, lease_seconds=LEASE_SECONDS
+            db,
+            task,
+            lease_holder=holder,
+            lease_seconds=int(lease_seconds or LEASE_SECONDS),
         )
     except ResearchAPIError as exc:
         # 租约已被其他执行器持有 / 任务状态已变化：安全放弃，重入不重复执行。

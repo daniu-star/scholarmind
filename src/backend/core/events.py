@@ -117,7 +117,11 @@ async def startup(app: FastAPI) -> None:
             await shutdown(app)
     """
     # P1 Task 14：在 configure_logging 前创建 logs/ 目录，供 RotatingFileHandler 落盘
-    Path("logs").mkdir(parents=True, exist_ok=True)
+    # 无服务器运行时（Vercel 等）工作目录只读，mkdir 会直接 500；落盘降级为仅 stdout。
+    try:
+        Path("logs").mkdir(parents=True, exist_ok=True)
+    except OSError as exc:  # pragma: no cover - 只读文件系统
+        logger.warning(f"logs_dir_unavailable error={exc}")
     configure_logging()
     # Task 16.3: dev 环境自动生成临时 JWT 密钥（生产环境已由 validate_production 拦截）
     # 必须在 validate_production() 之前执行：dev 环境填充空值，生产环境留空触发校验失败。

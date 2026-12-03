@@ -4,9 +4,7 @@
 # ═══════════════════════════════════════════════════════════════
 
 # Python 后端（由 Railway Dockerfile 部署）
-src/
 .venv/
-requirements*.txt
 
 # 数据文件
 data/
@@ -93,3 +91,11 @@ prototypes/
 .trae/
 .playwright-mcp/
 .mcp.json
+
+.env.local
+
+.hf_token
+
+package-lock.json
+
+pyproject.toml
