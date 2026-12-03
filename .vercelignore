@@ -64,3 +64,23 @@ logs/
 
 # 备份
 recovery_backups/
+
+# 非构建资产（本地语料、缓存、测试残留）
+数据库/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+pytest-of-*/
+pytest-*/*
+smdeploy_runtime/
+screenshots/
+logs/
+dist/
+.prototypes/
+cnki-downloader/
+*.db
+*.db-shm
+*.db-wal
+*.png
+skills/
+prototypes/

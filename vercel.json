@@ -12,10 +12,8 @@
     "api/py.py": {
       "maxDuration": 300,
       "memory": 1024,
-      "includeFiles": [
-        "src/backend/**/*.py",
-        "src/backend/**/*.json"
-      ]
+      "includeFiles": "src/backend/**/*.py",
+      "excludeFiles": "{\u6570\u636e\u5e93/**,.mypy_cache/**,.pytest_cache/**,.ruff_cache/**,tmp/**,pytest-of-*/**,cnki-downloader/**,screenshots/**,logs/**,dist/**,skills/**,prototypes/**,smdeploy_runtime/**,*.db,*.png,*.pdf,*.zip,data/**,src/backend/data/**,src/backend/tmp/**}"
     }
   },
   "rewrites": [
