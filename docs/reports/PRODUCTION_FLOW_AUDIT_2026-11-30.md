@@ -577,3 +577,54 @@ chunk 1/8 200 14402ms   chunk 2/8 200 11708ms …
   - 效果：新用户 7 天内可直接跑「上传 → 全文诊断 → 采纳修改（3 次）→ 导出」，`pipeline_access` 为 `{generation:false, external_review:true, modification:true}`；生成/写作在试用期内仍是付费墙；`membership_active` 仍为 false，不会误显示为会员。
   - 测试：`test_new_user_trial_grants_one_full_experience_then_expires`（注册即有 external_review、到期日 6–7 天内；清零后 `/auth/me` 回报 false）；新增 `test_trial_credit_covers_modification_but_not_generation`（生成立刻 `PAYMENT_REQUIRED`，修改依次 3→2→1→0 后同样 402）；`test_phone_register_login_and_initial_20_free_chats` 更新为「修改可用、生成不可用 + 3 次修订额度」；`test_all_three_quick_pipelines_reject_user_without_entitlement` 先清空试用再验证 402；支付类测试在授予商品前清零三个桶。`test_auth_entitlements.py` 15 passed、`test_payment_products.py` 7 passed、`test_research/test_capabilities.py` 17 passed、`ruff` 全绿。
   - 生产验证：新注册账号回包 `trial_revision_credits=3 / trial_generation_credits=0 / shared_pipeline_credits=0`、`pipeline_access={generation:false,external_review:true,modification:true}`；拆分前注册的 `trial-…@example.com` 经兜底迁移后从 `shared=3` 变为 `trial_revision=3`、`shared=0`，额度未被收回。
+
+---
+
+## 17. 写作工作台的深测与两处真实缺陷（2026-12-03）
+
+### 17.1 方法
+
+用新注册的试用账号在生产站点走完整交互（Playwright 1440×900，移动端 390×844 复检），
+覆盖：编辑 → 保存 → 刷新 → 预览 → 实时检测 → 引用 → Agent 对话 → 导出 Markdown → 导出 Word。
+
+### 17.2 测出的两处真实缺陷（均已修复）
+
+| # | 现象 | 根因 | 修法 |
+|---|---|---|---|
+| 1 | 「Agent 对话」全部失败，提示「限流服务暂不可用，请稍后重试」 | `src/backend/middleware/redis_rate_limit.py` 把 `/api/v1/agent/chat` 列入 `FAIL_CLOSED_PATHS`，Redis 不可用即拒绝；托管在 Vercel 函数里没有 Redis | 无服务器模式改用进程内限流（`SERVERLESS_LOCAL_RATE_LIMIT`，默认 8 次/分/用户），花费仍由 `EntitlementService` 逐次扣减 |
+| 2 | 点「导出 Word」只弹失败提示，浏览器从未拿到文件 | 前端用裸 `fetch('/api/v1/export/docx')`，没有 `Authorization`；该接口要求登录，必然 401 | `src/frontend/src/services/api.js` 新增 `api.download()`（带凭据、解析 `Content-Disposition` 文件名），`WritingWorkspace.doExportWord()` 改用它 |
+
+顺带修掉一处「像坏了」的体验：预览依赖的动态 chunk 首次加载要 2–4 秒，
+此前是一片空白，现在先显示「正在生成预览…」。
+
+### 17.3 验证记录（生产）
+
+| 步骤 | 结果 |
+|---|---|
+| 保存 | toast「写作内容已保存」，`localStorage` 写入 155 字符；刷新后内容仍在 |
+| 预览 | 4 秒内渲染出 h1/h2（论文标题、一级标题、二级标题、参考文献），占位消失 |
+| 实时检测 | 6 张统计卡（80 总字数 / 78 中文字 / 2 英文词 / 6 段落 / 6 标题 / 2 问题数）+ 4 个分区 |
+| 引用 | 选中文本以 `> …` 形式注入对话输入框 |
+| Agent 对话 | **200，3.8 秒**返回真实回答，无错误气泡 |
+| 导出 Markdown | 下载 `scholarmind-paper.md` |
+| 导出 Word | 下载 `scholarmind-paper.docx`，**36,947 字节**；4 种期刊格式 API 均 200、36.7 KB；空内容 400「导出内容不能为空」 |
+| 移动端 390×844 | `scrollWidth=390`，无横向溢出 |
+| 控制台 | `pageerror` 与 console error 均为 0 |
+
+### 17.4 试用账号的生成额度
+
+`FREE_TRIAL_GENERATION_CREDITS` 由 0 调为 **1**（Vercel 环境变量），重新部署后实测：
+
+- 新注册账号 `entitlements.trial_generation_credits = 1`，`pipeline_access.generation = true`；
+- `draft_from_outline` 任务 `task_52ba9bf561db44c981b2e27e55f6245d` → **succeeded**，
+  产出 `draft_v1.md`（3,503 字节），校验含 `outline_coverage`、`word_count`、`within_target_range`；
+- 额度 `trial_generation_credits` 由 **1 → 0**，`trial_revision_credits` 仍为 3；
+- 再发一次生成任务 → **402 `PAYMENT_REQUIRED`**（`details.capability = generation`）。
+
+即：新用户可完整体验一次「从提纲生成初稿」，改稿体验仍是 3 次，之后回到付费墙。
+
+### 17.5 仍未解决
+
+- 写作内容只存 `localStorage`：换设备或清缓存即丢，界面虽有「保存」但没有云端归属；
+- Agent 对话的会话记录不跨设备，刷新后只保留当前会话的本地上下文。
+
