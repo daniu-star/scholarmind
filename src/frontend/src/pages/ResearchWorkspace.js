@@ -151,7 +151,13 @@ function injectStyles() {
 .rw-main[hidden], .rw-workspace[hidden], .rw-state-layer[hidden], .rw-side[hidden] { display: none !important; }
 .rw-side { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 0; }
 .rw-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-@media (max-width: 1080px) { .rw-layout { grid-template-columns: minmax(0, 1fr); } .rw-side { position: static; } }
+@media (max-width: 1080px) { .rw-layout { grid-template-columns: minmax(0, 1fr); }
+  .rw-side { position: static; order: 2; }
+  .rw-layout > .rw-main { order: 1; }
+  .rw-side-fold { border: 1px solid var(--rw-border, rgba(0,0,0,.12)); border-radius: 12px; padding: 10px 12px; }
+  .rw-side-summary { cursor: pointer; font-weight: 600; padding: 2px 0; }
+  .rw-side-fold[open] > .rw-side-summary { margin-bottom: 10px; } }
+@media (min-width: 1081px) { .rw-side-summary { display: none; } .rw-side-fold { border: 0; padding: 0; } }
 
 .rw-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-md, 10px); overflow: hidden; }
 .rw-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 14px 16px 10px; border-bottom: 1px solid var(--border-subtle, var(--border)); }
@@ -1489,10 +1495,18 @@ function renderScope() {
       text: s.project ? '请先在「文档」卡片上传或选择一个已解析文档。' : '请先在左侧选择或新建一个研究项目。',
     }));
   } else if (!reviewGate.ok) {
+    const lacksPlan = reviewGate.blocked.some(
+      (cap) => cap.name === 'task.review' && cap.status === 'unauthorized'
+    );
     els.scopeGate.appendChild(notice({
-      tone: 'red',
-      title: '全文诊断能力当前不可用',
-      text: `${gateText(reviewGate)}。该按钮已禁用，不会假装成功；可在左侧“功能状态”查看原因。`,
+      tone: lacksPlan ? 'amber' : 'red',
+      title: lacksPlan ? '全文诊断需要会员权益' : '全文诊断能力当前不可用',
+      text: lacksPlan
+        ? '上传与数据笺不受影响，可以先把文档准备好；开通会员后即可开始全文诊断。'
+        : `${gateText(reviewGate)}。该按钮已禁用，不会假装成功；可在左侧“功能状态”查看原因。`,
+      actions: lacksPlan
+        ? [button('查看套餐', { tone: 'primary', onClick: () => navigateTo('pricing') })]
+        : [],
     }));
   } else if (doc && (doc.parse_status === 'unsupported' || doc.parse_status === 'failed')) {
     els.scopeGate.appendChild(notice({
@@ -2101,8 +2115,20 @@ export function ResearchWorkspace() {
   const side = createElement('aside', { className: 'rw-side' });
   const projectsWrap = createElement('div');
   const capabilitiesWrap = createElement('div');
-  side.appendChild(projectsWrap);
-  side.appendChild(capabilitiesWrap);
+  // 窄屏时侧栏折叠成一行可展开的摘要，避免 322px 侧栏挤掉正文
+  const sideFold = createElement('details', { className: 'rw-side-fold' });
+  const sideSummary = createElement('summary', { className: 'rw-side-summary' }, '项目与功能状态');
+  sideFold.appendChild(sideSummary);
+  sideFold.appendChild(projectsWrap);
+  sideFold.appendChild(capabilitiesWrap);
+  const wideQuery = typeof window !== 'undefined' && window.matchMedia
+    ? window.matchMedia('(min-width: 1081px)')
+    : null;
+  sideFold.open = wideQuery ? wideQuery.matches : true;
+  if (wideQuery && wideQuery.addEventListener) {
+    wideQuery.addEventListener('change', (event) => { sideFold.open = event.matches; });
+  }
+  side.appendChild(sideFold);
 
   const main = createElement('div', { className: 'rw-main' });
   const stepper = createElement('div', { className: 'rw-stepper', 'aria-label': '流程进度' });

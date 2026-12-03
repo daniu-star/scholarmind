@@ -28,6 +28,7 @@ const CAPABILITY_LABELS = {
   code_execution: '代码执行',
   browser_agent: '浏览器代理',
   chart_generation: '图表生成',
+  data_notes: '数据笺',
 };
 
 const PRIORITY = [
@@ -49,6 +50,7 @@ const PRIORITY = [
   'code_execution',
   'browser_agent',
   'chart_generation',
+  'data_notes',
 ];
 
 export function capabilityLabel(name) {
