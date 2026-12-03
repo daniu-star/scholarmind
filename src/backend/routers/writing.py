@@ -3,11 +3,16 @@ ScholarMind 写作分析 API 路由
 提供深度写作分析（不调用 LLM，快速返回结构化结果）
 """
 import re
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 from typing import List, Dict, Any
 
-from ..core.dependencies import get_current_user
+from ..core.dependencies import get_current_user, get_db
+from ..models.orm import WritingDraft
 
 router = APIRouter(prefix="/writing", tags=["writing"])
 
@@ -15,6 +20,56 @@ router = APIRouter(prefix="/writing", tags=["writing"])
 class WritingAnalysisRequest(BaseModel):
     content: str
     analysis_type: str = "full"  # full / structure / grammar / academic
+
+
+class DraftPayload(BaseModel):
+    content: str = Field(default="", max_length=400000)
+    title: str = Field(default="未命名文稿", max_length=200)
+
+
+def _draft_payload(draft: WritingDraft) -> Dict[str, Any]:
+    return {
+        "title": draft.title,
+        "content": draft.content,
+        "updated_at": draft.updated_at.isoformat() if draft.updated_at else None,
+    }
+
+
+@router.get("/draft")
+async def read_draft(
+    user_id: int = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """读取当前用户的云端草稿；没有则返回空稿（前端可直接续写）。"""
+    draft = (
+        await db.execute(select(WritingDraft).where(WritingDraft.user_id == user_id))
+    ).scalar_one_or_none()
+    if draft is None:
+        return {"success": True, "draft": {"title": "未命名文稿", "content": "", "updated_at": None}}
+    return {"success": True, "draft": _draft_payload(draft)}
+
+
+@router.put("/draft")
+async def save_draft(
+    payload: DraftPayload,
+    user_id: int = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """保存（upsert）当前用户的云端草稿。"""
+    draft = (
+        await db.execute(select(WritingDraft).where(WritingDraft.user_id == user_id))
+    ).scalar_one_or_none()
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    if draft is None:
+        draft = WritingDraft(user_id=user_id, title=payload.title, content=payload.content)
+        db.add(draft)
+    else:
+        draft.title = payload.title
+        draft.content = payload.content
+        draft.updated_at = now
+    await db.commit()
+    await db.refresh(draft)
+    return {"success": True, "draft": _draft_payload(draft)}
 
 
 @router.post("/analyze")

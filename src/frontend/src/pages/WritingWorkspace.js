@@ -115,7 +115,11 @@ export function WritingWorkspace() {
   editor.value = (savedContent && typeof savedContent === 'string' ? savedContent : DEFAULT_CONTENT);
   editor.addEventListener('input', () => {
     try { localStorage.setItem(STORAGE_KEY, editor.value); } catch {}
+    draftDirty = true;
     scheduleLiveCheck();
+    // 本地即时落盘之外，每 20 秒把草稿同步到账号（换设备也能续写）
+    clearTimeout(cloudSaveTimer);
+    cloudSaveTimer = setTimeout(() => { void saveDraftToCloud(true); }, 20000);
   });
   editorWrap.appendChild(editor);
   leftPane.appendChild(editorWrap);
@@ -219,7 +223,9 @@ export function WritingWorkspace() {
   // ========== 状态变量 ==========
   let currentMode = 'edit'; // edit / preview
   let liveCheckTimer = null;
-  const sessionId = crypto.randomUUID();
+  let sessionId = 'writing-' + crypto.randomUUID();
+  let draftDirty = false;
+  let cloudSaveTimer = null;
 
   // ========== 模式切换 ==========
   function switchMode(mode) {
@@ -427,17 +433,70 @@ export function WritingWorkspace() {
     }
   }
 
-  // ========== 保存 ==========
+  // ========== 保存（本地 + 账号云端） ==========
+  function draftTitle() {
+    const first = editor.value.split('\n').map(line => line.replace(/^#+\s*/, '').trim()).find(Boolean);
+    return first ? first.slice(0, 80) : '未命名文稿';
+  }
+
+  async function saveDraftToCloud(silent) {
+    try {
+      await api.put('/api/v1/writing/draft', { content: editor.value, title: draftTitle() });
+      draftDirty = false;
+      if (!silent) showToast('已保存到云端，换设备也能继续写', 'success');
+    } catch (e) {
+      if (!silent) {
+        showToast(e instanceof NetworkError ? '网络中断，草稿已保存在本机' : '云端保存失败，草稿已保存在本机', 'error');
+      }
+    }
+  }
+
   function saveContent() {
     try {
       localStorage.setItem(STORAGE_KEY, editor.value);
-      showToast('写作内容已保存', 'success');
     } catch (e) {
       showToast('保存失败：' + (e.message || e), 'error');
+      return;
+    }
+    void saveDraftToCloud(false);
+  }
+
+  async function loadCloudDraft() {
+    try {
+      const res = await api.get('/api/v1/writing/draft');
+      const draft = res.draft || {};
+      const cloud = typeof draft.content === 'string' ? draft.content : '';
+      if (cloud.trim()) {
+        editor.value = cloud;
+        try { localStorage.setItem(STORAGE_KEY, cloud); } catch {}
+        scheduleLiveCheck();
+      } else if (editor.value.trim()) {
+        void saveDraftToCloud(true);
+      }
+    } catch {
+      // 云端不可用时继续用本机草稿，不打扰用户
     }
   }
 
   // ========== Agent 对话 ==========
+  async function restoreAgentSession() {
+    try {
+      const res = await agentApi.getSessions('researcher');
+      const sessions = Array.isArray(res.sessions) ? res.sessions : [];
+      const writing = sessions.find(item => String(item.session_id || '').startsWith('writing-'));
+      if (!writing) return;
+      sessionId = writing.session_id;
+      const history = await agentApi.getConversation(sessionId);
+      const messages = Array.isArray(history.history) ? history.history : [];
+      messages.slice(-20).forEach(msg => {
+        if (msg && (msg.role === 'user' || msg.role === 'assistant') && msg.content) {
+          addAgentMessage(msg.role, msg.content);
+        }
+      });
+    } catch {
+      // 没有历史会话时按新会话开始
+    }
+  }
   function escapeHtml(text) {
     const div = document.createElement('div');
     div.textContent = text;
@@ -500,6 +559,9 @@ export function WritingWorkspace() {
     agentInput.style.height = Math.min(agentInput.scrollHeight, 120) + 'px';
   }
   agentInput.addEventListener('input', autoResizeAgentInput);
+
+  void loadCloudDraft();
+  void restoreAgentSession();
 
   async function sendToAgent() {
     const text = agentInput.value.trim();

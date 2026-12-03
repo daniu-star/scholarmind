@@ -456,3 +456,19 @@ class UserDevice(Base):
         UniqueConstraint("user_id", "device_fingerprint", name="uq_user_device"),
         Index("idx_user_devices_user_trusted", "user_id", "trusted"),
     )
+
+class WritingDraft(Base):
+    """写作工作台的云端草稿 —— 每个用户一份，跨设备可续写"""
+
+    __tablename__ = "writing_drafts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id"), nullable=False, unique=True, index=True
+    )
+    title: Mapped[str] = mapped_column(String(200), nullable=False, default="未命名文稿")
+    content: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=_utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=_utcnow, onupdate=_utcnow
+    )
