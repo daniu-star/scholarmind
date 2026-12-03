@@ -551,3 +551,14 @@ chunk 1/8 200 14402ms   chunk 2/8 200 11708ms …
 
 - `WorkspaceStates.js` 的 `CAPABILITY_LABELS` 缺 `data_notes`，能力面板会直接显示英文标识，已补「数据笺」并加入 `PRIORITY`。
 - `capabilities.py` 的 `granularity` 本地化：`sandbox（仅管理员）`→`管理员专用`、`browser automation（未开放）`→`暂未开放`、`按权益`→`会员权益`、`metadata_only（不承诺全文）`→`仅元数据（不承诺全文）`。`test_capabilities.py` 17 项全过。
+
+### 16.4 项目只能新建、不能收起（新增归档）
+
+- 现象：项目列表只有「新建 / 刷新 / 选中」，试错建出来的项目永远堆在侧栏；七个同名「八阶全流程」项目把列表挤满。PRD 的双写表只有 `GET/PATCH /projects/{id}`（`status` 允许 `active` / `archived`），没有删除语义——因为删除会连带销毁文档、任务与成果（PRD §6 要求既有成果不因会员到期或误操作被清掉）。所以正确动作是**归档**，而前端一直没接这个能力。
+- 修法：
+  - 后端 `_list_projects` 默认加 `Project.status != "archived"`；`GET /projects` 新增 `include_archived: bool = False`，归档项目仍可显式取回（数据不丢）。
+  - 前端 `ProjectList` 每个项目右侧加一个淡色「归档」按钮；`ResearchWorkspace.archiveProject()` 先 `showConfirmDialog`（「会从列表里隐藏；文档、诊断记录与导出成果都保留，不会删除」），确认后 `PATCH /projects/{id}` `{status:'archived'}`，若归档的是当前项目则清空现场并 `sync()`。
+- 验证：
+  - `pytest src/backend/tests/test_research/test_project_tasks.py` 新增 `test_archived_projects_are_hidden_by_default`：归档后列表不含该项目、`?include_archived=true` 能取回 —— 4 passed。
+  - 生产浏览器实测：新建项目 → 点「归档」→ 弹窗文案「归档这个项目？… 文档、诊断记录与导出成果都保留，不会删除」→ 确认后该项目从列表消失、其余项目不变、`pageerror` 0。
+  - 该账号此前遗留的 3 个「权益提示验收」与 2 个「归档验收」测试项目均已归档，用户列表恢复干净。

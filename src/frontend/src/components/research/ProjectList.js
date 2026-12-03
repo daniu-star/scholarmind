@@ -12,6 +12,7 @@ export function ProjectList({
   onCreate,
   onSelect,
   onRefresh,
+  onArchive,
 } = {}) {
   const wrap = createElement('section', { className: 'rw-card rw-projects', 'aria-label': '研究项目列表' });
 
@@ -115,6 +116,17 @@ export function ProjectList({
       );
       btn.addEventListener('click', () => onSelect?.(project.id));
       item.appendChild(btn);
+      if (onArchive) {
+        // 归档而不是删除：PRD 要求既有文档/任务/成果不被清掉，归档后从列表隐藏。
+        const row = createElement('div', { className: 'rw-list-actions' });
+        const archive = button('归档', {
+          tone: 'ghost',
+          title: `归档项目「${project.title || '未命名项目'}」，归档后不再显示在列表中，文档与成果仍保留`,
+          onClick: () => onArchive(project),
+        });
+        row.appendChild(archive);
+        item.appendChild(row);
+      }
       list.appendChild(item);
     });
     body.appendChild(list);

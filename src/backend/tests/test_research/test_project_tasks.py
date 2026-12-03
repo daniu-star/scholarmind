@@ -93,3 +93,25 @@ async def test_unknown_kind_is_rejected(client_a):
     assert response.status_code in (200, 422)
     if response.status_code == 422:
         assert_error(response, 422, "INVALID_TASK_KIND")
+
+@pytest.mark.asyncio
+async def test_archived_projects_are_hidden_by_default(client_a):
+    """归档的项目默认不出现在列表里，加 include_archived=true 才可见。"""
+    keep = await create_project(client_a, "保留的项目")
+    gone = await create_project(client_a, "要归档的项目")
+
+    archived = await client_a.patch(f"/api/v1/research/projects/{gone}", json={"status": "archived"})
+    assert archived.status_code == 200, archived.text
+    assert archived.json()["status"] == "archived"
+
+    listed = await client_a.get("/api/v1/research/projects")
+    assert listed.status_code == 200, listed.text
+    ids = [item["id"] for item in listed.json()["items"]]
+    assert keep in ids
+    assert gone not in ids
+
+    with_archived = await client_a.get("/api/v1/research/projects?include_archived=true")
+    assert with_archived.status_code == 200, with_archived.text
+    all_ids = [item["id"] for item in with_archived.json()["items"]]
+    assert keep in all_ids and gone in all_ids
+

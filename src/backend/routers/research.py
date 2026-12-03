@@ -496,16 +496,22 @@ async def get_metrics(
 
 
 async def _list_projects(
-    db: AsyncSession, actor: C.Actor, *, cursor: Optional[str], limit: int
+    db: AsyncSession,
+    actor: C.Actor,
+    *,
+    cursor: Optional[str],
+    limit: int,
+    include_archived: bool = False,
 ) -> Dict[str, Any]:
-    """项目列表：只按 owner 过滤；游标为偏移量（与其它列表一致）。"""
+    """项目列表：只按 owner 过滤；默认隐藏已归档，游标为偏移量。"""
     offset = _decode_cursor(cursor)
+    query = select(Project).where(Project.owner_id == actor.user_id)
+    if not include_archived:
+        query = query.where(Project.status != "archived")
     rows = (
         (
             await db.execute(
-                select(Project)
-                .where(Project.owner_id == actor.user_id)
-                .order_by(Project.updated_at.desc(), Project.id.asc())
+                query.order_by(Project.updated_at.desc(), Project.id.asc())
                 .offset(offset)
                 .limit(limit + 1)
             )
@@ -562,10 +568,13 @@ async def create_project(
 async def list_projects(
     cursor: Optional[str] = Query(default=None, max_length=256),
     limit: int = Query(default=_DEFAULT_LIMIT, ge=1, le=_MAX_LIMIT),
+    include_archived: bool = Query(default=False),
     user_id: int = Depends(require_research_user),
     db: AsyncSession = Depends(get_db),
 ) -> Dict[str, Any]:
-    return await _list_projects(db, _actor(user_id), cursor=cursor, limit=limit)
+    return await _list_projects(
+        db, _actor(user_id), cursor=cursor, limit=limit, include_archived=include_archived
+    )
 
 
 @router.get("/projects/{project_id}/tasks")

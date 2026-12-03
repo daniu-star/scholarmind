@@ -10,6 +10,7 @@ import {
   getCapabilities,
   listProjects,
   createProject,
+  updateProject,
   getProject,
   uploadDocument,
   createTask,
@@ -157,6 +158,9 @@ function injectStyles() {
   .rw-side-fold { border: 1px solid var(--rw-border, rgba(0,0,0,.12)); border-radius: 12px; padding: 10px 12px; }
   .rw-side-summary { cursor: pointer; font-weight: 600; padding: 2px 0; }
   .rw-side-fold[open] > .rw-side-summary { margin-bottom: 10px; } }
+.rw-list-actions { display: flex; justify-content: flex-end; margin: -4px 0 6px; }
+.rw-list-actions .btn { font-size: .74rem; padding: 2px 8px; opacity: .75; }
+.rw-list-actions .btn:hover { opacity: 1; }
 @media (min-width: 1081px) { .rw-side-summary { display: none; } .rw-side-fold { border: 0; padding: 0; } }
 
 .rw-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-md, 10px); overflow: hidden; }
@@ -1412,7 +1416,33 @@ function renderProjects() {
       }
     },
     onSelect: (id) => selectProject(id),
+    onArchive: (project) => archiveProject(project),
   }));
+}
+
+async function archiveProject(project) {
+  if (!project) return;
+  const ok = await showConfirmDialog({
+    title: '归档这个项目？',
+    message: `项目「${project.title || '未命名项目'}」会从列表里隐藏；文档、诊断记录与导出成果都保留，不会删除。`,
+    confirmText: '归档',
+  });
+  if (!ok) return;
+  try {
+    await updateProject(project.id, { status: 'archived' });
+    if (s.project?.id === project.id) {
+      s.project = null;
+      s.documents = [];
+      s.selectedDocumentId = null;
+      resetSceneState();
+    }
+    await loadProjects();
+    renderProjects();
+    sync();
+    showToast('项目已归档。', 'success');
+  } catch (err) {
+    showToast(err?.message || '归档失败，请稍后重试。', 'error');
+  }
 }
 
 function renderCapabilities() {
