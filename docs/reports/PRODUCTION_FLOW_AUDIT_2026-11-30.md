@@ -562,3 +562,14 @@ chunk 1/8 200 14402ms   chunk 2/8 200 11708ms …
   - `pytest src/backend/tests/test_research/test_project_tasks.py` 新增 `test_archived_projects_are_hidden_by_default`：归档后列表不含该项目、`?include_archived=true` 能取回 —— 4 passed。
   - 生产浏览器实测：新建项目 → 点「归档」→ 弹窗文案「归档这个项目？… 文档、诊断记录与导出成果都保留，不会删除」→ 确认后该项目从列表消失、其余项目不变、`pageerror` 0。
   - 该账号此前遗留的 3 个「权益提示验收」与 2 个「归档验收」测试项目均已归档，用户列表恢复干净。
+
+### 16.5 新注册用户走不到核心流程（P0 产品决策待定）
+
+- 复现（现注册免费账号 `chk…@example.com`，`plan=free`）：上传 Markdown 201 → `POST /research/tasks {kind:"review"}` 返回 **402** `PAYMENT_REQUIRED`「专家修订论文需要论文进阶包或月度会员。」，`details={"capability":"external_review","entitlement_code":"PAYMENT_REQUIRED"}`。
+- 代码依据：`src/backend/services/entitlement_service.py:104-118` 的 `external_active = membership_active or _active(quota.external_review_expires_at)`；新用户 `membership_expires_at` 与 `external_review_expires_at` 均为空、`generation_credits=0`、`shared_pipeline_credits=0` → `pipeline_access` 三项全 false。`src/backend/research/capabilities.py:482` 据此把 `task.review` / `task.draft_from_outline` / `task.revision` 标 `unauthorized`。
+- 影响：免费额度只覆盖 20 次对话（`FREE_CHAT_LIMIT`），**产品最核心的「上传论文 → 全文诊断 → 采纳修改 → 导出」四步一步都跑不了**；新用户注册后先看到「全文诊断需要会员权益」，没有任何试用路径，转化前就流失。
+- 已做的止血（不改商业策略）：研究页在权益拦截时给出「查看套餐」按钮（§16.1）；能力面板如实说明「当前会员权益不包含该任务类型」；错误码语义正确（402 + `entitlement_code`），不是 bug。
+- 待决策（三选一，建议 A）：
+  - **A. 给新用户一次完整体验**：注册即发 1 次 `external_review` 额度（或 7 天试用），让用户在自己的论文上看到 132 条诊断与修改建议，再引导购买。实现成本：`entitlement_service` 注册时写 `external_review_expires_at = now + 7d` 或加 `review_trial_credits` 字段 + 迁移。
+  - B. 保持付费墙，但在上传前就展示套餐与定价（把 `pricing` 入口前置到「新建项目」处），减少「上传完才发现要付费」的挫败。
+  - C. 免费档只做「写作助手」，研究流程完全付费，并在落地页明确写清。
