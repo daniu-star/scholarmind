@@ -8,6 +8,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..models.orm import User, UserQuota, VerificationCode, LoginAttempt
 from ..config import settings
 
+
+def _trial_until() -> Optional[datetime]:
+    """新用户试用到期时间；关闭试用时返回 None。"""
+    days = int(settings.FREE_TRIAL_DAYS)
+    if days <= 0:
+        return None
+    return (datetime.now(timezone.utc) + timedelta(days=days)).replace(tzinfo=None)
+
+
 pwd_hash = PasswordHash.recommended()
 
 # 显式导出列表，确保 Railway/Python 3.12 环境中函数定义可被导入
@@ -184,10 +193,17 @@ async def register_user(
         _t(
             "INSERT INTO user_quotas (user_id, tokens_used, tokens_limit, plan, "
             "free_chats_used, free_chat_limit, generation_credits, "
-            "shared_pipeline_credits, model_tier, created_at, updated_at) "
-            "VALUES (:uid, 0, :limit, 'free', 0, :chat_limit, 0, 0, 'flash', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+            "shared_pipeline_credits, external_review_expires_at, model_tier, created_at, updated_at) "
+            "VALUES (:uid, 0, :limit, 'free', 0, :chat_limit, 0, :pipeline_credits, "
+            ":trial_until, 'flash', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
         ),
-        {"uid": user_id, "limit": settings.FREE_TIER_TOKEN_LIMIT, "chat_limit": settings.FREE_CHAT_LIMIT},
+        {
+            "uid": user_id,
+            "limit": settings.FREE_TIER_TOKEN_LIMIT,
+            "chat_limit": settings.FREE_CHAT_LIMIT,
+            "pipeline_credits": settings.FREE_TRIAL_PIPELINE_CREDITS,
+            "trial_until": _trial_until(),
+        },
     )
     await db.flush()
 
@@ -365,10 +381,17 @@ async def verify_code_and_login(
             _t(
                 "INSERT INTO user_quotas (user_id, tokens_used, tokens_limit, plan, "
                 "free_chats_used, free_chat_limit, generation_credits, "
-                "shared_pipeline_credits, model_tier, created_at, updated_at) "
-                "VALUES (:uid, 0, :limit, 'free', 0, :chat_limit, 0, 0, 'flash', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+                "shared_pipeline_credits, external_review_expires_at, model_tier, created_at, updated_at) "
+                "VALUES (:uid, 0, :limit, 'free', 0, :chat_limit, 0, :pipeline_credits, "
+                ":trial_until, 'flash', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
             ),
-            {"uid": uid, "limit": settings.FREE_TIER_TOKEN_LIMIT, "chat_limit": settings.FREE_CHAT_LIMIT},
+            {
+                "uid": uid,
+                "limit": settings.FREE_TIER_TOKEN_LIMIT,
+                "chat_limit": settings.FREE_CHAT_LIMIT,
+                "pipeline_credits": settings.FREE_TRIAL_PIPELINE_CREDITS,
+                "trial_until": _trial_until(),
+            },
         )
         await db.flush()
 

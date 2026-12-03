@@ -5,8 +5,11 @@ from __future__ import annotations
 import re
 
 import pytest
+from datetime import datetime, timezone
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
+
+from ..config import settings
 from sqlalchemy import func, select
 
 from ..db.session import (
@@ -49,16 +52,36 @@ async def _register(client: AsyncClient, phone: str = "13800138000") -> dict:
     return response.json()
 
 
+async def _expire_trial(client: AsyncClient, user_id: int) -> None:
+    """把试用额度清零，用于验证“试用结束后”的付费墙行为。"""
+    from sqlalchemy import text
+
+    async with client.session_factory() as db:  # type: ignore[attr-defined]
+        await db.execute(
+            text(
+                "UPDATE user_quotas SET external_review_expires_at = NULL, "
+                "shared_pipeline_credits = 0 WHERE user_id = :uid"
+            ),
+            {"uid": user_id},
+        )
+        await db.commit()
+
+
 @pytest.mark.asyncio
 async def test_phone_register_login_and_initial_20_free_chats(account_client):
     registered = await _register(account_client, "138 0013 8000")
     assert registered["user"]["phone"] == "+86138****00"
     assert registered["entitlements"]["free_chats_remaining"] == 20
-    assert registered["entitlements"]["pipeline_access"] == {
-        "generation": False,
-        "external_review": False,
-        "modification": False,
+    # 注册即给一次完整体验：7 天内全文诊断与修改建议可用；试用额度同时
+    # 覆盖生成（共享额度只有 3 次，用完即回落到付费墙）。
+    access = registered["entitlements"]["pipeline_access"]
+    assert access == {
+        "generation": True,
+        "external_review": True,
+        "modification": True,
     }
+    assert registered["entitlements"]["external_review_active"] is True
+    assert registered["entitlements"]["shared_pipeline_credits"] == 3
 
     login = await account_client.post(
         "/api/v1/auth/login",
@@ -105,8 +128,32 @@ async def test_free_chat_quota_is_atomic_and_stops_at_20(account_client):
 
 
 @pytest.mark.asyncio
-async def test_all_three_quick_pipelines_reject_free_user(account_client):
+async def test_new_user_trial_grants_one_full_experience_then_expires(account_client):
+    registered = await _register(account_client, "13900139000")
+    entitlements = registered["entitlements"]
+    assert entitlements["external_review_active"] is True
+    assert entitlements["shared_pipeline_credits"] == settings.FREE_TRIAL_PIPELINE_CREDITS
+    assert entitlements["membership_active"] is False
+
+    expires = datetime.fromisoformat(entitlements["external_review_expires_at"]).replace(
+        tzinfo=None
+    )
+    remaining_days = (expires - datetime.now(timezone.utc).replace(tzinfo=None)).days
+    assert settings.FREE_TRIAL_DAYS - 1 <= remaining_days <= settings.FREE_TRIAL_DAYS
+
+    await _expire_trial(account_client, registered["user"]["id"])
+    auth = {"Authorization": f"Bearer {registered['access_token']}"}
+    me = await account_client.get("/api/v1/auth/me", headers=auth)
+    assert me.status_code == 200
+    after = me.json()["entitlements"]
+    assert after["external_review_active"] is False
+    assert after["pipeline_access"]["external_review"] is False
+
+
+@pytest.mark.asyncio
+async def test_all_three_quick_pipelines_reject_user_without_entitlement(account_client):
     registered = await _register(account_client)
+    await _expire_trial(account_client, registered["user"]["id"])
     auth = {"Authorization": f"Bearer {registered['access_token']}"}
 
     generation = await account_client.post(
@@ -138,6 +185,7 @@ async def test_all_three_quick_pipelines_reject_free_user(account_client):
 async def test_four_products_grant_exact_entitlements(account_client):
     registered = await _register(account_client)
     user_id = registered["user"]["id"]
+    await _expire_trial(account_client, user_id)
 
     async with account_client.session_factory() as db:  # type: ignore[attr-defined]
         await EntitlementService.grant_product(db, user_id, "paper_once", "test-1")

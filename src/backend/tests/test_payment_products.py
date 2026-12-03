@@ -64,12 +64,29 @@ async def billing_client(tmp_path, monkeypatch):
     await engine.dispose()
 
 
+async def _expire_trial(client: AsyncClient, user_id: int) -> None:
+    """把注册试用额度清零，让产品授予额度的断言从零基线开始。"""
+    from sqlalchemy import text
+
+    app = client._transport.app  # type: ignore[attr-defined]
+    async with app.state.db_session_factory() as db:
+        await db.execute(
+            text(
+                "UPDATE user_quotas SET external_review_expires_at = NULL, "
+                "shared_pipeline_credits = 0 WHERE user_id = :uid"
+            ),
+            {"uid": user_id},
+        )
+        await db.commit()
+
+
 async def _account(client: AsyncClient, phone: str) -> tuple[dict, dict]:
     response = await client.post(
         "/api/v1/auth/register",
         json={"phone": phone, "password": "SecurePass123"},
     )
     body = response.json()
+    await _expire_trial(client, body["user"]["id"])
     return body, {"Authorization": f"Bearer {body['access_token']}"}
 
 

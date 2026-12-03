@@ -147,7 +147,9 @@ async def test_capability_reports_lexical_when_model_missing(
     entry = {item.name: item for item in response.capabilities}["retrieval.vector"]
 
     assert entry.status is CapabilityStatus.DEGRADED
-    assert "词法" in entry.reason
+    # 面向用户的文案改为「关键词匹配」，不再暴露「词法/lexical」这类内部术语；
+    # backend/retrieval_fallback 仍在 detail 里如实保留。
+    assert "关键词" in entry.reason
     assert entry.detail.get("embedding_model_configured") is None
     assert entry.detail.get("backend") == "lexical"
 

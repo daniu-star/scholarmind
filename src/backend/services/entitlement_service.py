@@ -67,6 +67,14 @@ def _extend_30_days(value: datetime | None, now: datetime) -> datetime:
     return (base + timedelta(days=30)).replace(tzinfo=None)
 
 
+def _trial_until() -> datetime | None:
+    """新用户试用到期时间；关闭试用时返回 None。"""
+    days = int(settings.FREE_TRIAL_DAYS)
+    if days <= 0:
+        return None
+    return (datetime.now(timezone.utc) + timedelta(days=days)).replace(tzinfo=None)
+
+
 class EntitlementService:
     @staticmethod
     async def ensure_quota(db: AsyncSession, user_id: int) -> UserQuota:
@@ -81,12 +89,18 @@ class EntitlementService:
                 _t(
                     "INSERT INTO user_quotas (user_id, tokens_used, tokens_limit, plan, "
                     "free_chats_used, free_chat_limit, generation_credits, "
-                    "shared_pipeline_credits, model_tier, created_at, updated_at) "
-                    "VALUES (:uid, 0, :limit, 'free', 0, :chat_limit, 0, 0, 'flash', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+                    "shared_pipeline_credits, external_review_expires_at, model_tier, created_at, updated_at) "
+                    "VALUES (:uid, 0, :limit, 'free', 0, :chat_limit, 0, :pipeline_credits, "
+                    ":trial_until, 'flash', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
                     " ON CONFLICT (user_id) DO NOTHING"
                 ),
-                {"uid": user_id, "limit": settings.FREE_TIER_TOKEN_LIMIT,
-                 "chat_limit": settings.FREE_CHAT_LIMIT},
+                {
+                    "uid": user_id,
+                    "limit": settings.FREE_TIER_TOKEN_LIMIT,
+                    "chat_limit": settings.FREE_CHAT_LIMIT,
+                    "pipeline_credits": settings.FREE_TRIAL_PIPELINE_CREDITS,
+                    "trial_until": _trial_until(),
+                },
             )
             await db.flush()
             # 重新查询以获取 ORM 对象

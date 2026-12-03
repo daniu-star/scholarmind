@@ -324,6 +324,10 @@ class Settings(BaseSettings):
     FREE_TIER_MODEL: str = "flash"
     PRO_TIER_TOKEN_LIMIT: int = 10000000  # 10M tokens
     FREE_CHAT_LIMIT: int = 20
+    # 新注册用户的一次完整体验：试用期内可跑全文诊断与修改建议，
+    # 让用户在“自己的论文”上看到价值，再决定是否购买。
+    FREE_TRIAL_DAYS: int = 7
+    FREE_TRIAL_PIPELINE_CREDITS: int = 3
 
     # ── 微信支付 ──
     WECHAT_PAY_APP_ID: str = ""

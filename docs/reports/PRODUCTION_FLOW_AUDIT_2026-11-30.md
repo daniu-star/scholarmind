@@ -569,7 +569,8 @@ chunk 1/8 200 14402ms   chunk 2/8 200 11708ms …
 - 代码依据：`src/backend/services/entitlement_service.py:104-118` 的 `external_active = membership_active or _active(quota.external_review_expires_at)`；新用户 `membership_expires_at` 与 `external_review_expires_at` 均为空、`generation_credits=0`、`shared_pipeline_credits=0` → `pipeline_access` 三项全 false。`src/backend/research/capabilities.py:482` 据此把 `task.review` / `task.draft_from_outline` / `task.revision` 标 `unauthorized`。
 - 影响：免费额度只覆盖 20 次对话（`FREE_CHAT_LIMIT`），**产品最核心的「上传论文 → 全文诊断 → 采纳修改 → 导出」四步一步都跑不了**；新用户注册后先看到「全文诊断需要会员权益」，没有任何试用路径，转化前就流失。
 - 已做的止血（不改商业策略）：研究页在权益拦截时给出「查看套餐」按钮（§16.1）；能力面板如实说明「当前会员权益不包含该任务类型」；错误码语义正确（402 + `entitlement_code`），不是 bug。
-- 待决策（三选一，建议 A）：
-  - **A. 给新用户一次完整体验**：注册即发 1 次 `external_review` 额度（或 7 天试用），让用户在自己的论文上看到 132 条诊断与修改建议，再引导购买。实现成本：`entitlement_service` 注册时写 `external_review_expires_at = now + 7d` 或加 `review_trial_credits` 字段 + 迁移。
-  - B. 保持付费墙，但在上传前就展示套餐与定价（把 `pricing` 入口前置到「新建项目」处），减少「上传完才发现要付费」的挫败。
-  - C. 免费档只做「写作助手」，研究流程完全付费，并在落地页明确写清。
+- 决策与落地（用户 2026-12-03 选 A：给新用户一次完整体验）：
+  - `src/backend/config.py` 新增 `FREE_TRIAL_DAYS: int = 7`、`FREE_TRIAL_PIPELINE_CREDITS: int = 3`（都可配；`FREE_TRIAL_DAYS=0` 即关闭试用）。
+  - 注册时（`auth_service.register_user` 与验证码自动注册两条路径、`entitlement_service.ensure_quota` 兜底路径）初始化配额写入 `external_review_expires_at = now + FREE_TRIAL_DAYS` 与 `shared_pipeline_credits = FREE_TRIAL_PIPELINE_CREDITS`，不动表结构（列本来就有）。
+  - 效果：新用户 7 天内可直接跑「上传 → 全文诊断 → 采纳修改」，`pipeline_access` 从三项全 false 变为三项全 true；试用额度同时覆盖生成，共享额度 3 次用完后回到付费墙；`membership_active` 仍为 false，不会误显示为会员。
+  - 测试：`test_new_user_trial_grants_one_full_experience_then_expires`（注册即有 external_review、到期日 6–7 天内；清零后 `/auth/me` 回报 false）；`test_phone_register_login_and_initial_20_free_chats` 更新为三项 true + 3 次共享额度；`test_all_three_quick_pipelines_reject_user_without_entitlement` 改为先清空试用再验证 402；支付类测试在授予商品前清零试用，保持额度断言从零基线开始。`test_auth_entitlements.py` 13 passed、`test_payment_products.py` 7 passed、`ruff` 全绿。
