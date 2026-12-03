@@ -393,3 +393,52 @@ Markdown 管道表与 CSV 块，于是数据笺对 docx 论文永远回 `NOTE_NO
 绑定信用卡做身份验证**；HF Docker Space 要 PRO；Zeabur 即将停服；Railway 试用过期。
 所以「零成本零绑卡」的托管路径目前不存在，要么绑卡（$0 用量）、要么付一台轻量云/香港 VPS，
 要么继续本机常驻。
+
+## 13. 2026-12-03 方案 B：改用 Vercel Python 函数 + Neon Postgres（已上线）
+
+目标：不再依赖本机常驻进程与 ngrok 隧道，前端、后端、数据库全部托管。
+
+### 13.1 拓扑
+
+| 层 | 位置 | 说明 |
+| --- | --- | --- |
+| 前端 | Vercel 静态产物 | `npm run build:frontend`，`/assets/index-*.js` |
+| 后端 | Vercel Python 函数 `api/py.py` | ASGI 入口，把 `/api/py?__p=v1/x` 还原成 `/api/v1/x`，`maxDuration=300`、`memory=1024` |
+| 数据库 | Neon Postgres 18（AWS us-east-2） | `DATABASE_URL` 用直连主机 + `?ssl=require`；迁移由 `alembic upgrade head` 在部署时执行 |
+| 路由 | `vercel.json` rewrites | `/api/:path`（除 `platform-status|py|proxy|send-email|send-team-invite`）→ `/api/py?__p=:path` |
+
+### 13.2 无服务器适配（代码）
+
+- `SERVERLESS_MODE=true`：不启动 dispatcher、不把任务入队、冷启动不跑迁移（`config.py`、`app.py`、`core/events.py`、`routers/research.py`）。
+- `POST /api/v1/research/tasks/{id}/run`：客户端触发的同步执行；租约在无服务器模式下取 **240 s**（短于平台 300 s 上限），被平台掐断后下一次调用可接管并从检查点续跑。
+- 前端 `kickTask()`：任务 `queued` 时 15 s 一次、`running` 时 60 s 一次触发 `/run`；`event-batch` 短轮询读进度（不再走 SSE 长连接）。
+- 只读文件系统：`core/logging_config.py` 的文件日志、`core/events.py` 的 `logs/` 创建、`config.ensure_dirs()` 全部改为失败降级；可写路径统一指向 `/tmp/sm*`。
+- 构建期：`requirements.txt` 精简为 58 行（`includeFiles` 仅 `src/backend/**/*.py`），`pyproject.toml`/`uv.lock` 进 `.vercelignore`，否则 Vercel 会按空依赖安装；函数体积 `api/py.func` ≈ 196 KB。
+
+### 13.3 生产验证（2026-12-03）
+
+| 项 | 结果 |
+| --- | --- |
+| `GET /api/v1/health` | 200，`version 3.0.0`、`llm_reachable true` |
+| `GET /api/platform-status` | 200 `{"status":"ok","backend":"ok","database":true,"backend_origin":""}` |
+| 登录 | `POST /api/v1/auth/login` 200（1.0 s），JWT `sub=2` |
+| 上传 2.9 MB docx | 201，解析 `complete`、25592 码点 |
+| 诊断 | `POST /tasks` 202 → `POST /tasks/{id}/run` 执行；首轮跑到平台上限被掐断，重启后续跑至 **141/141 块**、**133 条诊断项** |
+| 预算 | 该论文实际用 130,838 tokens，超过默认 100,000 → 任务判 `partial`；已在 Vercel 把 `RESEARCH_MAX_TOKENS_PER_TASK` 提到 200000、`RESEARCH_TASK_TIMEOUT_SECONDS` 提到 2400 |
+| 数据笺 | `POST /data-notes` 200；UI 识别 5 张表，选分类轴表得到 2 行 + 2 条墨线 + 摘要/值域/清洗策略 |
+| 导出 | `POST /exports` 200，`validation.format=md`、`report_finding_count=133`；`GET /artifacts/{id}/download` 连续 3 次 200、108,571 B |
+| 浏览器八阶 | 登录 → 项目列表 → 打开项目（132/133 条诊断项恢复）→ 数据笺渲染全部通过，控制台 0 错误 |
+
+### 13.4 本轮修掉的真实缺陷
+
+1. `VITE_API_BASE` 仍指向 `https://api.quannengyanjiu.cn`（已废弃域名）→ 打包后所有 `api.*` 请求打到不存在的域，表现为「登录失败：网络连接失败」，而裸 `fetch` 正常。已删除该环境变量并改为同源。
+2. `api/platform-status.js` 仍把 `backend_origin` 报成 ngrok 域名 → 前端上传会先直连死隧道。已改为同源（空字符串），并用请求头还原 `readyz` 的绝对地址。
+3. 失败重投时租约 1200 s 远长于平台 300 s 上限 → 被掐断后 20 分钟内无执行器能接管。已按无服务器模式降到 240 s。
+4. `.claude/skills/*` 在仓库里是 reparse 文件，Vercel 解包时 `ENOENT readlink` 直接让部署失败；已从仓库移除（Agent 工具目录不属于运行时代码）。
+
+### 13.5 仍未解决
+
+- 上传与中间产物在 `/tmp`：不同实例不共享，跨实例续跑时 `_chunks` 会话可能找不到；导出产物已落库（下载三次均 200），但分片会话仍是单实例假设。
+- 单次调用 300 s 上限：大论文需要 2–3 次续跑，用户会看到约 5–8 分钟；期间任务显示 `running`。
+- 免费档冷启动 2–5 s；Neon 空闲后首个连接约 1 s。
+- 数据库无自动备份；`send-code` 依赖 SMTP 仍建议配 Resend。
