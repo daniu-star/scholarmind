@@ -86,7 +86,8 @@ skills/
 prototypes/
 
 # 智能体工具目录（含指向仓库外的符号链接，Vercel 读取时会 ENOENT）
-.claude/
+.claude
+**/.claude/**
 .agents/
 .codex/
 .trae/
