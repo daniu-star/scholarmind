@@ -154,6 +154,24 @@ async def test_redis_down_high_cost_endpoint_fail_closed(redis_down_client):
 
 
 @pytest.mark.asyncio
+async def test_serverless_without_redis_uses_local_limiter(redis_down_client, monkeypatch):
+    """无服务器环境（没有 Redis）不再整条对话 503，而是退回进程内限流。
+
+    真实场景：Vercel Python 函数没有常驻 Redis，早先 fail-closed 策略让
+    /api/v1/agent/chat 永久 503；成本闸门仍由用户额度扣减负责。
+    """
+    monkeypatch.setattr(settings, "SERVERLESS_MODE", True)
+    monkeypatch.setattr(settings, "SERVERLESS_LOCAL_RATE_LIMIT", 3)
+
+    for _ in range(3):
+        r = await redis_down_client.post("/api/v1/agent/chat")
+        assert r.status_code == 200, r.text
+
+    r = await redis_down_client.post("/api/v1/agent/chat")
+    assert r.status_code == 429, f"expected local 429 got {r.status_code} body={r.text}"
+
+
+@pytest.mark.asyncio
 async def test_redis_down_code_execution_fail_closed(redis_down_client):
     r = await redis_down_client.post("/api/v1/code-execution/run")
     assert r.status_code == 503

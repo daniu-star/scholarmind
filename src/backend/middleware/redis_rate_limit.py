@@ -295,6 +295,19 @@ class RedisRateLimitMiddleware(BaseHTTPMiddleware):
 
         # Redis 不可用
         if _is_fail_closed(path):
+            if getattr(settings, "SERVERLESS_MODE", False):
+                # Vercel 等无服务器环境没有常驻 Redis：若继续 fail closed，
+                # 「Agent 对话」这类功能会永久 503。这里退化为进程内限流兜突发，
+                # 真正的成本闸门仍是 EntitlementService 的逐次额度扣减。
+                local_limit = max(
+                    1,
+                    min(limit, int(getattr(settings, "SERVERLESS_LOCAL_RATE_LIMIT", 8))),
+                )
+                logger.warning(
+                    f"redis unavailable in serverless, using local limiter "
+                    f"identity={identity} path={path} limit={local_limit}"
+                )
+                return await self._local_check(identity, path_class, local_limit)
             return {"allowed": False, "remaining": 0, "retry_after": self.window_seconds, "source": "fail_closed"}
         # 普通端点降级到本地 fallback 限制
         logger.warning(f"redis unavailable fallback to local identity={identity} path={path}")

@@ -244,6 +244,9 @@ export function WritingWorkspace() {
 
   function renderPreview() {
     const md = editor.value || '';
+    // marked 是动态加载的分包，首次点击预览要等它下载完；先给个占位，
+    // 否则用户会看到一片空白以为预览坏了。
+    previewContent.innerHTML = '<p class="ws-preview-loading">正在生成预览…</p>';
     try {
       // 动态导入 marked（已通过 npm 安装）
       import('marked').then(async markedMod => {
@@ -397,37 +400,26 @@ export function WritingWorkspace() {
     exportWordBtn.disabled = true;
     exportWordBtn.innerHTML = '<span class="btn-spinner"></span> 生成中...';
     try {
-      const baseUrl = state.settings?.apiBase || '';
-      const res = await fetch(`${baseUrl}/api/v1/export/docx`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          content,
-          journal_style: journalStyle,
-          title: meta.title,
-          author: meta.author,
-        }),
+      const { blob, filename } = await api.download('/api/v1/export/docx', {
+        content,
+        journal_style: journalStyle,
+        title: meta.title,
+        author: meta.author,
       });
-      if (!res.ok) {
-        let errData = null;
-        try { errData = await res.json(); } catch {}
-        throw new Error(errData?.detail || errData?.error?.message || `导出失败 (${res.status})`);
-      }
-      const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'scholarmind-paper.docx';
+      a.download = filename || 'scholarmind-paper.docx';
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
       showToast('Word 文档已导出', 'success');
     } catch (e) {
-      if (e instanceof TypeError) {
+      if (e instanceof NetworkError) {
         showToast('网络连接中断，请稍后重试。', 'error');
       } else {
-        showToast('导出失败：' + (e.message || e), 'error');
+        showToast(e.message || '导出失败，请稍后重试。', 'error');
       }
     } finally {
       exportWordBtn.disabled = false;

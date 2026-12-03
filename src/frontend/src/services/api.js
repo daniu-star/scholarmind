@@ -182,6 +182,42 @@ async function request(method, path, body = null, options = {}) {
   return res.json();
 }
 
+// 需要鉴权的二进制下载（Word/PDF 等）：不能用裸 fetch，否则 401。
+async function download(path, body = null, opts = {}) {
+  const url = `${opts.baseUrl ?? getBaseUrl()}${path}`;
+  const headers = { ...TUNNEL_HEADERS, ...opts.headers };
+  const storedToken = localStorage.getItem('sm_token');
+  if (storedToken && !headers.Authorization) headers.Authorization = `Bearer ${storedToken}`;
+  if (body && !(body instanceof FormData)) headers['Content-Type'] = 'application/json';
+  let res;
+  try {
+    res = await fetch(url, {
+      method: opts.method || 'POST',
+      headers,
+      body: body instanceof FormData ? body : (body ? JSON.stringify(body) : null),
+      signal: opts.signal,
+    });
+  } catch {
+    const netErr = new NetworkError();
+    emitGlobalError(netErr);
+    throw netErr;
+  }
+  if (!res.ok) {
+    let errData = null;
+    try { errData = await res.json(); } catch { /* 二进制或空响应 */ }
+    const apiErr = new ApiError(
+      res.status,
+      errData?.error?.message || errData?.detail || `导出失败（${res.status}）`,
+      errData
+    );
+    emitGlobalError(apiErr);
+    throw apiErr;
+  }
+  const disposition = res.headers.get('content-disposition') || '';
+  const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition);
+  return { blob: await res.blob(), filename: match ? decodeURIComponent(match[1]) : null };
+}
+
 async function healthCheck() {
   // 重试机制：最多 3 次，间隔 1s
   for (let attempt = 1; attempt <= 3; attempt++) {
@@ -239,6 +275,7 @@ export const api = {
   delete: (path, opts) => request('DELETE', path, null, opts),
   upload: (path, formData, opts) => request('POST', path, formData, opts),
   putBinary,
+  download,
 };
 
 export { ApiError, NetworkError, healthCheck, onGlobalError };

@@ -149,6 +149,10 @@ class Settings(BaseSettings):
     DISABLE_VECTOR_PREWARM: bool = False
     # 无服务器托管（Vercel 等）：任务由客户端触发 POST /tasks/{id}/run
     SERVERLESS_MODE: bool = False
+    # 无服务器环境没有 Redis，高成本端点（如 Agent 对话）默认 fail closed，
+    # 会让整个功能 503。开启后面改为进程内限流兜突发；用户级额度仍由
+    # EntitlementService 逐次扣减，所以不会因为换了限流实现而放开成本。
+    SERVERLESS_LOCAL_RATE_LIMIT: int = 8  # 每分钟每用户
     # ── 研究域私有全文检索：可选的本地 embedding 后端（FR-05）──────────
     # 留空 = 纯词法检索（默认，诚实标注 degraded=True）。填写本机已缓存的
     # sentence-transformers 模型名（如 "BAAI/bge-small-zh-v1.5"）后，检索会在

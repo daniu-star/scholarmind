@@ -2749,6 +2749,7 @@
   font-family: var(--font-serif); color: var(--text-primary);
   line-height: var(--line-height-loose);
 }
+.ws-preview-loading { color: var(--text-tertiary); font-style: italic; }
 .ws-preview-content h1 { font-size: var(--text-h2); margin: 0 0 16px; }
 .ws-preview-content h2 { font-size: var(--text-h3); margin: 0 0 12px; }
 .ws-preview-content h3 { font-size: var(--text-h4); margin: 0 0 8px; }
