@@ -115,6 +115,14 @@ export function AuthPage() {
   }, '改用邮箱验证码登录');
   form.appendChild(modeToggle);
 
+  // 发信通道是否可用：不可用时直接隐藏验证码入口，避免用户点进死路。
+  let codeUnavailable = false;
+  const emailUnavailableHint = createElement('p', {
+    className: 'auth-email-unavailable',
+    style: 'display:none;font-size:.74rem;color:var(--text-tertiary);text-align:center;margin:2px 0 0',
+  }, '邮箱验证码暂不可用（服务端未配置发信通道），请使用密码登录。');
+  form.appendChild(emailUnavailableHint);
+
   // 登录/注册切换
   const switchText = createElement('p', { className: 'auth-switch' }, '还没有账号？');
   const switchLink = createElement('a', { href: '#', className: 'auth-switch-link' }, '注册');
@@ -131,9 +139,10 @@ export function AuthPage() {
   function applyMode() {
     const usePassword = mode === 'password';
     pwdArea.style.display = usePassword ? 'flex' : 'none';
-    codeBlock.style.display = usePassword ? 'none' : 'flex';
+    codeBlock.style.display = usePassword || codeUnavailable ? 'none' : 'flex';
     passwordInput.required = usePassword;
-    codeInput.required = !usePassword;
+    codeInput.required = !usePassword && !codeUnavailable;
+    modeToggle.style.display = codeUnavailable ? 'none' : '';
     nicknameInput.style.display = (!isLogin && usePassword) ? 'block' : 'none';
     passwordInput.placeholder = isLogin ? '密码（至少 6 位）' : '设置密码（至少 6 位）';
     passwordInput.setAttribute('autocomplete', isLogin ? 'current-password' : 'new-password');
@@ -158,6 +167,17 @@ export function AuthPage() {
     codeInput.value = '';
     applyTitle();
   }
+
+  fetch('/api/v1/auth/email-capability')
+    .then((resp) => (resp.ok ? resp.json() : null))
+    .then((cap) => {
+      if (!cap || cap.available !== false) return;
+      codeUnavailable = true;
+      emailUnavailableHint.style.display = 'block';
+      if (mode === 'code') mode = 'password';
+      applyMode();
+    })
+    .catch(() => { /* 能力查询失败不阻塞登录 */ });
 
   modeToggle.addEventListener('click', () => {
     mode = mode === 'password' ? 'code' : 'password';

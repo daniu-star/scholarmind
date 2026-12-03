@@ -429,3 +429,28 @@ chunk 1/8 200 14402ms   chunk 2/8 200 11708ms …
 - 验证：`systemctl is-active` → `ngrok`/`backend-v2`/`restart-tunnel.timer` 三者 `active`、`NRestarts=0`；隧道 `/api/v1/health` 连续 3 次 200；公网 `platform-status` 连续 3 次 `{"status":"ok",...,"backend_origin":"https://kindred-oxidant-green.ngrok-free.dev"}`；首页 `200 / 1.03 s`。
 - 本机 schannel 对 ngrok 证书报 `server closed abruptly (missing close_notify)`，探测需 `curl --http1.1 --ssl-no-revoke`；这只是本机吊销检查的问题，浏览器与 Vercel 边缘不受影响。
 - `scholarmind-watchdog.service` 仍 `inactive`：固定域名下它没有可做的事（不会 republish），且它的后端兜底走的是 NSSM 的 8020 服务；等托管迁到固定主机后再恢复更合适。
+
+## 13. 邮件验证码通道（2026-12-03）
+
+审计里 `POST /auth/send-code` 一直 503，本轮把它修到位，结论是「通道本来是通的，是我们用错了端口、又让前端走进死路」。
+
+### 13.1 三个真实原因
+
+| 现象 | 根因 | 修法 |
+|------|------|------|
+| 发送必 503，耗时 5.2 s | `_detect_smtp` 对 163 返回 587，而 163 的 587+STARTTLS 会被直接断链（实测 `SMTPServerDisconnected`），465 却能登录 | `_send_sync` 改成 465 (SSL) 优先、失败再退配置端口，日志回报实际端口 |
+| 日志里 `vercel_proxy_failed 401` | Vercel 邮件代理要求 `X-API-Key` 等于 Vercel 侧环境变量；本地 key 与线上不一致，代理只会回 401，还白占 6 s 超时窗口 | 代理通道与 SMTP 通道同条件（都需要 SMTP 凭据），401 会被记为失败并退避 5 分钟 |
+| 前端默认就是验证码模式，失败无提示 | 没有「通道是否可用」的概念，能力缺失时用户只能撞墙 | 新增 `GET /api/v1/auth/email-capability`（含 TCP 可达性探测、60 s 缓存）；`AuthPage` 在不可用时隐藏验证码入口并常驻说明 |
+
+### 13.2 实测
+
+- 直连后端 `send_verification_email(SMTP_USER, code)`：修复前 5.6 s（先撞 587 再走 465），修复后 **0.6 s**（一步 465 成功）。
+- 经公网 `POST https://www.quannengyanjiu.cn/api/v1/auth/send-code`：**200 / 1.67 s / `email_sent: true`**（修复前 503 / 5.26 s）。
+- 本机回环路径：`send-code` 返 `delivery_mode=local` 并带码 → `POST /auth/login {email, code}` **200**，`access_token` 140 字符，验证码登录链路本身无问题。
+- 浏览器（生产）：`.auth-mode-toggle` 可见（「改用邮箱验证码登录」）、`.auth-email-unavailable` 隐藏、切换后验证码输入可用、控制台 0 错误。
+- 单测：`test_auth_entitlements.py` **12 passed**（新增 4 条：无通道 / 通道不可达 / 通道可用时仍走投递 / 能力查询），`ruff` 全绿。
+
+### 13.3 仍未解决
+
+- 换成别的网络环境（例如本机上行被封 SMTP）时，`smtp_reachable` 会变 false，前端会自动隐藏入口——这是有意的降级，不是缺陷。
+- 真正的兜底仍是换 HTTP 邮件 API（Resend 等），需要外部账号；当前 SMTP 465 可用，暂不引入。

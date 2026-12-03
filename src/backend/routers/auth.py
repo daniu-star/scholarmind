@@ -309,6 +309,14 @@ def _local_verification_response(code: str) -> dict:
     }
 
 
+@router.get("/email-capability")
+async def email_capability():
+    """公开能力查询：前端据此隐藏「验证码登录」入口，避免用户走进死路。"""
+    from ..services.email_service import email_channel_status
+
+    return email_channel_status()
+
+
 @router.post("/send-code")
 async def send_verification_code(
     req: SendCodeRequest, request: Request, db=Depends(get_db)
@@ -328,6 +336,18 @@ async def send_verification_code(
         await db.commit()
         if _is_local_development_request(request):
             return _local_verification_response(code)
+        from ..services.email_service import email_channel_status
+
+        if not email_channel_status()["available"]:
+            await _revoke_failed_code(db, target, code)
+            raise HTTPException(
+                status_code=503,
+                detail=(
+                    "邮箱验证码暂不可用：服务端未配置发信通道。"
+                    "请改用密码登录；如需启用验证码，请配置 SMTP_USER/SMTP_PASSWORD "
+                    "或 RESEND_API_KEY。"
+                ),
+            )
         # 同步发送邮件，捕获错误并返回给用户
         try:
             await send_code_background(code, target)
