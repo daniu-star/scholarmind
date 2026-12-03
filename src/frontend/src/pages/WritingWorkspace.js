@@ -425,7 +425,7 @@ export function WritingWorkspace() {
       showToast('Word 文档已导出', 'success');
     } catch (e) {
       if (e instanceof TypeError) {
-        showToast('后端服务未启动，请先启动后端', 'error');
+        showToast('网络连接中断，请稍后重试。', 'error');
       } else {
         showToast('导出失败：' + (e.message || e), 'error');
       }
@@ -547,9 +547,9 @@ export function WritingWorkspace() {
       if (typingEl && typingEl.parentNode) typingEl.remove();
       let errMsg = '';
       if (e instanceof NetworkError) {
-        errMsg = '后端服务未启动，请检查后端是否运行';
+        errMsg = '网络连接中断，请稍后重试。';
       } else {
-        errMsg = e.message || '请求失败，请检查后端是否启动';
+        errMsg = e.message || '请求失败，请稍后重试。';
       }
       addAgentError(errMsg);
     } finally {

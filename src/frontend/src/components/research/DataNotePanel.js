@@ -251,7 +251,7 @@ function noteAnnotations(result) {
   if (result.row_layout === 'series') {
     rows.push(['横轴', `${result.x_name}（分类轴，按原文标签等距排布）`]);
   }
-  rows.push(['绘制方式', '浏览器内联 SVG · 服务端不产生位图']);
+  rows.push(['绘制方式', '浏览器内绘制，不生成图片文件']);
 
   const list = createElement('dl', { className: 'note-annot' });
   rows.forEach(([key, value]) => {

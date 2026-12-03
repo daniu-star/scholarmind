@@ -59,7 +59,7 @@ export function LoadingState(text = '正在读取研究域能力与项目…') {
   const wrap = createElement('div', { className: 'rw-state rw-loading', role: 'status', 'aria-live': 'polite' });
   wrap.appendChild(createElement('div', { className: 'rw-spinner', 'aria-hidden': 'true' }));
   wrap.appendChild(createElement('p', { className: 'rw-state-title' }, text));
-  wrap.appendChild(createElement('p', { className: 'rw-state-text' }, '首次加载需要访问 /api/v1/research/capabilities 与 /projects。'));
+  wrap.appendChild(createElement('p', { className: 'rw-state-text' }, '首次加载需要一点时间；如果长时间没有响应，可稍后重试。'));
   return wrap;
 }
 
@@ -99,14 +99,23 @@ export function ErrorState({ error, onRetry } = {}) {
   const icon = iconBox(iconAlert, 28);
   icon.className += ' rw-state-icon';
   wrap.appendChild(icon);
-  wrap.appendChild(createElement('h2', { className: 'rw-state-title' }, '研究工作区加载失败'));
+  wrap.appendChild(createElement('h2', { className: 'rw-state-title' }, '研究工作区没加载出来'));
+  // 面向用户的文案：不暴露接口路径、状态码与内部错误码；网络类错误自动重试。
+  const offline = !error?.status;
   wrap.appendChild(
-    createElement('p', { className: 'rw-state-text' }, error?.message || '未知错误，请稍后重试。')
+    createElement(
+      'p',
+      { className: 'rw-state-text' },
+      offline ? '暂时连接不上服务，正在自动重试；也可以点下面的按钮立即重试。' : '服务返回了一个异常，请稍后重试。'
+    )
   );
-  if (error?.status) {
+  if (error?.status >= 500) {
     wrap.appendChild(
-      createElement('p', { className: 'rw-state-meta' }, `HTTP ${error.status}${error.data?.error?.code ? ` · ${error.data.error.code}` : ''}`)
+      createElement('p', { className: 'rw-state-meta' }, '如果反复出现，请把当前时间反馈给我们以便排查。')
     );
+  }
+  if (offline && onRetry) {
+    setTimeout(() => { if (document.contains(wrap)) onRetry(); }, 8000);
   }
   const actions = createElement('div', { className: 'rw-state-actions' });
   if (onRetry) {
@@ -120,27 +129,38 @@ export function ErrorState({ error, onRetry } = {}) {
 }
 
 export function CapabilityPanel({ capabilities = [], loading = false, error = null } = {}) {
-  const wrap = createElement('section', { className: 'rw-card rw-cap-card', 'aria-label': '研究域能力状态' });
+  const wrap = createElement('section', { className: 'rw-card rw-cap-card', 'aria-label': '功能状态' });
   const head = createElement('div', { className: 'rw-card-head' });
   const left = createElement('div');
-  left.appendChild(createElement('h2', { className: 'rw-card-title' }, '能力状态'));
-  left.appendChild(createElement('p', { className: 'rw-card-sub' }, '来自 GET /capabilities；不可用能力会给出原因并禁用对应操作。'));
+  left.appendChild(createElement('h2', { className: 'rw-card-title' }, '功能状态'));
+  const limits = capabilities.filter((cap) => cap.status !== 'ready');
+  left.appendChild(
+    createElement(
+      'p',
+      { className: 'rw-card-sub' },
+      loading || !capabilities.length
+        ? '正在读取功能状态…'
+        : limits.length
+          ? '下列功能当前受限，相关按钮会禁用并说明原因；其余功能可正常使用。'
+          : '全部功能可用。'
+    )
+  );
   head.appendChild(left);
   wrap.appendChild(head);
 
   const body = createElement('div', { className: 'rw-card-body rw-cap-body' });
   if (loading) {
-    body.appendChild(createElement('p', { className: 'rw-hint' }, '读取能力状态…'));
+    body.appendChild(createElement('p', { className: 'rw-hint' }, '正在读取功能状态…'));
   } else if (error) {
     body.appendChild(
-      notice({ tone: 'red', title: '能力状态读取失败', text: error.message || String(error) })
+      notice({ tone: 'red', title: '功能状态读取失败', text: '暂时读不到功能状态，不影响已开始的诊断任务。' })
     );
   } else if (!capabilities.length) {
     body.appendChild(
       notice({
         tone: 'gray',
-        title: '后端未返回能力清单',
-        text: '页面不会假设能力可用；上传、诊断、导出仍由服务端校验并如实报错。',
+        title: '暂时读不到功能状态',
+        text: '上传、诊断、导出仍会由服务端校验；如需帮助请联系我们。',
       })
     );
   } else {
@@ -150,8 +170,10 @@ export function CapabilityPanel({ capabilities = [], loading = false, error = nu
       return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
     });
     const list = createElement('ul', { className: 'rw-cap-list' });
+    const readyList = createElement('ul', { className: 'rw-cap-list' });
     ordered.forEach((cap) => {
       const meta = capabilityMeta(cap.status);
+      const target = cap.status === 'ready' ? readyList : list;
       const row = createElement('li', { className: 'rw-cap-row' });
       const line = createElement('div', { className: 'rw-cap-line' });
       line.appendChild(createElement('span', { className: 'rw-cap-name' }, capabilityLabel(cap.name)));
@@ -166,9 +188,17 @@ export function CapabilityPanel({ capabilities = [], loading = false, error = nu
           .join(' · ');
         if (detail) row.appendChild(createElement('p', { className: 'rw-cap-reason' }, detail));
       }
-      list.appendChild(row);
+      target.appendChild(row);
     });
-    body.appendChild(list);
+    if (list.children.length) body.appendChild(list);
+    if (readyList.children.length) {
+      const more = createElement('details', { className: 'rw-cap-more' });
+      more.appendChild(
+        createElement('summary', {}, `查看全部 ${readyList.children.length} 项可用功能`)
+      );
+      more.appendChild(readyList);
+      body.appendChild(more);
+    }
   }
   wrap.appendChild(body);
   return wrap;

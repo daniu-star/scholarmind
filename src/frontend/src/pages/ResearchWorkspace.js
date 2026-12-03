@@ -446,7 +446,7 @@ function stopStream({ silent = false } = {}) {
     s.streamAbort.abort();
     s.streamAbort = null;
   }
-  if (!silent) setStream({ state: 'aborted', message: '已断开本地事件流；服务端任务继续执行，可随时重新连接。' });
+  if (!silent) setStream({ state: 'aborted', message: '已停止本页刷新；任务仍在后台继续，随时可以重新连接。' });
 }
 
 // ── 任务快照与流 ───────────────────────────────────────────────
@@ -518,7 +518,7 @@ async function runStream(taskId) {
   setStream({
     state: 'connecting',
     lastSequence: s.streamSeq,
-    message: '正在读取任务事件（短轮询；服务端任务不受影响）。',
+    message: '正在读取任务进度（任务本身不受影响）。',
   });
 
   while (!controller.signal.aborted) {
@@ -541,7 +541,7 @@ async function runStream(taskId) {
       if (failures > MAX_RECONNECTS) {
         setStream({
           state: 'error',
-          message: '事件读取连续失败，已停止；可点击「重新连接事件流」继续，服务端任务未取消。',
+          message: '进度读取连续失败，已暂停；可点击「重新连接」继续，任务不会被取消。',
         });
         return;
       }
@@ -586,7 +586,7 @@ async function runStream(taskId) {
   }
   setStream({
     state: 'aborted',
-    message: '已断开本地事件读取；服务端任务继续执行，可随时重新连接。',
+    message: '已停止本页刷新；任务仍在后台继续，随时可以重新连接。',
   });
 }
 
@@ -776,7 +776,7 @@ async function handleUpload(file) {
     await refreshProject(true);
     if (doc) {
       s.selectedDocumentId = doc.id;
-      if (result?.reused) showToast('相同内容已存在，服务端复用了已有文档版本。', 'success');
+      if (result?.reused) showToast('相同内容已上传过，已复用现有版本。', 'success');
       else showToast('上传并解析完成。', 'success');
     }
     if (version?.parse_status === 'partial') {
@@ -924,7 +924,7 @@ function kickTask(taskId) {
   const last = s.kickAt?.[taskId] || 0;
   if (now - last < KICK_MIN_INTERVAL) return;
   s.kickAt = { ...(s.kickAt || {}), [taskId]: now };
-  setStream({ state: 'running', message: '已触发执行，等待服务端返回进度…' });
+  setStream({ state: 'running', message: '已开始执行，正在获取进度…' });
   runTask(taskId)
     .then(() => {
       refreshSnapshot(taskId);
@@ -1103,7 +1103,7 @@ async function handleApplySelected(hunkIds) {
   }
   const ok = await showConfirmDialog({
     title: `采纳已选 ${hunkIds.length} 条补丁`,
-    message: '将调用 POST /revision-proposals/{id}/apply 并提交选中的 hunk_ids，只应用这些补丁并生成新的文档版本。未选中的补丁不会生效。',
+    message: '只会应用你勾选的补丁，并生成一个新的文档版本；未勾选的补丁不会生效。',
     confirmText: '采纳已选',
     variant: 'info',
   });
@@ -1146,7 +1146,7 @@ async function handleApply() {
   }
   const ok = await showConfirmDialog({
     title: '采纳整份修改提案',
-    message: '将调用 POST /revision-proposals/{id}/apply，以 hunk_ids: [] 应用整份提案并生成新的文档版本。原文档不会被直接覆盖；若基准版本已变化，服务端会返回 409 并拒绝。',
+    message: '会应用整份提案并生成新的文档版本。原文档不会被覆盖；若原文已被改动，本次采纳会被拒绝并说明原因。',
     confirmText: '应用整份提案',
     variant: 'info',
   });
@@ -1360,18 +1360,18 @@ function renderHeader() {
   els.headerPills.replaceChildren();
   const caps = s.capabilities;
   if (s.capLoading) {
-    els.headerPills.appendChild(pill('读取能力状态…', 'gray'));
+    els.headerPills.appendChild(pill('正在读取功能状态…', 'gray'));
   } else if (s.capError) {
-    els.headerPills.appendChild(pill('能力状态未知', 'red'));
+    els.headerPills.appendChild(pill('功能状态未知', 'red'));
   } else if (!caps.length) {
-    els.headerPills.appendChild(pill('能力清单未上报', 'gray'));
+    els.headerPills.appendChild(pill('功能状态未上报', 'gray'));
   } else {
     const bad = caps.filter((cap) => cap.status !== 'ready' && cap.status !== 'degraded');
     els.headerPills.appendChild(bad.length
-      ? pill(`${bad.length} 项能力不可用`, 'amber')
-      : pill('能力就绪', 'green'));
+      ? pill(`${bad.length} 项功能受限`, 'amber')
+      : pill('功能就绪', 'green'));
     const degraded = caps.filter((cap) => cap.status === 'degraded').length;
-    if (degraded) els.headerPills.appendChild(pill(`${degraded} 项降级`, 'amber'));
+    if (degraded) els.headerPills.appendChild(pill(`${degraded} 项能力简化`, 'amber'));
   }
   if (s.project) {
     els.headerPills.appendChild(pill(`项目：${shortId(s.project.title, 20)}`, 'blue'));
@@ -1492,7 +1492,7 @@ function renderScope() {
     els.scopeGate.appendChild(notice({
       tone: 'red',
       title: '全文诊断能力当前不可用',
-      text: `${gateText(reviewGate)}。该按钮已禁用，不会假装成功；可在左侧能力状态查看逐项原因。`,
+      text: `${gateText(reviewGate)}。该按钮已禁用，不会假装成功；可在左侧“功能状态”查看原因。`,
     }));
   } else if (doc && (doc.parse_status === 'unsupported' || doc.parse_status === 'failed')) {
     els.scopeGate.appendChild(notice({
@@ -1591,7 +1591,7 @@ function renderFindings() {
     els.findings.appendChild(notice({
       tone: 'blue',
       title: '诊断进行中',
-      text: '诊断项会在任务结束后一次性返回（GET /tasks/{id}/findings）。当前列表为空不等于没有问题。',
+      text: '诊断项会在任务结束后一次性返回。当前列表为空不等于没有问题。',
     }));
     return;
   }
@@ -1694,7 +1694,7 @@ function syncExport() {
   els.exportBtn.textContent = s.exporting ? '导出中…' : '生成导出成果';
   els.exportBtn.title = !versionId
     ? '需要先选择文档'
-    : !exportGate.ok ? gateText(exportGate) : 'POST /exports（md/docx，generic）';
+    : !exportGate.ok ? gateText(exportGate) : 'Markdown 或 Word，通用学术格式';
 
   if (!versionId) {
     els.exportBox.appendChild(notice({
@@ -1757,7 +1757,7 @@ function syncExport() {
     });
     dl.insertBefore(createElement('span', { className: 'rw-icon', innerHTML: iconDownload(14) }), dl.firstChild);
     row.appendChild(dl);
-    row.appendChild(createElement('span', { className: 'rw-hint' }, `下载地址：${s.exportResult.download_url || `/api/v1/research/artifacts/${s.exportResult.id}/download`}（请求会带 Bearer Token）`));
+    row.appendChild(createElement('span', { className: 'rw-hint' }, '下载会带上你的登录凭证，链接请勿外传。'));
     result.appendChild(row);
     els.exportBox.appendChild(result);
   }
@@ -2202,7 +2202,7 @@ export function ResearchWorkspace() {
   scopeActions.appendChild(createElement(
     'span',
     { className: 'rw-hint' },
-    '创建 review 任务后立即订阅 SSE；点击「断开本地流」不会取消任务。'
+    '创建诊断任务后会自动刷新进度；点击「断开本地流」不会取消任务。'
   ));
   scopeBody.appendChild(scopeActions);
   scopeCard.appendChild(scopeBody);
@@ -2248,7 +2248,7 @@ export function ResearchWorkspace() {
   const exportHead = createElement('div', { className: 'rw-card-head' });
   const exportHeadLeft = createElement('div');
   exportHeadLeft.appendChild(createElement('h2', { className: 'rw-card-title' }, '导出'));
-  exportHeadLeft.appendChild(createElement('p', { className: 'rw-card-sub' }, 'POST /exports 生成成果，再带鉴权下载；未支持的格式会如实报错。'));
+  exportHeadLeft.appendChild(createElement('p', { className: 'rw-card-sub' }, '生成后可直接下载；不支持的格式会说明原因。'));
   exportHead.appendChild(exportHeadLeft);
   exportCard.appendChild(exportHead);
   const exportBody = createElement('div', { className: 'rw-card-body' });

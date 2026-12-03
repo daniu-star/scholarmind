@@ -138,13 +138,13 @@ export function SettingsPage() {
     placeholder: '留空使用相对路径（推荐）',
   });
   const apiHint = createElement('p', { className: 'settings-hint' },
-    '留空时使用 Vite 代理转发到后端（推荐）。修改后用于自定义后端地址。');
+    '一般无需修改；留空即使用官方服务。');
   const apiError = createElement('p', { className: 'settings-error' }, '');
   let apiDebounceTimer = null;
   apiInput.addEventListener('input', function(e) {
     const val = e.target.value;
     if (!isValidUrlOrEmpty(val)) {
-      apiError.textContent = '请输入有效的 URL 地址（如 http://localhost:8000）';
+      apiError.textContent = '请输入有效的接口地址';
       apiError.style.display = 'block';
     } else {
       apiError.style.display = 'none';

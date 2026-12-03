@@ -4,8 +4,23 @@ import { state } from '../app/store.js';
 // 免费隧道（ngrok 等）对浏览器请求会插入警告页，需显式声明跳过；对后端无副作用。
 export const TUNNEL_HEADERS = { 'ngrok-skip-browser-warning': 'true' };
 
+// 只用同源。历史版本允许把 apiBase 指到任意绝对地址，结果旧用户 localStorage 里
+// 残留的废弃域名会让整站所有请求打到不存在的服务，表现为「后端未启动」。
+const sanitizeApiBase = (value) => {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+  try {
+    const url = new URL(raw, window.location.origin);
+    if (url.origin !== window.location.origin) return '';
+    return url.pathname.replace(/\/+$/, '');
+  } catch {
+    return '';
+  }
+};
+
 const getBaseUrl = () => {
-  if (state.settings.apiBase) return state.settings.apiBase;
+  const configured = sanitizeApiBase(state.settings.apiBase);
+  if (configured) return configured;
   // @ts-ignore — Vite 在构建时替换 import.meta.env.VITE_API_BASE
   if (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE) {
     return import.meta.env.VITE_API_BASE;
@@ -23,7 +38,7 @@ class ApiError extends Error {
 }
 
 class NetworkError extends Error {
-  constructor(message = '网络连接失败，请检查后端是否启动') {
+  constructor(message = '网络连接中断，请稍后重试。') {
     super(message);
     this.name = 'NetworkError';
   }

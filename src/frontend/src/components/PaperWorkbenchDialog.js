@@ -444,7 +444,7 @@ export function showPaperWorkbenchDialog({ onStarted, onCancel } = {}) {
       }, 1500);
     } catch (err) {
       reviewStatus.className = 'paper-gen-status paper-gen-status-error';
-      reviewStatus.textContent = '启动失败: ' + (err.message || '未知错误，请检查后端是否启动');
+      reviewStatus.textContent = '启动失败：' + (err.message || '请稍后重试');
       reviewStartBtn.disabled = false;
       reviewStartText.textContent = '重试';
     }
@@ -494,7 +494,7 @@ export function showPaperWorkbenchDialog({ onStarted, onCancel } = {}) {
       }, 1500);
     } catch (err) {
       genStatus.className = 'paper-gen-status paper-gen-status-error';
-      genStatus.textContent = '启动失败: ' + (err.message || '未知错误，请检查后端是否启动');
+      genStatus.textContent = '启动失败：' + (err.message || '请稍后重试');
       genStartBtn.disabled = false;
       genStartText.textContent = '重试';
     }

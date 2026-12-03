@@ -126,7 +126,7 @@ export function RevisionDiff({
       notice({
         tone: 'blue',
         title: '采纳范围：整份提案',
-        text: '尚未读取到逐条补丁清单（GET /revision-proposals/{id}）。当前只能整份采纳；读取成功后可按条勾选。',
+        text: '还没读到逐条补丁清单。当前只能整份采纳；读到之后可以按条勾选。',
       })
     );
   } else {
@@ -315,7 +315,7 @@ export function RevisionDiff({
     createElement(
       'span',
       { className: 'rw-hint' },
-      '点击后调用 POST /revision-proposals/{id}/apply，成功后当前文档会出现新版本；失败会保留原文档并显示原因。'
+      '采纳后会生成一份新版本；失败时原文档不受影响，并会说明原因。'
     )
   );
   body.appendChild(applyBar);

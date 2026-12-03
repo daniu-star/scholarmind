@@ -141,7 +141,7 @@ export function DiagnosisReport({
   if (loading) {
     const busy = createElement('div', { className: 'rw-inline-busy', role: 'status' });
     busy.appendChild(createElement('span', { className: 'rw-spinner rw-spinner-sm', 'aria-hidden': 'true' }));
-    busy.appendChild(createElement('span', {}, '正在读取诊断项（GET /tasks/{id}/findings）…'));
+    busy.appendChild(createElement('span', {}, '正在读取诊断项…'));
     body.appendChild(busy);
   } else if (error) {
     const retry = onRetryLoad

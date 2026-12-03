@@ -27,25 +27,52 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  const apiBase = state.settings?.apiBase || '';
-  healthCheck(apiBase)
-    .then(() => {
-      console.log('Backend connected');
-    })
-    .catch(() => {
-      const banner = document.createElement('div');
-      banner.className = 'backend-offline-banner';
-      banner.innerHTML =
-        '后端服务未启动，请在终端执行 <code>cd src/backend &amp;&amp; uvicorn app:app --reload</code>';
-      const closeBtn = document.createElement('button');
-      closeBtn.className = 'close-btn';
-      closeBtn.textContent = '✕';
-      closeBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        banner.remove();
-      });
-      banner.appendChild(closeBtn);
-      banner.addEventListener('click', () => banner.remove());
-      document.body.insertBefore(banner, document.body.firstChild);
+  // 后端探活：失败时给出用户能理解的提示并自动重连，不展示任何开发命令。
+  const RETRY_MS = 8000;
+  let banner = null;
+  let timer = null;
+
+  const showBanner = () => {
+    if (banner) return;
+    banner = document.createElement('div');
+    banner.className = 'backend-offline-banner';
+    banner.setAttribute('role', 'status');
+    banner.innerHTML =
+      '<span>服务连接中断，正在自动重试…</span>' +
+      '<button class="retry-btn" type="button">立即重试</button>' +
+      '<button class="close-btn" type="button" aria-label="关闭">✕</button>';
+    const drop = () => {
+      banner?.remove();
+      banner = null;
+      if (timer) { clearTimeout(timer); timer = null; }
+    };
+    banner.querySelector('.close-btn').addEventListener('click', drop);
+    banner.querySelector('.retry-btn').addEventListener('click', () => {
+      if (timer) { clearTimeout(timer); timer = null; }
+      probe();
     });
+    document.body.insertBefore(banner, document.body.firstChild);
+  };
+
+  const clearBanner = () => {
+    if (!banner) return;
+    banner.remove();
+    banner = null;
+    if (timer) { clearTimeout(timer); timer = null; }
+  };
+
+  const probe = () => {
+    healthCheck()
+      .then(() => {
+        clearBanner();
+      })
+      .catch(() => {
+        showBanner();
+        if (!timer) {
+          timer = setTimeout(() => { timer = null; probe(); }, RETRY_MS);
+        }
+      });
+  };
+
+  probe();
 });

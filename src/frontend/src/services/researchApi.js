@@ -499,7 +499,7 @@ export async function streamTaskEvents(taskId, options = {}) {
     res = await fetch(url, { headers, signal, cache: 'no-store' });
   } catch (err) {
     if (err?.name === 'AbortError') return { aborted: true, lastSequence: afterSequence ?? null };
-    throw new NetworkError('事件流连接失败：请检查后端是否启动。');
+    throw new NetworkError('实时进度连接中断，正在自动重试…');
   }
 
   if (!res.ok) {
