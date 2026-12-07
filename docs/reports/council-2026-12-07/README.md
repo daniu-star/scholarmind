@@ -26,6 +26,17 @@
 4. **承诺落空**：素材收集师在 HEAD 上未注册，运行态 400；前端有入口、后端拒绝。
 5. **已修**：404 页面透明（`.page.active{opacity:1}`），实测 `opacity` 0→1。
 
+## 上线记录（2026-12-07）
+
+| 项 | 结果 |
+|---|---|
+| 代码提交 | `cad98a9` 素材收集师可用 + 三源检索 + 404 修复；`b1f86f2` 本报告与 PRD v2.1 |
+| 部署 | Vercel 自动构建，入口 bundle `index-B8m6jbEM.js` |
+| 素材收集师 | `POST /api/v1/agent/chat` 带 `agent_id=asset_collector` → **200**，返回带判断句与 7 列表格的正文（此前 400 `AGENT_NOT_FOUND`） |
+| 404 页 | 未知路由 `opacity:"1"`、`display:"block"`、`textLen 39`（此前 `opacity:"0"` 整页纯白） |
+| 正常页 | `#homepage` `opacity:"1"`、`textLen 615` |
+| 回归 | 后端 849 passed / 1 skipped；23 路由无 404；`npm run build:frontend` 通过 |
+
 ## 证据与脚本
 
 - `evidence/probe-styles.json`、`evidence/dom-metrics.json`、`evidence/pixel-landing.json`
