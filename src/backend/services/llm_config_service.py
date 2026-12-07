@@ -54,6 +54,7 @@ def _baseline() -> dict[str, object]:
                 "DEEPSEEK_MODEL_FLASH": settings.DEEPSEEK_MODEL_FLASH,
                 "DEEPSEEK_MODEL_PRO": settings.DEEPSEEK_MODEL_PRO,
                 "LLM_DISABLE_THINKING": settings.LLM_DISABLE_THINKING,
+                "LLM_PROVIDER": getattr(settings, "LLM_PROVIDER", "deepseek"),
             }
         )
     return _ENV_BASELINE
@@ -127,6 +128,7 @@ def _apply_to_runtime(
     model_flash: str,
     model_pro: str,
     disable_thinking: bool,
+    provider: str = "",
 ) -> None:
     """把配置写进全局 settings，并让 llm_client 丢弃已缓存的连接。
 
@@ -135,6 +137,8 @@ def _apply_to_runtime(
     """
     from ..utils.llm_client import llm_client
 
+    if provider:
+        settings.LLM_PROVIDER = provider
     settings.DEEPSEEK_BASE_URL = base_url
     settings.DEEPSEEK_API_KEY = api_key
     settings.DEEPSEEK_MODEL_FLASH = model_flash
@@ -161,6 +165,7 @@ def _apply_baseline() -> None:
         model_flash=str(baseline["DEEPSEEK_MODEL_FLASH"]),
         model_pro=str(baseline["DEEPSEEK_MODEL_PRO"]),
         disable_thinking=bool(baseline["LLM_DISABLE_THINKING"]),
+        provider=str(baseline["LLM_PROVIDER"]),
     )
 
 
@@ -240,6 +245,7 @@ async def save(
         model_flash=row.model_flash,
         model_pro=row.model_pro,
         disable_thinking=bool(row.disable_thinking),
+        provider=row.provider or "custom",
     )
     return await get_effective(db)
 
@@ -266,12 +272,21 @@ async def hydrate(db: AsyncSession) -> bool:
     plain_key = decrypt_api_key(row.api_key_encrypted)
     if not plain_key and not row.base_url:
         return False
+    if not plain_key:
+        # 库里有 base_url 却没有 key：不能拿环境基线的 key 去撞一个不同的网关。
+        # 两者必须同源，否则请求会以 401/404 的形式失败，而界面显示「已配置」。
+        logger.warning(
+            "llm_config_hydrate_skipped reason=missing_api_key base_url=%s",
+            row.base_url,
+        )
+        return False
     _apply_to_runtime(
         base_url=row.base_url or str(_baseline()["DEEPSEEK_BASE_URL"]),
-        api_key=plain_key or str(_baseline()["DEEPSEEK_API_KEY"]),
+        api_key=plain_key,
         model_flash=row.model_flash or str(_baseline()["DEEPSEEK_MODEL_FLASH"]),
         model_pro=row.model_pro or str(_baseline()["DEEPSEEK_MODEL_PRO"]),
         disable_thinking=bool(row.disable_thinking),
+        provider=row.provider or "custom",
     )
     return True
 

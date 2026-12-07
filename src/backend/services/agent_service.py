@@ -1029,8 +1029,46 @@ year_filter格式示例："2020-2024" 或 "2024" 或 ""（不限年份）
                 "description": "学术素材检索、图文编排与版权核验专家，提供可溯源的图像、图表与影像",
                 "icon": "🗂️",
             },
+            "external_reviewer": {
+                "id": "external_reviewer",
+                "name": "外审专家",
+                "description": "模拟同行外审，给出退修、大小修或接收的判断与逐条意见",
+                "icon": "⚖️",
+            },
+            "computational": {
+                "id": "computational",
+                "name": "计算传播",
+                "description": "计算传播研究的方法与代码助手，覆盖抓取、清洗、建模与结果解释",
+                "icon": "🧮",
+            },
+            "custom": {
+                "id": "custom",
+                "name": "自定义助手",
+                "description": "按用户自述的研究方向与写作习惯组织回答",
+                "icon": "🧩",
+            },
         }
-        return list(agent_info.values())
+        # 以 VALID_AGENTS 为准：能聊的必须能列出来，列出的必须能聊。
+        # 任一方向不一致，前端就会出现「有入口、点进去报未知 Agent」。
+        from .agent.prompt_builder import VALID_AGENTS
+
+        listed = {k: v for k, v in agent_info.items() if k in VALID_AGENTS}
+        for agent_id in VALID_AGENTS:
+            if agent_id not in listed:
+                listed[agent_id] = {
+                    "id": agent_id,
+                    "name": agent_id,
+                    "description": "",
+                    "icon": "•",
+                }
+        order = [
+            "researcher", "reviewer", "architect", "synthesizer", "polisher",
+            "asset_collector", "external_reviewer", "computational", "custom",
+        ]
+        return sorted(
+            listed.values(),
+            key=lambda a: order.index(a["id"]) if a["id"] in order else 99,
+        )
 
     # ── 学科议题 ──────────────────────────────────────────
 

@@ -70,7 +70,7 @@ class AgentNotFoundError(AppException):
         super().__init__(
             message=f"无效的Agent类型：{agent_id}",
             code=ErrorCode.AGENT_NOT_FOUND,
-            status_code=400,
+            status_code=404,
             details={"agent_id": agent_id},
         )
 

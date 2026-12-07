@@ -34,7 +34,10 @@ from .pipelines.base import (
 )
 
 #: 支持的提供方（新增提供方需同时实现适配器与策略，不做字符串猜测）。
-SUPPORTED_PROVIDERS = frozenset({"deepseek"})
+#: 可用的模型提供方。360 智脑与自定义网关都走 OpenAI 兼容协议，
+#: 复用同一个 ``llm_client``（base_url/api_key/model 由 settings 提供），
+#: 因此这里列出的是「协议族」，不是具体厂商。
+SUPPORTED_PROVIDERS = frozenset({"deepseek", "zhinao", "custom"})
 
 logger = structlog.get_logger(__name__)
 
@@ -148,7 +151,7 @@ def capture_snapshot(
         # 配置缺失时不猜模型名，交由 UnavailableClient 落 recoverable。
         model = "unconfigured"
     return ModelSnapshot(
-        provider="deepseek",
+        provider=str(getattr(_settings(), "LLM_PROVIDER", "deepseek") or "deepseek"),
         model=model,
         mode=mode or "default",
         captured_at=utcnow(),

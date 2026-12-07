@@ -46,3 +46,15 @@
    显式给 active 态 opacity:1；渐入仍由 pageIn 担任。 */
 .page.active{opacity:1}
 /* ==== B1 设计编译覆盖层（自动生成，勿手改；源：docs/reports/council-2026-12-07/design-system.md）==== */.ambient-orb,.hero-aura,.aura-breath{display:none}.page.active{opacity:1}.card,.feature-card,.landing-card,.about-card,.about-pricing-card,.landing-discipline,.panel{box-shadow:var(--shadow-sm),inset 0 0 0 1px rgba(122,106,71,.20)}.card:hover,.feature-card:hover,.landing-card:hover{box-shadow:var(--shadow-md),inset 0 0 0 1px rgba(122,106,71,.26)}
+/* ── toast 回纸面：纸底 + 墨字 + 左侧一道状态色 ── */
+.toast{background:var(--bg-elevated);color:var(--ink-0);border:1px solid var(--border);border-left-width:4px;box-shadow:var(--shadow-lg)}
+.toast-success{border-left-color:var(--moss)}
+.toast-error{border-left-color:var(--cinnabar);color:var(--ink-0)}
+.toast-info{border-left-color:var(--indigo)}
+.toast-icon{color:var(--ink-1)}
+.toast-success .toast-icon{color:var(--moss)}
+.toast-error .toast-icon{color:var(--cinnabar-text)}
+.toast-text{flex:1;min-width:0;line-height:1.5}
+.toast-close{flex:0 0 auto;width:24px;height:24px;display:grid;place-items:center;border:0;background:transparent;color:var(--ink-2);font-size:16px;line-height:1;cursor:pointer;border-radius:var(--radius-xs)}
+.toast-close:hover{background:rgba(122,106,71,.14);color:var(--ink-0)}
+.toast-close:focus-visible{outline:2px solid var(--cinnabar);outline-offset:2px}

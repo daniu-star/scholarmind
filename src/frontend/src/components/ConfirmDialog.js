@@ -124,8 +124,22 @@ export function showToast(message, type = 'info', duration = 3000) {
   }
   const toast = createElement('div', { className: 'toast toast-' + type, role: 'alert' });
   const iconFn = type === 'success' ? iconCheck : type === 'error' ? iconAlert : iconInfo;
-  toast.innerHTML = `<span class="toast-icon">${iconFn(18)}</span><span>${message}</span>`;
+  toast.innerHTML = `<span class="toast-icon">${iconFn(18)}</span><span class="toast-text"></span>`;
+  toast.querySelector('.toast-text').textContent = message;
+  // 错误必须能回看：不自动消失，给一个明确的关闭按钮。
+  // 其他类型仍按时长自动收起，避免堆积。
+  const persistent = type === 'error';
+  if (persistent) {
+    const closeBtn = createElement('button', { className: 'toast-close', type: 'button', 'aria-label': '关闭' });
+    closeBtn.textContent = '×';
+    closeBtn.addEventListener('click', () => {
+      toast.classList.add('toast-removing');
+      setTimeout(() => toast.remove(), 300);
+    });
+    toast.appendChild(closeBtn);
+  }
   container.appendChild(toast);
+  if (persistent) return;
   setTimeout(() => {
     toast.classList.add('toast-removing');
     setTimeout(() => toast.remove(), 300);

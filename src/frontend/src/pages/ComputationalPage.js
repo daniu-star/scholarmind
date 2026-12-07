@@ -308,7 +308,7 @@ export function ComputationalPage() {
     let aiContent = '';
 
     agentApi.streamChat({
-      agent_id: 'custom',
+      agent_id: 'computational',
       session_id: sessionId,
       message: text,
       mode: modelMode,

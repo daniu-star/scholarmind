@@ -1,10 +1,15 @@
 import { App } from './app/App.js';
 import { healthCheck, onGlobalError } from './services/api.js';
 import { state } from './app/store.js';
+import { initInteractions } from './utils/interactions.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   const root = document.getElementById('app');
   root.appendChild(App());
+
+  // 交互层：光标、名牌、下拉、聚光、渐显、倾斜、磁吸。
+  // 触屏与 prefers-reduced-motion 下自动降级（见 utils/interactions.js）。
+  initInteractions();
 
   // P0-3: 全局错误监听 — 统一的 API 错误 UI 反馈
   onGlobalError((error) => {

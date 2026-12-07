@@ -1,0 +1,202 @@
+/* 交互层的样式：光标、名牌、下拉、聚光灯、渐显、倾斜、磁吸。
+   只做「可见性」与「微位移」，不引入新的光源或彩色光晕。 */
+
+/* ── 自定义光标 ── */
+.cursor-ring,
+.cursor-dot {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 10000;
+  pointer-events: none;
+  will-change: transform;
+}
+.cursor-ring {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(122, 106, 71, 0.55);
+  transition: width 180ms var(--ease-out, ease), height 180ms var(--ease-out, ease),
+    border-color 180ms ease, background-color 180ms ease, opacity 200ms ease;
+}
+.cursor-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--cinnabar, #9e3b2e);
+  transition: opacity 160ms ease;
+}
+body[data-cursor='link'] .cursor-ring {
+  width: 52px;
+  height: 52px;
+  border-color: var(--cinnabar, #9e3b2e);
+}
+body[data-cursor='spot'] .cursor-ring {
+  width: 220px;
+  height: 220px;
+  border-color: transparent;
+  background: radial-gradient(circle, rgba(253, 249, 238, 0.22) 0%, rgba(253, 249, 238, 0) 68%);
+}
+body[data-cursor='spot'] .cursor-dot {
+  opacity: 0;
+}
+body[data-cursor='text'] .cursor-ring {
+  width: 2px;
+  height: 26px;
+  border-radius: 1px;
+  border-color: transparent;
+  background: var(--ink-1, #4c4335);
+}
+body[data-cursor='text'] .cursor-dot {
+  opacity: 0;
+}
+@media (pointer: coarse) {
+  .cursor-ring,
+  .cursor-dot {
+    display: none;
+  }
+}
+
+/* ── 悬停名牌 ── */
+[data-label] {
+  position: relative;
+}
+[data-label]::after {
+  content: attr(data-label);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  transform: translate(-50%, 6px);
+  padding: 4px 8px;
+  border-radius: var(--radius-xs, 4px);
+  background: var(--ink-0, #241e15);
+  color: var(--card, #fdf9ee);
+  font-size: 14px;
+  line-height: 1.2;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms ease, transform 220ms ease;
+  box-shadow: var(--shadow-md);
+  z-index: 20;
+}
+[data-label]:hover::after,
+[data-label]:focus-visible::after {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* ── 下拉菜单 ── */
+.menu-host {
+  position: relative;
+}
+.menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 200px;
+  padding: 6px;
+  border-radius: var(--radius-md, 10px);
+  background: var(--bg-elevated, #fffdf7);
+  border: 1px solid var(--border, #7a6a47);
+  box-shadow: var(--shadow-lg);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-8px);
+  transition: opacity 180ms ease, transform 180ms ease, visibility 0s linear 180ms;
+  z-index: 40;
+}
+/* 12px 透明缓冲：鼠标从触发器移向菜单时穿过间隙，不会误关 */
+.menu::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -12px;
+  height: 12px;
+}
+.menu-host[data-open='1'] .menu {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+  transition: opacity 180ms ease, transform 180ms ease, visibility 0s;
+}
+.menu-item {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--radius-xs, 4px);
+  background: transparent;
+  color: var(--ink-0, #241e15);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.menu-item:hover,
+.menu-item:focus-visible {
+  background: rgba(122, 106, 71, 0.12);
+}
+
+/* ── 聚光灯 ── */
+[data-spotlight] {
+  transition: box-shadow 220ms ease, transform 220ms ease;
+}
+[data-spotlight][data-lit='1'] {
+  box-shadow: var(--shadow-xl), 0 0 0 1px var(--rule, #c0ae86);
+  transform: translateY(-2px);
+}
+
+/* ── 滚动渐显 ── */
+.reveal {
+  opacity: 0;
+  transform: translateY(22px);
+  transition: opacity 420ms ease, transform 420ms var(--ease-out, ease);
+}
+.reveal[data-in='1'] {
+  opacity: 1;
+  transform: none;
+}
+
+/* ── 倾斜卡片 ── */
+[data-tilt] {
+  transform-style: preserve-3d;
+  transition: transform 220ms var(--ease-out, ease);
+  will-change: transform;
+}
+
+/* ── 磁吸按钮 ── */
+[data-magnetic] {
+  transition: transform 220ms var(--ease-out, ease);
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cursor-ring,
+  .cursor-dot {
+    display: none;
+  }
+  .reveal,
+  .reveal[data-in='1'] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  [data-spotlight],
+  [data-tilt],
+  [data-magnetic],
+  .menu {
+    transition: none;
+  }
+}
+
+/* ── 主题下拉：悬停滑出（.menu-host 由 interactions.js 驱动）──────────
+   保留原有的点击开合（theme-dropdown-open），两种方式都能开。 */
+.theme-dropdown[data-open="1"] .theme-dropdown-menu {
+  display: block;
+  animation: menu-slide-in 220ms var(--ease-out, cubic-bezier(.22,.61,.36,1)) both;
+}
+@keyframes menu-slide-in {
+  from { opacity: 0; transform: translateY(-8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}

@@ -181,7 +181,8 @@ export function TopNav() {
     { id: 'paper', label: '纸本' },
     { id: 'ink', label: '墨纸 · 夜间' },
   ];
-  const themeMenuWrap = createElement('div', { className: 'theme-dropdown' });
+  // menu-host：悬停即开、移出 1 秒后收起（逻辑在 utils/interactions.js 的 initMenus）
+  const themeMenuWrap = createElement('div', { className: 'theme-dropdown menu-host' });
   const themeBtn = createElement('button', {
     className: 'nav-icon-btn',
     'aria-label': '切换主题',

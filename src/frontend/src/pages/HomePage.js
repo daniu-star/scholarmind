@@ -3,7 +3,7 @@ import { state } from '../app/store.js';
 import { navigateTo } from '../app/router.js';
 import { DISCIPLINES, APP_VERSION } from '../utils/constants.js';
 import { DISCIPLINE_ICONS, iconMicroscope, iconLibrary, iconLink, iconPen, iconChart, iconCode, iconGraduationCap, iconClipboardCheck } from '../utils/icons.js';
-import { showPaperWorkbenchDialog } from '../components/PaperWorkbenchDialog.js';
+
 
 export function HomePage() {
   const page = createElement('div', { className: 'page active page-home' });
@@ -11,8 +11,8 @@ export function HomePage() {
   const hero = createElement('div', { className: 'hero-section' },
     createElement('div', { className: 'hero-logo' }, 'SM'),
     createElement('h1', { className: 'hero-title hero-title-display' }, 'ScholarMind'),
-    createElement('p', { className: 'hero-subtitle' }, '让学术研究更从容'),
-    createElement('p', { className: 'hero-hint' }, '选择学科开始'),
+    createElement('p', { className: 'hero-subtitle' }, '上传文献，检索证据，核对来源，导出成稿'),
+    createElement('p', { className: 'hero-hint' }, '先选学科，再进研究工作区'),
     createElement('p', { className: 'hero-motto' }, '"学问之道，无他，求其放心而已" ——《孟子·告子上》'),
   );
   page.appendChild(hero);
@@ -121,10 +121,10 @@ export function HomePage() {
     },
     {
       iconFn: iconClipboardCheck,
-      name: '论文工作台',
-      desc: '上传审稿 · 一键生成 · Pipeline 驱动',
+      name: '研究工作区',
+      desc: '上传文档 → 对账来源 → 诊断 → 导出',
       accent: 'teal',
-      action: () => showPaperWorkbenchDialog(),
+      action: () => navigateTo('research'),
     },
   ];
 

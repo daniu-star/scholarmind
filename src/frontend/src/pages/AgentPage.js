@@ -759,6 +759,17 @@ export function AgentPage({ agentId } = {}) {
 
   // ========== SEND ==========
   let abortController = null;
+  // 流式回答的文本节点；与 aiBubble 同生命周期，换气泡时重置。
+  let aiTextNode = null;
+  let scrollQueued = false;
+  function scheduleScroll() {
+    if (scrollQueued) return;
+    scrollQueued = true;
+    requestAnimationFrame(() => {
+      scrollQueued = false;
+      messagesContainer.scrollTop = messagesContainer.scrollHeight;
+    });
+  }
   let undoBar = null;
 
   function removeUndoBar() {
@@ -843,6 +854,7 @@ export function AgentPage({ agentId } = {}) {
 
     try {
       let aiBubble = null;
+      aiTextNode = null;
       let aiContent = '';
       let streamDone = false;
 
@@ -867,12 +879,20 @@ export function AgentPage({ agentId } = {}) {
           if (!aiBubble) {
             if (typingEl && typingEl.parentNode) typingEl.remove();
             aiBubble = createElement('div', { className: 'chat-bubble chat-bubble-ai accent-' + meta.color });
+            aiTextNode = document.createTextNode('');
+            aiBubble.appendChild(aiTextNode);
             messagesContainer.appendChild(aiBubble);
             updateTaskProgress('运行中', 2);
           }
           aiContent += token;
-          aiBubble.innerHTML = escapeHtml(aiContent);
-          messagesContainer.scrollTop = messagesContainer.scrollHeight;
+          // 增量追加：不重建 DOM，长回答不随长度变慢。
+          // 文本走 Text 节点，天然不解析 HTML，无需 escapeHtml。
+          if (!aiTextNode) {
+            aiTextNode = document.createTextNode('');
+            aiBubble.appendChild(aiTextNode);
+          }
+          aiTextNode.appendData(token);
+          scheduleScroll();
         },
         onThought: (thought) => {
           updateTaskProgress('深度思考中', 1);
@@ -969,6 +989,9 @@ export function AgentPage({ agentId } = {}) {
   sendBtn.addEventListener('click', sendMessage);
   input.addEventListener('keydown', e => {
     // BC-07: Enter 发送，Shift+Enter 换行，Ctrl/Cmd+Enter 也发送
+    // 输入法：Enter 常用于确认候选词，此时 isComposing 为 true（Safari 用 keyCode 229），
+    // 放行给输入法，否则中文用户打字打到一半就被发出去。
+    if (e.isComposing || e.keyCode === 229) return;
     if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
       e.preventDefault();
       sendMessage();

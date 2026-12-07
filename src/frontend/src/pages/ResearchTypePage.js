@@ -2,7 +2,7 @@ import { createElement } from '../utils/dom.js';
 import { state } from '../app/store.js';
 import { navigateTo } from '../app/router.js';
 import { RESEARCH_TYPE_ICONS, iconArrowLeft, iconClipboardCheck } from '../utils/icons.js';
-import { showPaperWorkbenchDialog } from '../components/PaperWorkbenchDialog.js';
+
 
 const disciplineLabels = {
   engineering: '工科',
@@ -102,12 +102,12 @@ export function ResearchTypePage({ discipline } = {}) {
   const wbBtn = createElement('div', { className: 'home-toolbar-btn accent-teal' },
     createElement('div', { className: 'home-toolbar-btn-icon', innerHTML: iconClipboardCheck(24) }),
     createElement('div', { className: 'home-toolbar-btn-body' },
-      createElement('div', { className: 'home-toolbar-btn-name' }, '论文工作台'),
-      createElement('div', { className: 'home-toolbar-btn-desc' }, '上传审稿 · 一键生成 · Pipeline 驱动'),
+      createElement('div', { className: 'home-toolbar-btn-name' }, '研究工作区'),
+      createElement('div', { className: 'home-toolbar-btn-desc' }, '上传文档 → 对账来源 → 诊断 → 导出'),
     ),
     createElement('div', { className: 'home-toolbar-btn-arrow' }, '→'),
   );
-  wbBtn.addEventListener('click', () => showPaperWorkbenchDialog());
+  wbBtn.addEventListener('click', () => navigateTo('research'));
   toolbar.appendChild(wbBtn);
   page.appendChild(toolbar);
 

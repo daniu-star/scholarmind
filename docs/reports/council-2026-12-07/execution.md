@@ -39,8 +39,51 @@ node tmp/design/check-small.mjs      # 真机中文小字
 
 首版把 `--text-xs` 保持 12px，理由是「12px 只给拉丁」。真机一跑，`--text-xs` 被用在 31 处中文标签上（顶部「新建/登录/注册」、学科标签、工作区状态胶囊、引导进度）。于是 `--text-xs` 直接提到 14px，中文小字归零。代价是 12px 这一档在中文界面不再用于正文，只保留给等宽数字。
 
-## 4. 没做的
+## 4. B2 兑现承诺（八项）
+
+| 项 | 改前 | 改后 |
+|---|---|---|
+| `/api/v1/agent/agents` | 写死 6 个，能聊的没列出（`VALID_AGENTS` 有 9 个） | 由 `VALID_AGENTS` 派生，补 `external_reviewer`/`computational`/`custom`，按固定顺序返回 |
+| 计算传播页身份 | `agent_id: 'custom'`，白丢方法论约束 | `agent_id: 'computational'` |
+| 未知 agent 的错误码 | 400 | 404（资源不存在） |
+| 中文输入法回车 | 确认候选词直接发送 | `if (e.isComposing || e.keyCode === 229) return;` |
+| 流式渲染 | 每 token 整段 `innerHTML` 重设，长回答卡顿 | Text 节点 `appendData`，滚动 rAF 合并（实测 `firstChildType: 3`） |
+| 错误提示 | 3 秒自动消失，用户看不到原因 | error 类常驻 + 关闭按钮，底色回纸面（原为 `#3a1a1a` 暗色块） |
+| 凭证三者匹配 | 库里有 base_url 没 key 时拼环境基线 key；provider 只回显不生效 | 缺 key 直接跳过并告警；`provider` 写入 `settings.LLM_PROVIDER` 并对研究运行时生效 |
+| 旧双管线 | 首页/学科页仍挂「论文工作台」弹窗 | 同一能力两个入口 → 统一进研究工作区，删 `PaperWorkbenchDialog.js` 与 `paperPipelineApi.js` |
+
+**一处必须说清的连带修复**：`src/backend/research/runtime.py` 的 `SUPPORTED_PROVIDERS` 原本是 `frozenset({"deepseek"})`，而 `capture_snapshot` 现在会写入真实的 `LLM_PROVIDER`。两者不同步时，配了 360 就得到 `UnavailableClient`，任务被记为不可用——这正是全量测试里 8 个 `test_research_r2` 用例失败的原因（任务不落终态，后续建任务撞上「你已有进行中的研究任务」）。已把集合扩到 `{"deepseek", "zhinao", "custom"}`（三者都走 OpenAI 兼容协议，同一个 `llm_client`）。改后 `855 passed, 1 skipped`。
+
+## 5. B3 一致性与交互（六项）
+
+1. **七种交互落地**：新增 `src/frontend/src/utils/interactions.js`（约 470 行）与 `src/frontend/src/styles/interactions.css`。光标四态（默认/链接/聚光/文本）、悬停名牌只给无文字图标按钮、下拉进入即开离开 1 秒收起、聚光灯同刻只亮一个、滚动渐显只播一次、倾斜 ±6°、磁吸半径 96px 系数 0.28。`prefers-reduced-motion` 与 `pointer:coarse` 全量降级。
+2. **动态内容也能被标记**：`MutationObserver` 监听 `body`，素材面板/任务中心的后续插入卡片同样获得倾斜与聚光（实测插入 400ms 后 `tilt:true`）。
+3. **主题下拉改悬停驱动**：`TopNav` 的 `theme-dropdown` 加 `menu-host` 类，复用同一套开合逻辑，点击通道保留。
+4. **路由去重**：`#agent` 与 `#researcher` 是同一个页面、同一个 `agentId`、零入边。删掉重复路由，保留别名 `ROUTE_ALIASES = { agent: 'researcher' }`，老书签仍可用（实测 `#agent` → 标题「研究员对话」、`notFound:false`）；未知路由仍是 404 页。
+5. **首屏说清这是什么**：落地页 `h1` 由「让学术研究，回归思考本身」改为「从选题到成稿，每处引用都能点回原文」，副文案把 RAG/多 Agent 换成「上传文献，检索证据，核对来源，导出 Word」；首页副标题同样改为四步动作。另删掉无法证实的「13 Agent 协作循环精炼」。
+6. **按刊导出真的不一样**：`src/backend/services/journal_formatter.py` 原来四个刊只差页边距。现在每刊有正文字号、行距、首行缩进、三线表、参考文献悬挂缩进与题目字号规格，新增 `JOURNAL_SPECS` / `list_specs()` 供前端说明差异。实测四刊产物字节数不同（35,842–35,848 B），新增 6 个规格测试。
+
+## 6. 没做的
 
 - `--rule` 仍是 `#C0AE86`（纸面 1.35:1），它当分隔线用，不承担控件边界。
 - `.asset-thumb` 在横卡里 `height:auto` 会被父卡拉伸，第 3 张起缩略图偏高，未处理。
-- 观感终判：本机无视觉通道（`describe_image` HTTP 402），只做了几何与像素数值断言，截图见 `shots/b1/`。
+- 后端 `/api/v1/paper-pipeline/*` 暂留：`test_idor_security.py` 与 `test_auth_entitlements.py` 有 7 处依赖，删路由要先改测试，本轮只下前端入口。
+- 175KB 单行 CSS 未做构建期拆分。
+- 观感终判：本机无视觉通道（`describe_image` HTTP 402），只做几何与像素数值断言，截图见 `shots/b1/` 与 `shots/b3/`。
+
+## 7. 数字对照
+
+| 指标 | B1 前 | B1 后 | B2/B3 后 |
+|---|---|---|---|
+| CSS 字节 | 175,909 | 175,884 | 177,528（+交互层与 toast） |
+| 字号档位 | 19 档 / 越界 81 条 | 6 档 / 越界 0 | 6 档 / 越界 0 |
+| 12px 以下中文 | 首页 31 / 研究 15 / 素材 8 处 | 0 | 0 |
+| 圆角写法 | 20 种 | 10 种（4 条为合法复合） | 10 种 |
+| `transition:all` | 76 | 0 | 0 |
+| 规则横格纹理 | 3 条 repeating-gradient | 0（真纤维 1 处） | 0 |
+| 间距非 4 倍数 | 32.0% | 0.1% | 0.1% |
+| 卡片/页面亮度对比 | 1.53:1（`--bg-elevated` 与卡片 1.03） | 浮层 1.58:1 | 1.58:1 |
+| 控件边界对比 | `#A8966C` 1.80:1 | 3.28:1 | 3.28:1 |
+| 无效承诺 | — | — | 「13 Agent」「论文工作台」双入口已处理 |
+| 后端测试 | 834 passed | — | 855 passed, 1 skipped |
+| 23 路由点击回归 | failures: none | none | none |

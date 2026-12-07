@@ -1,4 +1,5 @@
 import { state, watch } from './store.js';
+import { refreshInteractions } from '../utils/interactions.js';
 import { createElement } from '../utils/dom.js';
 import { iconGraduationCap } from '../utils/icons.js';
 
@@ -49,7 +50,6 @@ const pageLoaders = {
   'architect':      () => import('../pages/AgentPage.js').then(m => m.AgentPage),
   'synthesizer':    () => import('../pages/AgentPage.js').then(m => m.AgentPage),
   'polisher':       () => import('../pages/AgentPage.js').then(m => m.AgentPage),
-  'agent':          () => import('../pages/AgentPage.js').then(m => m.AgentPage),
   'custom-agent':   () => import('../pages/AgentPage.js').then(m => m.AgentPage),
   'external-reviewer': () => import('../pages/AgentPage.js').then(m => m.AgentPage),
   'settings':       () => import('../pages/SettingsPage.js').then(m => m.SettingsPage),
@@ -75,7 +75,6 @@ const routes = {
   'architect':      { title: '架构师对话', props: { agentId: 'architect' } },
   'synthesizer':    { title: '综述员对话', props: { agentId: 'synthesizer' } },
   'polisher':       { title: '润色员对话', props: { agentId: 'polisher' } },
-  'agent':          { title: '智能体对话', props: { agentId: 'researcher' } },
   'custom-agent':   { title: '自定义Agent', props: { agentId: 'custom' } },
   'external-reviewer': { title: '外审专家对话', props: { agentId: 'external_reviewer' } },
   'settings':       { title: '设置', props: {} },
@@ -92,6 +91,14 @@ const routes = {
 let navDirection = 0; // -1=backward, 0=same, 1=forward
 let prevPageId = 'landing';
 
+// 旧链接兼容：#agent 曾与 #researcher 完全同页同参（同一个 AgentPage、同一个 agentId），
+// 是两套入口暴露同一页面造成的重复。保留别名把老链接导到目标页，不再维护第二份路由。
+const ROUTE_ALIASES = { agent: 'researcher' };
+
+export function resolveRouteId(pageId) {
+  return ROUTE_ALIASES[pageId] || pageId;
+}
+
 export function navigateTo(pageId, extraState = {}) {
   Object.assign(state, extraState);
   // Determine navigation direction for transition
@@ -105,6 +112,10 @@ export function navigateTo(pageId, extraState = {}) {
 
 export function initRouter(container) {
   let currentCleanup = null;
+
+  // 首屏也要走别名归一：store 里 currentPage 直接取自 hash，
+  // 老书签打开 #agent 时必须落到 researcher，否则查不到 routes 会渲染 404。
+  state.currentPage = resolveRouteId(state.currentPage);
 
   const renderCurrent = () => {
     const pageId = state.currentPage;
@@ -201,6 +212,10 @@ export function initRouter(container) {
       if (newPage._cleanup) {
         currentCleanup = newPage._cleanup;
       }
+
+      // 新页面的卡片/区块需要重新打交互标记（倾斜、聚光、渐显、磁吸）。
+      // 用 rAF 等布局稳定后再扫，否则 getBoundingClientRect 拿到的是未排版尺寸。
+      requestAnimationFrame(() => refreshInteractions());
     }).catch(err => {
       clearTimeout(loadingTimer);
       if (loadingEl && loadingEl.parentNode) loadingEl.remove();
@@ -214,7 +229,7 @@ export function initRouter(container) {
   renderCurrent();
 
   window.addEventListener('hashchange', () => {
-    const pageId = window.location.hash.slice(1) || 'homepage';
+    const pageId = resolveRouteId(window.location.hash.slice(1) || 'homepage');
     state.currentPage = pageId;
   });
 
