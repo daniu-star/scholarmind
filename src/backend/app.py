@@ -290,7 +290,19 @@ def create_app() -> FastAPI:
     # 导致 404 被前端统一报为"后端未启动"。现已恢复（routers/upload.py）。
     # FR-12：skills / browser_agent 路由已下线（前端恒传 skill_ids=[]，浏览器代理首期不开放）。
     # 此处不再 import，否则干净 clone 下 create_app() 会抛 ImportError。
-    from src.backend.routers import agent, ws, paper_pipeline, paper_review, code_execution, auth, payment, export, writing, upload
+    from src.backend.routers import (
+        admin_llm_config,
+        agent,
+        auth,
+        code_execution,
+        export,
+        paper_pipeline,
+        paper_review,
+        payment,
+        upload,
+        writing,
+        ws,
+    )
     from src.backend.core.metrics import get_metrics, set_app_info
 
     # P1-28（2026-12-05）：`knowledge` 路由已删除。它绕过了研究域的
@@ -315,6 +327,9 @@ def create_app() -> FastAPI:
     app.include_router(export.router, prefix="/api/v1")
     app.include_router(writing.router, prefix="/api/v1")
     app.include_router(upload.router, prefix="/api/v1")
+    # 服务凭证：管理员在设置页在线维护 LLM 底座 / Key（无需改环境变量重新部署）。
+    # 端点自身强制 require_admin，未登录调用一律 401/403。
+    app.include_router(admin_llm_config.router, prefix="/api/v1")
 
     # ── 研究模块（PRD v1.0 R0）────────────────────────────────
     # 统一任务入口 /api/v1/research/*，能力状态、归属隔离与错误结构都由该路由负责。

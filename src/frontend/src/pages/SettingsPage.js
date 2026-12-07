@@ -5,6 +5,7 @@ import { showConfirmDialog, showToast } from '../components/ConfirmDialog.js';
 import { resetOnboarding } from '../components/Onboarding.js';
 import { APP_VERSION } from '../utils/constants.js';
 import { iconHome, iconArrowLeft } from '../utils/icons.js';
+import { LlmCredentialPanel } from '../components/LlmCredentialPanel.js';
 
 function isValidUrlOrEmpty(val) {
   if (!val) return true;
@@ -153,6 +154,12 @@ export function SettingsPage() {
   apiSection.appendChild(apiError);
   apiSection.appendChild(apiHint);
   rightCol.appendChild(apiSection);
+
+  // 服务凭证（管理员）：放在「服务地址」之后 —— 那个是浏览器端 baseUrl，
+  // 这个才是真正决定后端用哪把 Key 的地方，两者容易混淆，顺序上紧邻并加注区分。
+  const credPanel = LlmCredentialPanel();
+  rightCol.appendChild(credPanel);
+  unsubscribers.push(() => { try { credPanel._cleanup && credPanel._cleanup(); } catch (e) {} });
 
   // About 区 — 丰富列表
   const themeLabelMap = { paper: '纸本', ink: '墨纸 · 夜间' };

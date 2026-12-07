@@ -145,11 +145,17 @@ def _public_user(user: User, entitlements: dict | None = None) -> dict:
             actual_plan = "free"
     else:
         actual_plan = user.plan
+    # role/is_admin 供前端决定是否渲染「服务凭证」等管理员入口。
+    # 判定与 require_admin 保持同一口径，避免前端显示入口但后端 403。
+    admin_names = {n.strip() for n in (settings.ADMIN_USERNAMES or "").split(",") if n.strip()}
+    is_admin = user.role == "admin" or (user.username or "") in admin_names
     return {
         "id": user.id,
         "phone": _mask_phone(user.phone),
         "nickname": user.nickname or (user.phone[-4:] if user.phone else "用户"),
         "plan": actual_plan,
+        "role": user.role or "user",
+        "is_admin": is_admin,
     }
 
 

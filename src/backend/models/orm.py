@@ -216,6 +216,37 @@ class User(Base):
     def __repr__(self): return f"<User {self.username}>"
 
 
+class LlmConfig(Base):
+    """LLM 服务凭证（管理员在设置页维护的单行配置）。
+
+    为什么要落库而不是只读环境变量：线上环境（Vercel）改环境变量必须重新部署，
+    而换 Key / 换底座是运维动作，不该以一次全站发布为代价。
+
+    - 本表恒只有 id=1 一行；没有行表示「沿用环境变量」，即删掉配置就等于回退。
+    - ``api_key_encrypted`` 用 Fernet 加密（密钥由 JWT_SECRET_KEY 派生），
+      任何接口都不返回明文，只返回后四位用于核对。
+    """
+
+    __tablename__ = "llm_configs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    provider: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="deepseek", comment="deepseek / zhinao / custom"
+    )
+    base_url: Mapped[str] = mapped_column(String(256), nullable=False, default="")
+    model_flash: Mapped[str] = mapped_column(String(128), nullable=False, default="")
+    model_pro: Mapped[str] = mapped_column(String(128), nullable=False, default="")
+    api_key_encrypted: Mapped[str] = mapped_column(
+        Text, nullable=False, default="", comment="Fernet 密文，禁止在接口中回传"
+    )
+    api_key_hint: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="", comment="明文后四位，仅用于界面核对"
+    )
+    disable_thinking: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    updated_by: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=_utcnow, onupdate=_utcnow)
+
+
 class UserQuota(Base):
     __tablename__ = "user_quotas"
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)

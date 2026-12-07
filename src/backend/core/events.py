@@ -39,8 +39,36 @@ async def _ensure_schema_columns(engine) -> None:
         ("user_quotas", "trial_revision_credits", "INTEGER", "0"),
     ]
 
+    # 新表兜底：SERVERLESS_MODE 跳过 Alembic，老库上不会存在 llm_configs。
+    # 用 CREATE TABLE IF NOT EXISTS 而不是 Base.metadata.create_all，
+    # 避免在托管库上意外重建其它表。
+    create_tables = [
+        (
+            "llm_configs",
+            """CREATE TABLE IF NOT EXISTS llm_configs (
+                id INTEGER PRIMARY KEY,
+                provider VARCHAR(32) NOT NULL DEFAULT 'deepseek',
+                base_url VARCHAR(256) NOT NULL DEFAULT '',
+                model_flash VARCHAR(128) NOT NULL DEFAULT '',
+                model_pro VARCHAR(128) NOT NULL DEFAULT '',
+                api_key_encrypted TEXT NOT NULL DEFAULT '',
+                api_key_hint VARCHAR(16) NOT NULL DEFAULT '',
+                disable_thinking BOOLEAN NOT NULL DEFAULT FALSE,
+                updated_by INTEGER,
+                updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )""",
+        ),
+    ]
+
     try:
         async with engine.connect() as conn:
+            for table_name, ddl in create_tables:
+                try:
+                    await conn.execute(sa_text(ddl))
+                    await conn.commit()
+                    logger.info(f"schema_auto_fix: ensured table {table_name}")
+                except Exception:
+                    pass
             for table, col, col_type, default_val in migrations:
                 default_clause = f" DEFAULT {default_val}" if default_val else ""
                 try:
@@ -209,6 +237,18 @@ async def startup(app: FastAPI) -> None:
 
     # 自动修复缺失的数据库列（Alembic 不可用时，create_all 不会修改已有表）
     await _ensure_schema_columns(engine)
+
+    # 应用库内的 LLM 凭证：管理员在设置页改过就覆盖环境变量（冷启动必须重放，
+    # 否则 serverless 每个新实例都会退回环境变量里的旧值）。
+    try:
+        from ..services import llm_config_service
+
+        async with session_factory() as _cfg_session:
+            applied = await llm_config_service.hydrate(_cfg_session)
+        if applied:
+            logger.info("llm_config_hydrated_from_database")
+    except Exception as e:
+        logger.warning(f"llm_config_hydrate_failed error={e}")
 
     # 初始化预设技能（seeder）
     await _seed_preset_skills(session_factory)
