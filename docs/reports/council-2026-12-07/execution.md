@@ -87,3 +87,26 @@ node tmp/design/check-small.mjs      # 真机中文小字
 | 无效承诺 | — | — | 「13 Agent」「论文工作台」双入口已处理 |
 | 后端测试 | 834 passed | — | 855 passed, 1 skipped |
 | 23 路由点击回归 | failures: none | none | none |
+
+## 8. 上线验收（生产 https://www.quannengyanjiu.cn，commit `93b1a0c`）
+
+| 检查 | 结果 |
+|---|---|
+| `/api/v1/health` | 200 · `llm_provider: zhinao` · `model_circuit.state: closed` |
+| `POST /api/v1/agent/chat`（`agent_id=asset_collector`） | 200 · 1,115 字中文回答 |
+| `/api/v1/agent/agents` | 9 个：`researcher/reviewer/architect/synthesizer/polisher/asset_collector/external_reviewer/computational/custom` |
+| 纸纤维资源 | `GET /seed-assets/paper-fiber-real.webp` → 200 · `image/webp` · 82,976 B（与本地同字节） |
+| 首页 token | `--text-sm: 14px` · `--border: #7A6A47` |
+| 交互标记量（首页） | 倾斜 14 / 聚光 14 / 磁吸 3 / 渐显 6 / 下拉宿主 1 |
+| 磁吸实测 | 靠近 → `matrix(1,0,0,1,-4.27,0)`；离开 → `none` |
+| 倾斜实测 | `matrix3d(...)` 生效，`data-lit="1"`，同刻亮点数 1 |
+| 滚动渐显 | 6 个 `.reveal`，滚到底后未触发 **0** |
+| 下拉延迟 | 悬停开 → 500ms 仍开 → 1.4s 已关 |
+| 光标态 | 移到主按钮 → `data-cursor="link"`，环存在 |
+| 首屏文案 | 「从选题到成稿，每处引用都能点回原文」 |
+| `#agent` 别名 | 标题「研究员对话」· `notFound:false` |
+| 未知路由 | `.not-found-page` 可见（`opacity:1`） |
+| 12 页扫站 | 全部 `has404:false`；仅 `computational` 404 `code-execution/packages`（设计内）、`settings` 403 `admin/llm-config`（未登录） |
+| 控制台 | 0 错误；页面异常 0 |
+
+截图：`shots/b3/prod-homepage.png`、`shots/b3/prod-landing.png`、`shots/b3/landing.png`、`shots/b3/homepage.png`。
