@@ -1,0 +1,787 @@
+{
+  "base": "http://127.0.0.1:5174",
+  "capturedAt": "2026-12-07T09:01:02.559Z",
+  "screens": {
+    "landing-desk": {
+      "title": "ScholarMind",
+      "fonts": {
+        "14": 67,
+        "15": 3,
+        "16": 68,
+        "32": 35,
+        "72": 1,
+        "14.4": 5,
+        "18.4": 5,
+        "20.8": 1,
+        "13.3333": 4,
+        "41.6": 5,
+        "16.8": 3,
+        "15.2": 33,
+        "19.2": 6,
+        "14.72": 6,
+        "38.4": 20,
+        "17.6": 1,
+        "12.8": 1,
+        "14.08": 1
+      },
+      "radii": {
+        "8px": 2,
+        "6px": 10,
+        "50%": 10,
+        "16px": 4,
+        "4px": 3,
+        "28px": 6,
+        "24px": 4
+      },
+      "bgs": {
+        "rgb(220, 203, 152)": 4,
+        "rgba(158, 59, 46, 0.1)": 4,
+        "rgb(253, 249, 238)": 21
+      },
+      "texts": {
+        "rgb(36, 30, 21)": 150,
+        "rgb(253, 249, 238)": 47,
+        "rgb(76, 67, 53)": 27,
+        "rgb(87, 73, 47)": 11,
+        "rgb(0, 0, 0)": 4,
+        "rgb(55, 82, 63)": 25,
+        "rgb(138, 50, 38)": 1
+      },
+      "shadowsCount": 21,
+      "pureBlackShadows": 0,
+      "minFont": 12.8,
+      "minFontEl": "global-nav-logo-icon",
+      "cjkNodes": 69,
+      "cjkUnder13": 0,
+      "docOverflowX": 0,
+      "docHeight": 4059,
+      "bodyBg": "rgb(220, 203, 152)",
+      "textLen": 802,
+      "hueBuckets": [
+        45
+      ],
+      "hueCount": 1,
+      "primaryContrast": 10.25,
+      "screenshot": {
+        "file": "docs/reports/council-2026-12-07/shots/landing-desk.png",
+        "bytes": 576321,
+        "width": 1440,
+        "height": 900
+      }
+    },
+    "homepage-desk": {
+      "title": "ScholarMind · 工作台",
+      "fonts": {
+        "14": 66,
+        "16": 77,
+        "18": 17,
+        "20": 1,
+        "22": 1,
+        "24": 20,
+        "32": 23,
+        "44": 1,
+        "21.6": 2,
+        "13.3333": 23
+      },
+      "radii": {
+        "0px": 2,
+        "6px": 30,
+        "4px": 2,
+        "9999px": 1,
+        "10px": 32,
+        "2px": 1
+      },
+      "bgs": {
+        "rgb(220, 203, 152)": 6,
+        "rgb(138, 50, 38)": 5,
+        "rgba(166, 124, 56, 0.12)": 7,
+        "rgb(253, 249, 238)": 34,
+        "rgba(61, 90, 97, 0.12)": 1,
+        "rgba(158, 59, 46, 0.1)": 2,
+        "rgba(82, 184, 174, 0.12)": 1,
+        "rgba(36, 30, 21, 0.42)": 1
+      },
+      "texts": {
+        "rgb(36, 30, 21)": 97,
+        "rgb(253, 249, 238)": 16,
+        "rgb(110, 77, 26)": 29,
+        "rgb(76, 67, 53)": 66,
+        "rgb(87, 73, 47)": 11,
+        "rgb(61, 90, 97)": 12
+      },
+      "shadowsCount": 13,
+      "pureBlackShadows": 0,
+      "minFont": 13.3333,
+      "minFontEl": "nav-icon-btn nav-search-btn",
+      "cjkNodes": 70,
+      "cjkUnder13": 0,
+      "docOverflowX": 0,
+      "docHeight": 1852,
+      "bodyBg": "rgb(220, 203, 152)",
+      "textLen": 852,
+      "hueBuckets": [
+        0,
+        45
+      ],
+      "hueCount": 2,
+      "primaryContrast": 10.25,
+      "screenshot": {
+        "file": "docs/reports/council-2026-12-07/shots/homepage-desk.png",
+        "bytes": 246627,
+        "width": 1440,
+        "height": 900
+      }
+    },
+    "research-desk": {
+      "title": "研究工作区 · ScholarMind",
+      "fonts": {
+        "9": 1,
+        "10": 9,
+        "11": 8,
+        "14": 147,
+        "16": 97,
+        "17": 1,
+        "20": 1,
+        "22": 1,
+        "21.6": 2,
+        "13.3333": 23,
+        "16.56": 2
+      },
+      "radii": {
+        "0px": 2,
+        "6px": 10,
+        "4px": 9,
+        "9999px": 5,
+        "999px": 30,
+        "10px": 13,
+        "7px": 1,
+        "8px": 2,
+        "50%": 9,
+        "3px": 1,
+        "2px": 1
+      },
+      "bgs": {
+        "rgb(220, 203, 152)": 7,
+        "rgb(138, 50, 38)": 5,
+        "rgba(166, 124, 56, 0.12)": 5,
+        "rgba(245, 158, 11, 0.1)": 4,
+        "rgb(253, 249, 238)": 5,
+        "rgb(251, 247, 234)": 1,
+        "rgba(142, 152, 162, 0.1)": 1,
+        "rgba(208, 90, 82, 0.1)": 3,
+        "rgba(63, 185, 80, 0.1)": 13,
+        "rgba(158, 59, 46, 0.1)": 1,
+        "rgba(74, 138, 212, 0.1)": 1,
+        "rgba(36, 30, 21, 0.42)": 1
+      },
+      "texts": {
+        "rgb(36, 30, 21)": 115,
+        "rgb(253, 249, 238)": 12,
+        "rgb(110, 77, 26)": 18,
+        "rgb(76, 67, 53)": 89,
+        "rgb(138, 50, 38)": 8,
+        "rgb(158, 59, 46)": 6,
+        "rgb(55, 82, 63)": 13,
+        "rgb(87, 73, 47)": 16,
+        "rgb(31, 27, 22)": 4,
+        "rgb(91, 83, 72)": 8,
+        "rgb(176, 138, 79)": 1,
+        "rgb(61, 90, 97)": 2
+      },
+      "shadowsCount": 2,
+      "pureBlackShadows": 0,
+      "minFont": 9,
+      "minFontEl": "poem-seal-no",
+      "cjkNodes": 95,
+      "cjkUnder13": 0,
+      "docOverflowX": 0,
+      "docHeight": 930,
+      "bodyBg": "rgb(220, 203, 152)",
+      "textLen": 958,
+      "hueBuckets": [
+        0,
+        45
+      ],
+      "hueCount": 2,
+      "primaryContrast": 10.25,
+      "screenshot": {
+        "file": "docs/reports/council-2026-12-07/shots/research-desk.png",
+        "bytes": 323218,
+        "width": 1440,
+        "height": 900
+      }
+    },
+    "researcher-desk": {
+      "title": "研究员对话 · ScholarMind",
+      "fonts": {
+        "14": 121,
+        "16": 72,
+        "17": 1,
+        "18": 16,
+        "20": 1,
+        "22": 5,
+        "24": 3,
+        "21.6": 2,
+        "13.3333": 23,
+        "20.8": 5,
+        "14.4": 8,
+        "17.6": 3,
+        "15.2": 1
+      },
+      "radii": {
+        "0px": 4,
+        "6px": 17,
+        "4px": 7,
+        "9999px": 11,
+        "10px": 26,
+        "50%": 4,
+        "2px": 1
+      },
+      "bgs": {
+        "rgb(220, 203, 152)": 14,
+        "rgb(138, 50, 38)": 3,
+        "rgba(166, 124, 56, 0.12)": 7,
+        "rgba(84, 112, 95, 0.12)": 1,
+        "rgb(253, 249, 238)": 15,
+        "rgb(246, 241, 226)": 1,
+        "rgba(36, 30, 21, 0.42)": 3,
+        "rgb(217, 203, 166)": 1,
+        "rgb(110, 77, 26)": 1
+      },
+      "texts": {
+        "rgb(36, 30, 21)": 83,
+        "rgb(253, 249, 238)": 16,
+        "rgb(110, 77, 26)": 18,
+        "rgb(76, 67, 53)": 87,
+        "rgb(87, 73, 47)": 34,
+        "rgb(55, 82, 63)": 1,
+        "rgb(138, 50, 38)": 21,
+        "rgb(61, 90, 97)": 1
+      },
+      "shadowsCount": 5,
+      "pureBlackShadows": 0,
+      "minFont": 13.3333,
+      "minFontEl": "nav-icon-btn nav-search-btn",
+      "cjkNodes": 71,
+      "cjkUnder13": 0,
+      "docOverflowX": 0,
+      "docHeight": 926,
+      "bodyBg": "rgb(220, 203, 152)",
+      "textLen": 763,
+      "hueBuckets": [
+        0,
+        30,
+        45
+      ],
+      "hueCount": 3,
+      "primaryContrast": 6.03,
+      "screenshot": {
+        "file": "docs/reports/council-2026-12-07/shots/researcher-desk.png",
+        "bytes": 191780,
+        "width": 1440,
+        "height": 900
+      }
+    },
+    "writing-desk": {
+      "title": "写作工作台 · ScholarMind",
+      "fonts": {
+        "14": 47,
+        "16": 49,
+        "18": 1,
+        "22": 1,
+        "21.6": 2,
+        "13.3333": 23
+      },
+      "radii": {
+        "0px": 2,
+        "6px": 12,
+        "4px": 9,
+        "9999px": 1,
+        "10px": 11,
+        "2px": 1
+      },
+      "bgs": {
+        "rgb(220, 203, 152)": 9,
+        "rgb(138, 50, 38)": 5,
+        "rgba(166, 124, 56, 0.12)": 5,
+        "rgb(253, 249, 238)": 5,
+        "rgb(246, 241, 226)": 3,
+        "rgba(36, 30, 21, 0.42)": 1
+      },
+      "texts": {
+        "rgb(36, 30, 21)": 47,
+        "rgb(253, 249, 238)": 12,
+        "rgb(110, 77, 26)": 19,
+        "rgb(76, 67, 53)": 40,
+        "rgb(87, 73, 47)": 5
+      },
+      "shadowsCount": 3,
+      "pureBlackShadows": 0,
+      "minFont": 13.3333,
+      "minFontEl": "nav-icon-btn nav-search-btn",
+      "cjkNodes": 29,
+      "cjkUnder13": 0,
+      "docOverflowX": 0,
+      "docHeight": 930,
+      "bodyBg": "rgb(220, 203, 152)",
+      "textLen": 366,
+      "hueBuckets": [
+        0,
+        45
+      ],
+      "hueCount": 2,
+      "primaryContrast": 10.25,
+      "screenshot": {
+        "file": "docs/reports/council-2026-12-07/shots/writing-desk.png",
+        "bytes": 156980,
+        "width": 1440,
+        "height": 900
+      }
+    },
+    "settings-desk": {
+      "title": "设置 · ScholarMind",
+      "fonts": {
+        "14": 64,
+        "16": 52,
+        "22": 1,
+        "24": 1,
+        "21.6": 2,
+        "13.3333": 23
+      },
+      "radii": {
+        "0px": 2,
+        "6px": 15,
+        "4px": 3,
+        "9999px": 1,
+        "10px": 12,
+        "20px": 1,
+        "2px": 1
+      },
+      "bgs": {
+        "rgb(220, 203, 152)": 7,
+        "rgb(138, 50, 38)": 3,
+        "rgba(166, 124, 56, 0.12)": 6,
+        "rgb(253, 249, 238)": 3,
+        "rgba(158, 59, 46, 0.1)": 1,
+        "rgba(36, 30, 21, 0.42)": 1
+      },
+      "texts": {
+        "rgb(36, 30, 21)": 56,
+        "rgb(253, 249, 238)": 10,
+        "rgb(110, 77, 26)": 18,
+        "rgb(76, 67, 53)": 47,
+        "rgb(87, 73, 47)": 12
+      },
+      "shadowsCount": 1,
+      "pureBlackShadows": 0,
+      "minFont": 13.3333,
+      "minFontEl": "nav-icon-btn nav-search-btn",
+      "cjkNodes": 40,
+      "cjkUnder13": 0,
+      "docOverflowX": 0,
+      "docHeight": 916,
+      "bodyBg": "rgb(220, 203, 152)",
+      "textLen": 516,
+      "hueBuckets": [
+        0,
+        45
+      ],
+      "hueCount": 2,
+      "primaryContrast": 10.25,
+      "screenshot": {
+        "file": "docs/reports/council-2026-12-07/shots/settings-desk.png",
+        "bytes": 148938,
+        "width": 1440,
+        "height": 900
+      }
+    },
+    "landing-mobile": {
+      "title": "ScholarMind",
+      "fonts": {
+        "14": 67,
+        "15": 3,
+        "16": 67,
+        "32": 35,
+        "40": 1,
+        "14.4": 5,
+        "18.4": 5,
+        "13.3333": 4,
+        "28.8": 5,
+        "16.8": 3,
+        "15.2": 33,
+        "19.2": 6,
+        "14.72": 6,
+        "38.4": 20,
+        "17.6": 1,
+        "12.8": 1,
+        "14.08": 1
+      },
+      "radii": {
+        "8px": 2,
+        "6px": 10,
+        "50%": 10,
+        "16px": 4,
+        "4px": 3,
+        "28px": 6,
+        "24px": 4
+      },
+      "bgs": {
+        "rgb(220, 203, 152)": 4,
+        "rgba(158, 59, 46, 0.1)": 4,
+        "rgb(253, 249, 238)": 21
+      },
+      "texts": {
+        "rgb(36, 30, 21)": 148,
+        "rgb(253, 249, 238)": 47,
+        "rgb(76, 67, 53)": 27,
+        "rgb(87, 73, 47)": 11,
+        "rgb(0, 0, 0)": 4,
+        "rgb(55, 82, 63)": 25,
+        "rgb(138, 50, 38)": 1
+      },
+      "shadowsCount": 21,
+      "pureBlackShadows": 0,
+      "minFont": 12.8,
+      "minFontEl": "global-nav-logo-icon",
+      "cjkNodes": 69,
+      "cjkUnder13": 0,
+      "docOverflowX": 0,
+      "docHeight": 6360,
+      "bodyBg": "rgb(220, 203, 152)",
+      "textLen": 802,
+      "hueBuckets": [
+        45
+      ],
+      "hueCount": 1,
+      "primaryContrast": 10.25,
+      "screenshot": {
+        "file": "docs/reports/council-2026-12-07/shots/landing-mobile.png",
+        "bytes": 435140,
+        "width": 390,
+        "height": 844
+      }
+    },
+    "homepage-mobile": {
+      "title": "ScholarMind · 工作台",
+      "fonts": {
+        "14": 58,
+        "16": 76,
+        "18": 17,
+        "20": 1,
+        "22": 1,
+        "24": 20,
+        "32": 23,
+        "44": 1,
+        "16.8": 1,
+        "13.6": 1,
+        "13.3333": 15
+      },
+      "radii": {
+        "0px": 2,
+        "6px": 28,
+        "4px": 2,
+        "10px": 32,
+        "2px": 1
+      },
+      "bgs": {
+        "rgb(220, 203, 152)": 6,
+        "rgb(138, 50, 38)": 5,
+        "rgb(253, 249, 238)": 34,
+        "rgba(61, 90, 97, 0.12)": 1,
+        "rgba(158, 59, 46, 0.1)": 2,
+        "rgba(166, 124, 56, 0.12)": 6,
+        "rgba(82, 184, 174, 0.12)": 1,
+        "rgba(36, 30, 21, 0.42)": 1
+      },
+      "texts": {
+        "rgb(36, 30, 21)": 96,
+        "rgb(253, 249, 238)": 15,
+        "rgb(110, 77, 26)": 24,
+        "rgb(76, 67, 53)": 56,
+        "rgb(87, 73, 47)": 11,
+        "rgb(61, 90, 97)": 12
+      },
+      "shadowsCount": 13,
+      "pureBlackShadows": 0,
+      "minFont": 13.3333,
+      "minFontEl": "nav-icon-btn nav-search-btn",
+      "cjkNodes": 66,
+      "cjkUnder13": 0,
+      "docOverflowX": 0,
+      "docHeight": 3678,
+      "bodyBg": "rgb(220, 203, 152)",
+      "textLen": 822,
+      "hueBuckets": [
+        0,
+        45
+      ],
+      "hueCount": 2,
+      "primaryContrast": 10.25,
+      "screenshot": {
+        "file": "docs/reports/council-2026-12-07/shots/homepage-mobile.png",
+        "bytes": 218371,
+        "width": 390,
+        "height": 844
+      }
+    },
+    "research-mobile": {
+      "title": "研究工作区 · ScholarMind",
+      "fonts": {
+        "9": 1,
+        "10": 9,
+        "14": 135,
+        "15": 2,
+        "16": 91,
+        "17": 1,
+        "20": 1,
+        "22": 1,
+        "16.8": 1,
+        "13.6": 1,
+        "13.3333": 15
+      },
+      "radii": {
+        "0px": 2,
+        "6px": 8,
+        "4px": 8,
+        "999px": 30,
+        "12px": 1,
+        "10px": 13,
+        "7px": 1,
+        "8px": 2,
+        "50%": 9,
+        "9999px": 4,
+        "3px": 1,
+        "2px": 1
+      },
+      "bgs": {
+        "rgb(220, 203, 152)": 7,
+        "rgb(138, 50, 38)": 5,
+        "rgba(245, 158, 11, 0.1)": 4,
+        "rgb(253, 249, 238)": 5,
+        "rgb(251, 247, 234)": 1,
+        "rgba(142, 152, 162, 0.1)": 1,
+        "rgba(208, 90, 82, 0.1)": 3,
+        "rgba(63, 185, 80, 0.1)": 13,
+        "rgba(158, 59, 46, 0.1)": 1,
+        "rgba(74, 138, 212, 0.1)": 1,
+        "rgba(36, 30, 21, 0.42)": 1,
+        "rgba(166, 124, 56, 0.12)": 4
+      },
+      "texts": {
+        "rgb(36, 30, 21)": 115,
+        "rgb(253, 249, 238)": 11,
+        "rgb(110, 77, 26)": 13,
+        "rgb(76, 67, 53)": 75,
+        "rgb(138, 50, 38)": 8,
+        "rgb(158, 59, 46)": 6,
+        "rgb(55, 82, 63)": 13,
+        "rgb(87, 73, 47)": 8,
+        "rgb(31, 27, 22)": 4,
+        "rgb(91, 83, 72)": 2,
+        "rgb(176, 138, 79)": 1,
+        "rgb(61, 90, 97)": 2
+      },
+      "shadowsCount": 2,
+      "pureBlackShadows": 0,
+      "minFont": 9,
+      "minFontEl": "poem-seal-no",
+      "cjkNodes": 91,
+      "cjkUnder13": 0,
+      "docOverflowX": 0,
+      "docHeight": 860,
+      "bodyBg": "rgb(220, 203, 152)",
+      "textLen": 479,
+      "hueBuckets": [
+        0,
+        45
+      ],
+      "hueCount": 2,
+      "primaryContrast": 10.25,
+      "screenshot": {
+        "file": "docs/reports/council-2026-12-07/shots/research-mobile.png",
+        "bytes": 65767,
+        "width": 390,
+        "height": 844
+      }
+    },
+    "researcher-mobile": {
+      "title": "研究员对话 · ScholarMind",
+      "fonts": {
+        "14": 82,
+        "16": 59,
+        "18": 15,
+        "20": 1,
+        "22": 5,
+        "24": 3,
+        "16.8": 1,
+        "13.6": 1,
+        "13.3333": 15,
+        "20.8": 5,
+        "14.4": 8,
+        "17.6": 3,
+        "15.2": 1
+      },
+      "radii": {
+        "0px": 4,
+        "6px": 10,
+        "4px": 5,
+        "9999px": 8,
+        "10px": 25,
+        "2px": 1
+      },
+      "bgs": {
+        "rgb(220, 203, 152)": 11,
+        "rgb(138, 50, 38)": 3,
+        "rgba(166, 124, 56, 0.12)": 6,
+        "rgb(253, 249, 238)": 13,
+        "rgba(36, 30, 21, 0.42)": 4,
+        "rgb(110, 77, 26)": 1
+      },
+      "texts": {
+        "rgb(36, 30, 21)": 68,
+        "rgb(253, 249, 238)": 14,
+        "rgb(110, 77, 26)": 13,
+        "rgb(76, 67, 53)": 51,
+        "rgb(138, 50, 38)": 20,
+        "rgb(87, 73, 47)": 32,
+        "rgb(61, 90, 97)": 1
+      },
+      "shadowsCount": 5,
+      "pureBlackShadows": 0,
+      "minFont": 13.3333,
+      "minFontEl": "nav-icon-btn nav-search-btn",
+      "cjkNodes": 46,
+      "cjkUnder13": 0,
+      "docOverflowX": 0,
+      "docHeight": 860,
+      "bodyBg": "rgb(220, 203, 152)",
+      "textLen": 561,
+      "hueBuckets": [
+        0,
+        30,
+        45
+      ],
+      "hueCount": 3,
+      "primaryContrast": 10.25,
+      "screenshot": {
+        "file": "docs/reports/council-2026-12-07/shots/researcher-mobile.png",
+        "bytes": 62804,
+        "width": 390,
+        "height": 844
+      }
+    },
+    "writing-mobile": {
+      "title": "写作工作台 · ScholarMind",
+      "fonts": {
+        "14": 35,
+        "16": 48,
+        "18": 1,
+        "22": 1,
+        "16.8": 1,
+        "13.6": 1,
+        "13.3333": 15
+      },
+      "radii": {
+        "0px": 2,
+        "6px": 10,
+        "4px": 8,
+        "10px": 11,
+        "2px": 1
+      },
+      "bgs": {
+        "rgb(220, 203, 152)": 9,
+        "rgb(138, 50, 38)": 5,
+        "rgb(253, 249, 238)": 5,
+        "rgb(246, 241, 226)": 3,
+        "rgba(36, 30, 21, 0.42)": 1,
+        "rgba(166, 124, 56, 0.12)": 4
+      },
+      "texts": {
+        "rgb(36, 30, 21)": 46,
+        "rgb(253, 249, 238)": 11,
+        "rgb(110, 77, 26)": 14,
+        "rgb(76, 67, 53)": 26,
+        "rgb(87, 73, 47)": 5
+      },
+      "shadowsCount": 3,
+      "pureBlackShadows": 0,
+      "minFont": 13.3333,
+      "minFontEl": "nav-icon-btn nav-search-btn",
+      "cjkNodes": 24,
+      "cjkUnder13": 0,
+      "docOverflowX": 0,
+      "docHeight": 860,
+      "bodyBg": "rgb(220, 203, 152)",
+      "textLen": 330,
+      "hueBuckets": [
+        0,
+        45
+      ],
+      "hueCount": 2,
+      "primaryContrast": 10.25,
+      "screenshot": {
+        "file": "docs/reports/council-2026-12-07/shots/writing-mobile.png",
+        "bytes": 61462,
+        "width": 390,
+        "height": 844
+      }
+    },
+    "settings-mobile": {
+      "title": "设置 · ScholarMind",
+      "fonts": {
+        "14": 52,
+        "16": 51,
+        "22": 1,
+        "24": 1,
+        "16.8": 1,
+        "13.6": 1,
+        "13.3333": 15
+      },
+      "radii": {
+        "0px": 2,
+        "6px": 13,
+        "4px": 2,
+        "10px": 12,
+        "20px": 1,
+        "2px": 1
+      },
+      "bgs": {
+        "rgb(220, 203, 152)": 7,
+        "rgb(138, 50, 38)": 3,
+        "rgba(166, 124, 56, 0.12)": 5,
+        "rgb(253, 249, 238)": 3,
+        "rgba(158, 59, 46, 0.1)": 1,
+        "rgba(36, 30, 21, 0.42)": 1
+      },
+      "texts": {
+        "rgb(36, 30, 21)": 55,
+        "rgb(253, 249, 238)": 9,
+        "rgb(110, 77, 26)": 13,
+        "rgb(76, 67, 53)": 33,
+        "rgb(87, 73, 47)": 12
+      },
+      "shadowsCount": 1,
+      "pureBlackShadows": 0,
+      "minFont": 13.3333,
+      "minFontEl": "nav-icon-btn nav-search-btn",
+      "cjkNodes": 35,
+      "cjkUnder13": 0,
+      "docOverflowX": 0,
+      "docHeight": 1195,
+      "bodyBg": "rgb(220, 203, 152)",
+      "textLen": 483,
+      "hueBuckets": [
+        0,
+        45
+      ],
+      "hueCount": 2,
+      "primaryContrast": 10.25,
+      "screenshot": {
+        "file": "docs/reports/council-2026-12-07/shots/settings-mobile.png",
+        "bytes": 85680,
+        "width": 390,
+        "height": 844
+      }
+    }
+  }
+}

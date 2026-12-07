@@ -1,0 +1,797 @@
+[
+  {
+    "file": "src/frontend/src/styles\\base.css",
+    "has_style_block": false,
+    "font_sizes": {
+      "16": 1
+    },
+    "font_size_count": 1,
+    "min_font": 16,
+    "small_text_share_pct": 0.0,
+    "weights": {
+      "400": 2,
+      "500": 1,
+      "600": 3,
+      "700": 2
+    },
+    "dominant_weight_share_pct": 37.5,
+    "line_heights": 0,
+    "radii": {
+      "50%": 3
+    },
+    "radius_count": 1,
+    "hex_colors": 0,
+    "rgba_values": 6,
+    "text_colors": 0,
+    "contrast_failures": [],
+    "tags": {},
+    "counts": {
+      "button_tag": 0,
+      "button_span": 0,
+      "anchor_hash": 0,
+      "input": 0,
+      "disabled_attr": 0,
+      "aria": 0,
+      "role": 0,
+      "focus_rules": 7,
+      "focus_utils": 0,
+      "field_impostors": 0,
+      "media_blocks": 1,
+      "keyframes": 11,
+      "reduced_motion": 1,
+      "overflow_hidden": 1,
+      "fixed_width": 0,
+      "var_usage": 49,
+      "hairlines": 1,
+      "inner_styles": 0
+    },
+    "copy": {
+      "strings": 324,
+      "cjk_chars": 72,
+      "avg_len": 27.1,
+      "questions": 0,
+      "banned": [
+        "不是"
+      ]
+    },
+    "gate_failures": []
+  },
+  {
+    "file": "src/frontend/src/styles\\components.css",
+    "has_style_block": false,
+    "font_sizes": {
+      "9": 1,
+      "10": 2,
+      "12": 1,
+      "14": 27,
+      "15": 8,
+      "16": 10,
+      "17": 5,
+      "18": 7,
+      "19": 2,
+      "21": 3,
+      "22": 5,
+      "24": 4,
+      "29": 2,
+      "32": 2,
+      "38": 1,
+      "40": 2,
+      "64": 1
+    },
+    "font_size_count": 17,
+    "min_font": 9,
+    "small_text_share_pct": 43.4,
+    "weights": {
+      "400": 3,
+      "500": 30,
+      "600": 53,
+      "700": 26,
+      "800": 3
+    },
+    "dominant_weight_share_pct": 46.1,
+    "line_heights": 16,
+    "radii": {
+      "50%": 27,
+      "4px": 7,
+      "6px": 3,
+      "1px": 2,
+      "2px": 2,
+      "8px": 2,
+      "20px": 2,
+      "3px": 2,
+      "16px": 1,
+      "28px": 1,
+      "24px": 1,
+      "9px": 1,
+      "12px": 1,
+      "999px": 1,
+      "10px": 1
+    },
+    "radius_count": 15,
+    "hex_colors": 138,
+    "rgba_values": 94,
+    "text_colors": 4,
+    "contrast_failures": [],
+    "tags": {},
+    "counts": {
+      "button_tag": 0,
+      "button_span": 0,
+      "anchor_hash": 0,
+      "input": 0,
+      "disabled_attr": 13,
+      "aria": 0,
+      "role": 0,
+      "focus_rules": 30,
+      "focus_utils": 0,
+      "field_impostors": 0,
+      "media_blocks": 33,
+      "keyframes": 25,
+      "reduced_motion": 3,
+      "overflow_hidden": 36,
+      "fixed_width": 17,
+      "var_usage": 2208,
+      "hairlines": 195,
+      "inner_styles": 0
+    },
+    "copy": {
+      "strings": 48,
+      "cjk_chars": 176,
+      "avg_len": 3634.9,
+      "questions": 0,
+      "banned": []
+    },
+    "gate_failures": [
+      "font sizes 17 > 6",
+      "min font 9 < 12px",
+      "radii 15 > 4",
+      "hex colours 138 > 40",
+      "fixed width + overflow hidden masks layout"
+    ]
+  },
+  {
+    "file": "src/frontend/src/styles\\layout.css",
+    "has_style_block": false,
+    "font_sizes": {
+      "14": 1,
+      "16": 1,
+      "17": 1,
+      "22": 1
+    },
+    "font_size_count": 4,
+    "min_font": 14,
+    "small_text_share_pct": 25.0,
+    "weights": {
+      "500": 1,
+      "600": 2,
+      "700": 2
+    },
+    "dominant_weight_share_pct": 40.0,
+    "line_heights": 0,
+    "radii": {
+      "50%": 1
+    },
+    "radius_count": 1,
+    "hex_colors": 0,
+    "rgba_values": 0,
+    "text_colors": 0,
+    "contrast_failures": [],
+    "tags": {},
+    "counts": {
+      "button_tag": 0,
+      "button_span": 0,
+      "anchor_hash": 0,
+      "input": 0,
+      "disabled_attr": 0,
+      "aria": 0,
+      "role": 0,
+      "focus_rules": 1,
+      "focus_utils": 0,
+      "field_impostors": 0,
+      "media_blocks": 5,
+      "keyframes": 1,
+      "reduced_motion": 0,
+      "overflow_hidden": 2,
+      "fixed_width": 2,
+      "var_usage": 81,
+      "hairlines": 13,
+      "inner_styles": 0
+    },
+    "copy": {
+      "strings": 233,
+      "cjk_chars": 40,
+      "avg_len": 40.8,
+      "questions": 0,
+      "banned": []
+    },
+    "gate_failures": [
+      "fixed width + overflow hidden masks layout"
+    ]
+  },
+  {
+    "file": "src/frontend/src/styles\\legacy\\base.css",
+    "has_style_block": false,
+    "font_sizes": {
+      "16": 1
+    },
+    "font_size_count": 1,
+    "min_font": 16,
+    "small_text_share_pct": 0.0,
+    "weights": {
+      "400": 2,
+      "500": 1,
+      "600": 3,
+      "700": 2
+    },
+    "dominant_weight_share_pct": 37.5,
+    "line_heights": 0,
+    "radii": {
+      "50%": 3
+    },
+    "radius_count": 1,
+    "hex_colors": 0,
+    "rgba_values": 6,
+    "text_colors": 0,
+    "contrast_failures": [],
+    "tags": {},
+    "counts": {
+      "button_tag": 0,
+      "button_span": 0,
+      "anchor_hash": 0,
+      "input": 0,
+      "disabled_attr": 0,
+      "aria": 0,
+      "role": 0,
+      "focus_rules": 7,
+      "focus_utils": 0,
+      "field_impostors": 0,
+      "media_blocks": 1,
+      "keyframes": 11,
+      "reduced_motion": 1,
+      "overflow_hidden": 1,
+      "fixed_width": 0,
+      "var_usage": 49,
+      "hairlines": 1,
+      "inner_styles": 0
+    },
+    "copy": {
+      "strings": 324,
+      "cjk_chars": 72,
+      "avg_len": 27.1,
+      "questions": 0,
+      "banned": [
+        "不是"
+      ]
+    },
+    "gate_failures": []
+  },
+  {
+    "file": "src/frontend/src/styles\\legacy\\components.split.css",
+    "has_style_block": false,
+    "font_sizes": {
+      "10": 1,
+      "14": 17,
+      "15": 3,
+      "16": 2,
+      "17": 1,
+      "18": 2,
+      "19": 1,
+      "21": 1,
+      "22": 3,
+      "24": 4,
+      "29": 2,
+      "32": 2,
+      "40": 1,
+      "64": 1
+    },
+    "font_size_count": 14,
+    "min_font": 10,
+    "small_text_share_pct": 48.8,
+    "weights": {
+      "400": 2,
+      "500": 25,
+      "600": 35,
+      "700": 11
+    },
+    "dominant_weight_share_pct": 47.9,
+    "line_heights": 11,
+    "radii": {
+      "50%": 17,
+      "4px": 6,
+      "1px": 3,
+      "2px": 2,
+      "6px": 1,
+      "3px": 1,
+      "20px": 1,
+      "12px": 1
+    },
+    "radius_count": 8,
+    "hex_colors": 58,
+    "rgba_values": 29,
+    "text_colors": 3,
+    "contrast_failures": [],
+    "tags": {},
+    "counts": {
+      "button_tag": 0,
+      "button_span": 0,
+      "anchor_hash": 0,
+      "input": 0,
+      "disabled_attr": 9,
+      "aria": 0,
+      "role": 0,
+      "focus_rules": 20,
+      "focus_utils": 0,
+      "field_impostors": 0,
+      "media_blocks": 29,
+      "keyframes": 25,
+      "reduced_motion": 1,
+      "overflow_hidden": 30,
+      "fixed_width": 11,
+      "var_usage": 1777,
+      "hairlines": 154,
+      "inner_styles": 0
+    },
+    "copy": {
+      "strings": 1080,
+      "cjk_chars": 64,
+      "avg_len": 121.6,
+      "questions": 0,
+      "banned": []
+    },
+    "gate_failures": [
+      "font sizes 14 > 6",
+      "min font 10 < 12px",
+      "radii 8 > 4",
+      "hex colours 58 > 40",
+      "fixed width + overflow hidden masks layout"
+    ]
+  },
+  {
+    "file": "src/frontend/src/styles\\legacy\\layout.css",
+    "has_style_block": false,
+    "font_sizes": {
+      "14": 1,
+      "16": 1,
+      "17": 1,
+      "22": 1
+    },
+    "font_size_count": 4,
+    "min_font": 14,
+    "small_text_share_pct": 25.0,
+    "weights": {
+      "500": 1,
+      "600": 2,
+      "700": 2
+    },
+    "dominant_weight_share_pct": 40.0,
+    "line_heights": 0,
+    "radii": {
+      "50%": 1
+    },
+    "radius_count": 1,
+    "hex_colors": 0,
+    "rgba_values": 0,
+    "text_colors": 0,
+    "contrast_failures": [],
+    "tags": {},
+    "counts": {
+      "button_tag": 0,
+      "button_span": 0,
+      "anchor_hash": 0,
+      "input": 0,
+      "disabled_attr": 0,
+      "aria": 0,
+      "role": 0,
+      "focus_rules": 1,
+      "focus_utils": 0,
+      "field_impostors": 0,
+      "media_blocks": 5,
+      "keyframes": 1,
+      "reduced_motion": 0,
+      "overflow_hidden": 2,
+      "fixed_width": 2,
+      "var_usage": 81,
+      "hairlines": 13,
+      "inner_styles": 0
+    },
+    "copy": {
+      "strings": 233,
+      "cjk_chars": 40,
+      "avg_len": 40.8,
+      "questions": 0,
+      "banned": []
+    },
+    "gate_failures": [
+      "fixed width + overflow hidden masks layout"
+    ]
+  },
+  {
+    "file": "src/frontend/src/styles\\legacy\\pages.css",
+    "has_style_block": false,
+    "font_sizes": {
+      "14": 9,
+      "15": 5,
+      "16": 6,
+      "17": 3,
+      "18": 5,
+      "19": 1,
+      "21": 2,
+      "22": 1,
+      "24": 1,
+      "32": 1,
+      "38": 1,
+      "40": 1
+    },
+    "font_size_count": 12,
+    "min_font": 14,
+    "small_text_share_pct": 38.9,
+    "weights": {
+      "400": 1,
+      "500": 5,
+      "600": 18,
+      "700": 14,
+      "800": 3
+    },
+    "dominant_weight_share_pct": 43.9,
+    "line_heights": 12,
+    "radii": {
+      "50%": 8,
+      "20px": 2,
+      "8px": 1,
+      "16px": 1,
+      "6px": 1,
+      "4px": 1,
+      "28px": 1,
+      "24px": 1,
+      "9px": 1,
+      "12px": 1
+    },
+    "radius_count": 10,
+    "hex_colors": 0,
+    "rgba_values": 1,
+    "text_colors": 0,
+    "contrast_failures": [],
+    "tags": {},
+    "counts": {
+      "button_tag": 0,
+      "button_span": 0,
+      "anchor_hash": 0,
+      "input": 0,
+      "disabled_attr": 0,
+      "aria": 0,
+      "role": 0,
+      "focus_rules": 3,
+      "focus_utils": 0,
+      "field_impostors": 0,
+      "media_blocks": 9,
+      "keyframes": 4,
+      "reduced_motion": 1,
+      "overflow_hidden": 5,
+      "fixed_width": 10,
+      "var_usage": 374,
+      "hairlines": 31,
+      "inner_styles": 0
+    },
+    "copy": {
+      "strings": 964,
+      "cjk_chars": 97,
+      "avg_len": 40.9,
+      "questions": 0,
+      "banned": []
+    },
+    "gate_failures": [
+      "font sizes 12 > 6",
+      "radii 10 > 4",
+      "fixed width + overflow hidden masks layout"
+    ]
+  },
+  {
+    "file": "src/frontend/src/styles\\legacy\\poetry.css",
+    "has_style_block": false,
+    "font_sizes": {
+      "9": 1,
+      "10": 1,
+      "14": 1,
+      "15": 1,
+      "17": 1
+    },
+    "font_size_count": 5,
+    "min_font": 9,
+    "small_text_share_pct": 40.0,
+    "weights": {
+      "600": 1
+    },
+    "dominant_weight_share_pct": 100.0,
+    "line_heights": 2,
+    "radii": {
+      "3px": 2,
+      "6px": 1,
+      "999px": 1,
+      "10px": 1,
+      "8px": 1
+    },
+    "radius_count": 5,
+    "hex_colors": 8,
+    "rgba_values": 18,
+    "text_colors": 0,
+    "contrast_failures": [],
+    "tags": {},
+    "counts": {
+      "button_tag": 0,
+      "button_span": 0,
+      "anchor_hash": 0,
+      "input": 0,
+      "disabled_attr": 0,
+      "aria": 0,
+      "role": 0,
+      "focus_rules": 0,
+      "focus_utils": 0,
+      "field_impostors": 0,
+      "media_blocks": 2,
+      "keyframes": 0,
+      "reduced_motion": 1,
+      "overflow_hidden": 1,
+      "fixed_width": 0,
+      "var_usage": 34,
+      "hairlines": 7,
+      "inner_styles": 0
+    },
+    "copy": {
+      "strings": 226,
+      "cjk_chars": 202,
+      "avg_len": 24.8,
+      "questions": 0,
+      "banned": [
+        "不再"
+      ]
+    },
+    "gate_failures": [
+      "min font 9 < 12px",
+      "radii 5 > 4"
+    ]
+  },
+  {
+    "file": "src/frontend/src/styles\\legacy\\variables.css",
+    "has_style_block": false,
+    "font_sizes": {},
+    "font_size_count": 0,
+    "min_font": null,
+    "small_text_share_pct": 0.0,
+    "weights": {},
+    "dominant_weight_share_pct": 0,
+    "line_heights": 0,
+    "radii": {},
+    "radius_count": 0,
+    "hex_colors": 94,
+    "rgba_values": 81,
+    "text_colors": 0,
+    "contrast_failures": [],
+    "tags": {},
+    "counts": {
+      "button_tag": 0,
+      "button_span": 0,
+      "anchor_hash": 0,
+      "input": 0,
+      "disabled_attr": 7,
+      "aria": 0,
+      "role": 0,
+      "focus_rules": 0,
+      "focus_utils": 0,
+      "field_impostors": 0,
+      "media_blocks": 0,
+      "keyframes": 0,
+      "reduced_motion": 0,
+      "overflow_hidden": 0,
+      "fixed_width": 0,
+      "var_usage": 85,
+      "hairlines": 0,
+      "inner_styles": 0
+    },
+    "copy": {
+      "strings": 539,
+      "cjk_chars": 557,
+      "avg_len": 29.5,
+      "questions": 0,
+      "banned": [
+        "不是"
+      ]
+    },
+    "gate_failures": [
+      "hex colours 94 > 40"
+    ]
+  },
+  {
+    "file": "src/frontend/src/styles\\pages.css",
+    "has_style_block": false,
+    "font_sizes": {
+      "14": 9,
+      "15": 5,
+      "16": 6,
+      "17": 3,
+      "18": 5,
+      "19": 1,
+      "21": 2,
+      "22": 1,
+      "24": 1,
+      "32": 1,
+      "38": 1,
+      "40": 1
+    },
+    "font_size_count": 12,
+    "min_font": 14,
+    "small_text_share_pct": 38.9,
+    "weights": {
+      "400": 1,
+      "500": 5,
+      "600": 18,
+      "700": 14,
+      "800": 3
+    },
+    "dominant_weight_share_pct": 43.9,
+    "line_heights": 12,
+    "radii": {
+      "50%": 8,
+      "20px": 2,
+      "8px": 1,
+      "16px": 1,
+      "6px": 1,
+      "4px": 1,
+      "28px": 1,
+      "24px": 1,
+      "9px": 1,
+      "12px": 1
+    },
+    "radius_count": 10,
+    "hex_colors": 0,
+    "rgba_values": 1,
+    "text_colors": 0,
+    "contrast_failures": [],
+    "tags": {},
+    "counts": {
+      "button_tag": 0,
+      "button_span": 0,
+      "anchor_hash": 0,
+      "input": 0,
+      "disabled_attr": 0,
+      "aria": 0,
+      "role": 0,
+      "focus_rules": 3,
+      "focus_utils": 0,
+      "field_impostors": 0,
+      "media_blocks": 9,
+      "keyframes": 4,
+      "reduced_motion": 1,
+      "overflow_hidden": 5,
+      "fixed_width": 10,
+      "var_usage": 374,
+      "hairlines": 31,
+      "inner_styles": 0
+    },
+    "copy": {
+      "strings": 964,
+      "cjk_chars": 97,
+      "avg_len": 40.9,
+      "questions": 0,
+      "banned": []
+    },
+    "gate_failures": [
+      "font sizes 12 > 6",
+      "radii 10 > 4",
+      "fixed width + overflow hidden masks layout"
+    ]
+  },
+  {
+    "file": "src/frontend/src/styles\\poetry.css",
+    "has_style_block": false,
+    "font_sizes": {
+      "9": 1,
+      "10": 1,
+      "14": 1,
+      "15": 1,
+      "17": 1
+    },
+    "font_size_count": 5,
+    "min_font": 9,
+    "small_text_share_pct": 40.0,
+    "weights": {
+      "600": 1
+    },
+    "dominant_weight_share_pct": 100.0,
+    "line_heights": 2,
+    "radii": {
+      "3px": 2,
+      "6px": 1,
+      "999px": 1,
+      "10px": 1,
+      "8px": 1
+    },
+    "radius_count": 5,
+    "hex_colors": 8,
+    "rgba_values": 18,
+    "text_colors": 0,
+    "contrast_failures": [],
+    "tags": {},
+    "counts": {
+      "button_tag": 0,
+      "button_span": 0,
+      "anchor_hash": 0,
+      "input": 0,
+      "disabled_attr": 0,
+      "aria": 0,
+      "role": 0,
+      "focus_rules": 0,
+      "focus_utils": 0,
+      "field_impostors": 0,
+      "media_blocks": 2,
+      "keyframes": 0,
+      "reduced_motion": 1,
+      "overflow_hidden": 1,
+      "fixed_width": 0,
+      "var_usage": 34,
+      "hairlines": 7,
+      "inner_styles": 0
+    },
+    "copy": {
+      "strings": 226,
+      "cjk_chars": 202,
+      "avg_len": 24.8,
+      "questions": 0,
+      "banned": [
+        "不再"
+      ]
+    },
+    "gate_failures": [
+      "min font 9 < 12px",
+      "radii 5 > 4"
+    ]
+  },
+  {
+    "file": "src/frontend/src/styles\\variables.css",
+    "has_style_block": false,
+    "font_sizes": {},
+    "font_size_count": 0,
+    "min_font": null,
+    "small_text_share_pct": 0.0,
+    "weights": {},
+    "dominant_weight_share_pct": 0,
+    "line_heights": 0,
+    "radii": {},
+    "radius_count": 0,
+    "hex_colors": 94,
+    "rgba_values": 81,
+    "text_colors": 0,
+    "contrast_failures": [],
+    "tags": {},
+    "counts": {
+      "button_tag": 0,
+      "button_span": 0,
+      "anchor_hash": 0,
+      "input": 0,
+      "disabled_attr": 7,
+      "aria": 0,
+      "role": 0,
+      "focus_rules": 0,
+      "focus_utils": 0,
+      "field_impostors": 0,
+      "media_blocks": 0,
+      "keyframes": 0,
+      "reduced_motion": 0,
+      "overflow_hidden": 0,
+      "fixed_width": 0,
+      "var_usage": 85,
+      "hairlines": 0,
+      "inner_styles": 0
+    },
+    "copy": {
+      "strings": 539,
+      "cjk_chars": 557,
+      "avg_len": 29.5,
+      "questions": 0,
+      "banned": [
+        "不是"
+      ]
+    },
+    "gate_failures": [
+      "hex colours 94 > 40"
+    ]
+  }
+]
