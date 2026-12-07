@@ -119,3 +119,56 @@ vercel env rm ZHINAO_BASE_URL production --project scholarmind --yes
 
 - 360 网关的 `deepseek-v4-pro` 与 flash 定价/限速不同，Pro 模式仍受套餐策略（免费用户不可用）约束，行为未变。
 - 本地 8020 端口上的旧后端进程属于其它会话，无法结束；已改用 8021 + 5174 代理，功能等价。
+---
+
+## 7. 合入主干并上线（2026-12-07 15:0x）
+
+### 7.1 合并前的事实核对
+
+合并前先核对了 `origin/main` 到底改了什么，结论与预期不同：
+
+| 检查 | 结果 |
+| --- | --- |
+| `git merge-base HEAD origin/main` | `0b3afb6` |
+| `git rev-parse 0b3afb6^{tree}` / `origin/main^{tree}` | `bcc246a7…` / `bcc246a7…` —— **同树** |
+| `git diff 0b3afb6 origin/main --stat` | 空 |
+
+主干那 6 个提交（`0b52cc5`、`2227455`、`9a90713`、`7d02534`、`1a61064`、`270b7d0`）全是 `Merge branch 'feat/research-r0-r2'`，内容与合并基一致，即**主干侧没有带来任何文件内容变化**。因此不存在真实冲突，此前「20 多个文件会冲突」的判断作废。
+
+### 7.2 合并与推送
+
+```bash
+git tag -f pre-merge-20261207 4136e58            # 回退锚点
+git checkout -b merge/main-20261207
+git merge origin/main --no-ff -m "merge: bring main up to date (main's side carried no content change)"
+git push origin HEAD:main                        # 0b52cc5..ac96d67，普通快进式推送，未 force
+```
+
+合并提交 `ac96d67`，父提交 `4136e58` + `0b52cc5`。合并前后树对象均为 `735ff710…`，**文件内容零变化**，只有拓扑变化。
+
+### 7.3 部署
+
+推送后 Vercel 的 git 集成自动构建（`daniu-star`，33s，Ready），线上入口 bundle 从本地直传的 `index-DWbpUX4Z.js` 换成 **`index-BMT0Sh33.js`**，`AgentPage` chunk 为 `AgentPage-BMmv-FmS.js`。这意味着线上跑的是**从 git 构建的产物**，不再依赖我本地上传。
+
+### 7.4 线上验收
+
+| 项目 | 结果 |
+| --- | --- |
+| `/api/v1/health` | `status ok` · `llm_provider zhinao` · `llm_base_url https://api.360.cn/v1` · `llm_model_flash deepseek/deepseek-v4.1-flash` · `environment production` |
+| `POST /api/v1/agent/chat` | 200，`reply` 为完整中文回答（`你好` 返回 5 段引导 + 6 个选项） |
+| 登录后导航 | 登录 → `线上验 · 20 次 Pro`；刷新后仍 `线上验 · 20 次 Pro` |
+| 登出 | 导航回 `登录 注册`，`sm_token` / `sm_user` 均为 `null`；刷新后仍登出 |
+| 对话页模式按钮 | 默认 `Fast 快速响应` |
+| 12 页扫站 | 全部 `has404:false`；唯一 4xx 是 `computational → 404 GET /api/v1/code-execution/packages`（设计如此） |
+| 控制台 / 网络错误 | `bad: []`、`errs: []` |
+
+### 7.5 回退点
+
+| 层级 | 回退点 | 命令 |
+| --- | --- | --- |
+| 代码 | `pre-merge-20261207`（= `4136e58`） | `git reset --hard pre-merge-20261207 && git push origin HEAD:main` |
+| 代码 | `0b52cc5`（合并前的 origin/main） | 同上改哈希 |
+| 线上 | `scholarmind-l7sd97qob`（本地直传版） | `vercel promote https://scholarmind-l7sd97qob-daniu-stars-projects.vercel.app --project scholarmind` |
+| 配置 | 删 `LLM_PROVIDER` 环境变量 | `vercel env rm LLM_PROVIDER production --project scholarmind` |
+
+**注意**：`git reset` 推回 main 需要 force push（非快进）。若只想撤销内容而不改历史，用 `git revert -m 1 ac96d67`。
