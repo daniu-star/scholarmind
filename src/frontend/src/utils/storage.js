@@ -13,6 +13,12 @@ export const storage = {
     } catch { return defaultValue; }
   },
   set(key, value) {
+    // null/undefined 必须删键，不能写成字符串 "null"：
+    // 那会被 getItem 读成真值，导致登出后刷新仍判定「已登录」。
+    if (value === null || value === undefined) {
+      try { localStorage.removeItem(key); } catch {}
+      return;
+    }
     try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
   },
   remove(key) { localStorage.removeItem(key); },

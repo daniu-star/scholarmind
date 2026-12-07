@@ -331,6 +331,10 @@ export function TopNav() {
   renderAuthButtons();
   actions.appendChild(authWrap);
 
+  // 登录/登出后必须重绘导航：TopNav 在 App 启动时只构建一次，
+  // 不订阅 auth 就会出现「已登录但导航仍显示登录/注册」（AT-053 的同源问题）。
+  watch('auth', () => renderAuthButtons());
+
   nav.appendChild(actions);
 
   return nav;
