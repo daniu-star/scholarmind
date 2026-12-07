@@ -34,3 +34,14 @@
   .cred-row{flex-direction:column;gap:2px}
   .cred-key{flex:none}
 }
+
+/* 素材收集师：影像卡用形状与位置区分，不靠颜色；角标是装饰性符号，不参与正文可读性 */
+.asset-card[data-kind="video"]{position:relative}
+.asset-play{position:absolute;left:6px;top:6px;width:22px;height:22px;display:flex;align-items:center;justify-content:center;background:rgba(20,17,12,.58);color:#FDF9EE;font-size:12px;line-height:1;border-radius:50%;pointer-events:none}
+.asset-card[data-kind="video"] .asset-thumb{outline:1px solid rgba(158,59,46,.35);outline-offset:-1px}
+/* 分支包：
+   .page 默认 opacity:0，而 .page.active 只给了 display:block。
+   非 404 路由于入场动画 pageIn 结束后回落到 1，错误链接没有
+   动画补偿就停在 0，整页纯白。
+   显式给 active 态 opacity:1；渐入仍由 pageIn 担任。 */
+.page.active{opacity:1}

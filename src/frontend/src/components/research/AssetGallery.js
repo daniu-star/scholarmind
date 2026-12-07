@@ -2,7 +2,8 @@ import { createElement } from '../../utils/dom.js';
 import { showToast } from '../ConfirmDialog.js';
 
 // 素材收集师：两级素材源。
-// 一级 = 联网检索（Openverse，仅 CC0 / 公有领域，浏览器直连，无需后端）；
+// 一级 = 联网三路并行检索（Openverse 图片 / Wikimedia Commons 图片 / Wikimedia Commons 影像），
+//        均为开放许可、浏览器直连，不需要后端代理；
 // 二级 = 本地种子（自有 / CC0），断网或检索失败时兜底，不出现空面板。
 const SEED = [
   { id: 'paper-fiber-real', title: '帘纹纸 · 真纤维', tag: '纹理', file: '/seed-assets/paper-fiber-real.webp', w: 1024, h: 1024, license: 'Public domain' },
@@ -14,19 +15,22 @@ const SEED = [
   { id: 'cloth-weave', title: '布纹 · 十字', tag: '纹理', file: '/seed-assets/cloth-weave.svg', w: 864, h: 486, license: '自有 · CC0' },
 ];
 
-// 中文检索词在 Openverse 上覆盖很差（「纸纹」只有 2 条且标题乱码），
+// 中文检索词在开放图库上覆盖很差（「纸纹」在 Openverse 只有 2 条且标题乱码），
 // 固定把设计类词汇映射到英文关键词；用户直接输入英文也照常透传。
 const TERMS = {
   纸纹: 'paper texture', 纸张: 'paper texture', 纹理: 'texture', 麻纸: 'washi paper',
   水墨: 'ink wash painting', 国画: 'chinese painting', 书法: 'calligraphy', 印章: 'seal stamp',
   纹样: 'ornament pattern', 几何: 'geometric pattern', 图表: 'data chart', 数据: 'data visualization',
   光: 'light rays', 山: 'mountain landscape', 云: 'clouds', 书: 'open book', 手稿: 'manuscript',
+  影像: 'documentary film', 视频: 'documentary film', 纪录片: 'documentary film',
+  田野: 'fieldwork', 档案: 'archive footage', 访谈: 'interview footage',
 };
 const QUICK = [
   { label: '纸纹', q: 'paper texture' },
   { label: '水墨', q: 'ink wash painting' },
   { label: '纹样', q: 'ornament pattern' },
   { label: '图表', q: 'data chart' },
+  { label: '影像', q: 'documentary film', kind: 'video' },
 ];
 
 function toQuery(raw) {
@@ -47,8 +51,21 @@ function cleanTitle(raw, index) {
   if (s.includes('\uFFFD') || bad > 3 || /[\u0080-\u00FF]{3,}/.test(s)) return '未命名素材 ' + (index + 1);
   return s.length > 42 ? s.slice(0, 41) + '…' : s;
 }
+
+// 文件名当标题时（Wikimedia 常见）去掉扩展名与下划线，读起来才像人话。
+function humanizeFile(name) {
+  return String(name || '')
+    .replace(/^File:/i, '')
+    .replace(/\.[a-z0-9]{2,5}$/i, '')
+    .replace(/[_]+/g, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
 const OPENVERSE = 'https://api.openverse.org/v1/images/';
+const WIKIMEDIA = 'https://commons.wikimedia.org/w/api.php';
 const PAGE_SIZE = 8;
+const PER_SOURCE = 4;
 const TIMEOUT_MS = 9000;
 
 function fetchWithTimeout(url, ms) {
@@ -60,8 +77,10 @@ function fetchWithTimeout(url, ms) {
 
 function licensLabel(item) {
   const l = String(item.license || '').toLowerCase();
-  if (l === 'pdm') return '公有领域';
+  if (l === 'pdm' || l === 'public domain') return '公有领域';
   if (l === 'cc0') return 'CC0';
+  if (l.startsWith('cc by-sa')) return 'CC BY-SA';
+  if (l.startsWith('cc by')) return 'CC BY';
   return l ? l.toUpperCase() : '未标注';
 }
 
@@ -71,6 +90,72 @@ function shortCreator(name) {
   return s.length > 14 ? s.slice(0, 13) + '…' : s;
 }
 
+// ── 三路检索 ────────────────────────────────────────────────
+// Openverse：只要 CC0 / 公有领域（可商用、可改）。
+async function searchOpenverse(q) {
+  const url = OPENVERSE + '?q=' + encodeURIComponent(q)
+    + '&license=cc0,pdm&page_size=' + PAGE_SIZE + '&mature=false';
+  const res = await fetchWithTimeout(url, TIMEOUT_MS);
+  if (!res.ok) throw new Error('openverse HTTP ' + res.status);
+  const data = await res.json();
+  return (data.results || [])
+    .filter((it) => it && it.thumbnail)
+    .map((it) => ({
+      id: 'ov-' + it.id,
+      title: cleanTitle(it.title, 0),
+      tag: '图片',
+      kind: 'image',
+      license: licensLabel(it),
+      by: shortCreator(it.creator),
+      file: it.thumbnail,
+      href: it.url,
+      credit: it.foreign_landing_url,
+      ratio: it.height && it.width ? it.width / it.height : 0,
+    }));
+}
+
+// Wikimedia Commons：图片与影像共用一套 API，用 filetype: 区分。
+// iiurlwidth 让视频也返回静帧缩略图，卡片才不需要 <video>。
+async function searchWikimedia(q, kind) {
+  const params = new URLSearchParams({
+    action: 'query',
+    format: 'json',
+    origin: '*',
+    generator: 'search',
+    gsrsearch: q + (kind === 'video' ? ' filetype:video' : ' filetype:bitmap'),
+    gsrnamespace: '6',
+    gsrlimit: String(PER_SOURCE),
+    prop: 'imageinfo',
+    iiprop: 'url|size|mime|extmetadata',
+    iiurlwidth: '480',
+  });
+  const res = await fetchWithTimeout(WIKIMEDIA + '?' + params.toString(), TIMEOUT_MS);
+  if (!res.ok) throw new Error('wikimedia HTTP ' + res.status);
+  const data = await res.json();
+  const pages = (data && data.query && data.query.pages) || {};
+  return Object.values(pages)
+    .filter((p) => p && p.imageinfo && p.imageinfo[0])
+    .map((p) => {
+      const info = p.imageinfo[0];
+      const meta = info.extmetadata || {};
+      const lic = (meta.LicenseShortName && meta.LicenseShortName.value) || '';
+      const artist = (meta.Artist && String(meta.Artist.value).replace(/<[^>]*>/g, '').trim()) || '';
+      const isVideo = kind === 'video' || /^video\//i.test(info.mime || '');
+      return {
+        id: 'wm-' + p.pageid,
+        title: cleanTitle(humanizeFile(p.title), 0),
+        tag: isVideo ? '影像' : '图片',
+        kind: isVideo ? 'video' : 'image',
+        license: licensLabel(lic),
+        by: shortCreator(artist),
+        file: info.thumburl || info.url,
+        href: info.url,
+        credit: info.descriptionurl,
+        ratio: info.width && info.height ? info.width / info.height : 0,
+      };
+    });
+}
+
 export function AssetGallery({ onAdopt } = {}) {
   const root = createElement('div', { className: 'asset-gallery' });
   const head = createElement('div', { className: 'asset-gallery-head' });
@@ -78,23 +163,28 @@ export function AssetGallery({ onAdopt } = {}) {
   head.append(createElement('span', { className: 'asset-gallery-title' }, '素材收集师'), count);
 
   const note = createElement('p', { className: 'asset-gallery-note' },
-    '联网检索公有领域图片，或从本地种子插入。');
+    '三路并行检索开放许可图片与影像，或从本地种子插入。');
   const grid = createElement('div', { className: 'asset-grid' });
   const state = createElement('div', { className: 'asset-state' });
 
   // ---- 检索行 ----
   const search = createElement('form', { className: 'asset-search' });
   const input = createElement('input', {
-    className: 'asset-search-input', type: 'search', placeholder: '检索纸纹、水墨、图表…',
-    'aria-label': '检索图片素材',
+    className: 'asset-search-input', type: 'search', placeholder: '检索纸纹、水墨、图表、影像…',
+    'aria-label': '检索图片与影像素材',
   });
   const submit = createElement('button', { className: 'asset-search-btn', type: 'submit' }, '检索');
   search.append(input, submit);
 
+  let chipKind = '';
   const chips = createElement('div', { className: 'asset-chips' });
   QUICK.forEach((item) => {
     const chip = createElement('button', { className: 'asset-chip', type: 'button' }, item.label);
-    chip.addEventListener('click', () => { input.value = item.label; runSearch(item.q); });
+    chip.addEventListener('click', () => {
+      input.value = item.label;
+      chipKind = item.kind || '';
+      runSearch(item.q);
+    });
     chips.appendChild(chip);
   });
 
@@ -105,20 +195,23 @@ export function AssetGallery({ onAdopt } = {}) {
   };
 
   const adopt = (item) => {
-    if (typeof onAdopt === 'function') { onAdopt(item); return; }
-    root.dispatchEvent(new CustomEvent('asset:adopt', { detail: item, bubbles: true }));
+    // 采纳给原图：缩略图只有 480px 宽，印进论文会糊。
+    const picked = item.href ? { ...item, file: item.href, thumb: item.file } : item;
+    if (typeof onAdopt === 'function') { onAdopt(picked); return; }
+    root.dispatchEvent(new CustomEvent('asset:adopt', { detail: picked, bubbles: true }));
     showToast('已采纳「' + item.title + '」', 'success');
   };
 
   let broken = 0;
   const addCard = (item) => {
     const card = createElement('article', { className: 'asset-card' });
+    if (item.kind === 'video') card.dataset.kind = 'video';
     const full = [item.title, item.by, item.credit].filter(Boolean).join(' · ');
     if (full) card.title = full;
     const img = createElement('img', {
       className: 'asset-thumb', src: item.file, alt: item.title, loading: 'lazy',
     });
-    // 缩略图 424/404 时整卡移除；全部失效则回到种子，不留下灰块。
+    // 缩略图 404 时整卡移除；全部失效则回到种子，不留下灰块。
     img.addEventListener('error', () => {
       card.remove();
       broken += 1;
@@ -132,14 +225,22 @@ export function AssetGallery({ onAdopt } = {}) {
       createElement('span', { className: 'asset-name' }, item.title),
       createElement('span', { className: 'asset-tag' }, item.tag + ' · ' + item.license),
     );
-    const btn = createElement('button', { className: 'asset-adopt', type: 'button' }, '采纳');
+    const btn = createElement('button', {
+      className: 'asset-adopt', type: 'button',
+      'aria-label': (item.kind === 'video' ? '采纳影像：' : '采纳图片：') + item.title,
+    }, item.kind === 'video' ? '采用影像' : '采纳');
     btn.addEventListener('click', () => {
       adopt(item);
       btn.textContent = '已采纳';
       btn.disabled = true;
     });
     cell.appendChild(btn);
-    card.append(img, cell);
+    // 影像卡加播放角标，扫读时能一眼区分，不靠颜色区分。
+    if (item.kind === 'video') {
+      card.append(img, createElement('span', { className: 'asset-play', 'aria-hidden': 'true' }, '▶'), cell);
+    } else {
+      card.append(img, cell);
+    }
     grid.appendChild(card);
     return card;
   };
@@ -148,6 +249,7 @@ export function AssetGallery({ onAdopt } = {}) {
 
   const renderSeeds = () => {
     clearGrid();
+    broken = 0;
     SEED.forEach((item) => addCard(item));
     count.textContent = SEED.length + ' 张 · 本地';
   };
@@ -156,19 +258,35 @@ export function AssetGallery({ onAdopt } = {}) {
     clearGrid();
     broken = 0;
     items.forEach((item, i) => addCard({
-      id: 'net-' + item.id,
+      ...item,
       title: cleanTitle(item.title, i),
-      tag: '网络',
-      license: licensLabel(item),
-      by: shortCreator(item.creator),
-      file: item.thumbnail,
-      href: item.url,
-      credit: item.foreign_landing_url,
       query,
     }));
-    count.textContent = items.length + ' 张 · 网络';
+    const videos = items.filter((it) => it.kind === 'video').length;
+    count.textContent = items.length + ' 项 · 网络' + (videos ? '（' + videos + ' 影像）' : '');
     setState('', '');
   };
+
+  // 论文配图以横图为主：过竖（h/w > 1.6）的素材在双栏版式里会撑出大片空白。
+  // 但只在结果够多时才剔除，否则宁可给竖图也不给空面板。
+  function preferLandscape(list) {
+    if (list.length <= 4) return list;
+    const keep = list.filter((it) => !it.ratio || it.ratio >= 0.62);
+    return keep.length >= 4 ? keep : list;
+  }
+
+  // 去重：同一张图可能同时命中两路（Wikimedia 会重定向到同一文件）。
+  function dedupe(list) {
+    const seen = new Set();
+    const out = [];
+    list.forEach((it) => {
+      const key = String(it.href || it.file || '').toLowerCase();
+      if (!key || seen.has(key)) return;
+      seen.add(key);
+      out.push(it);
+    });
+    return out;
+  }
 
   let seq = 0;
   const runSearch = async (raw) => {
@@ -179,23 +297,29 @@ export function AssetGallery({ onAdopt } = {}) {
     const mySeq = ++seq;
     clearGrid();
     count.textContent = '检索中';
-    setState('正在检索「' + shown + '」…', 'loading');
+    setState('正在并行检索「' + shown + '」…', 'loading');
     submit.disabled = true;
-    const url = OPENVERSE + '?q=' + encodeURIComponent(q)
-      + '&license=cc0,pdm&page_size=' + PAGE_SIZE + '&mature=false';
-    // 只要可商用 + 可改的许可（cc0 / 公有领域），其余一律不取。
+
+    const wants = chipKind === 'video' ? ['video'] : ['image', 'video'];
+    const tasks = [];
+    if (wants.includes('image')) tasks.push(searchOpenverse(q), searchWikimedia(q, 'image'));
+    tasks.push(searchWikimedia(q, 'video'));
+
     try {
-      const res = await fetchWithTimeout(url, TIMEOUT_MS);
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const data = await res.json();
+      const settled = await Promise.allSettled(tasks);
       if (mySeq !== seq) return;
-      const items = (data.results || []).filter((it) => it && it.thumbnail);
+      const ok = settled.filter((r) => r.status === 'fulfilled').flatMap((r) => r.value);
+      const failed = settled.filter((r) => r.status === 'rejected').length;
+      const items = preferLandscape(dedupe(ok)).slice(0, PER_SOURCE * 3);
       if (!items.length) {
         renderSeeds();
-        setState('「' + shown + '」没有公有领域结果，已回到本地种子。', 'empty');
-      } else {
-        renderResults(items, q);
+        setState(failed
+          ? '网络不可用，已回到本地种子。'
+          : '「' + shown + '」没有开放许可结果，已回到本地种子。', failed ? 'error' : 'empty');
+        return;
       }
+      renderResults(items, q);
+      if (failed) setState('部分来源不可用，已展示可用结果。', 'empty');
     } catch (err) {
       if (mySeq !== seq) return;
       renderSeeds();
@@ -205,20 +329,25 @@ export function AssetGallery({ onAdopt } = {}) {
     }
   };
 
-  search.addEventListener('submit', (e) => { e.preventDefault(); runSearch(); });
+  search.addEventListener('submit', (e) => { e.preventDefault(); chipKind = ''; runSearch(); });
   input.addEventListener('search', () => { if (!input.value.trim()) { renderSeeds(); setState('', ''); } });
 
   root.append(head, note, search, chips, state, grid);
 
   const uploadBtn = createElement('button', { className: 'asset-upload', type: 'button' }, '上传本地素材');
-  const picker = createElement('input', { type: 'file', accept: 'image/*' });
+  const picker = createElement('input', { type: 'file', accept: 'image/*,video/*' });
   picker.style.cssText = 'position:absolute;left:-9999px;width:1px;height:1px;opacity:0';
   uploadBtn.addEventListener('click', () => picker.click());
   picker.addEventListener('change', () => {
     const file = picker.files && picker.files[0];
     if (!file) return;
+    const isVideo = /^video\//.test(file.type);
     addCard({
-      id: 'local-' + Date.now(), title: file.name, tag: '本地', license: '未归档',
+      id: 'local-' + Date.now(),
+      title: file.name,
+      tag: isVideo ? '本地影像' : '本地',
+      kind: isVideo ? 'video' : 'image',
+      license: '未归档',
       file: URL.createObjectURL(file),
     });
     picker.value = '';

@@ -34,6 +34,7 @@ AGENT_LLM_CONFIG: dict[str, dict] = {
     "polisher":        {"temperature": 0.5, "max_tokens": 2048},
     "external_reviewer": {"temperature": 0.3, "max_tokens": 2048},
     "computational":   {"temperature": 0.5, "max_tokens": 1536},
+    "asset_collector": {"temperature": 0.4, "max_tokens": 2048},
     "custom":          {"temperature": 0.7, "max_tokens": 1536},
 }
 
@@ -51,6 +52,7 @@ _AGENT_STAGE_NAMES = {
     "polisher": "学术语言润色与AIGC降重",
     "external_reviewer": "论文外审",
     "computational": "计算社会科学代码与数据分析",
+    "asset_collector": "学术素材搜集与版权核验",
     "custom": "通用学术研究",
 }
 
@@ -102,6 +104,12 @@ def _canned_greeting(agent_id: str, context: Optional[dict] = None) -> str:
             "先问最关键的：你的数据从哪里来？\n"
             "[需要爬取公开网页|已有数据集待分析|需要调用API|还没想好需你建议|其他(请直接输入)]"
         ),
+        "asset_collector": (
+            "你好，我是小全——ScholarMind 的素材收集师。"
+            f"{topic_clause}我会替你找到能撑住论点的图像、图表与影像，并把版权来源一并交给你。"
+            "先说说：你这次需要什么类型的素材？\n"
+            "[论文配图与图表|研究场所或对象实拍|历史档案与手稿|统计可视化|我不知道，先看看能用什么|其他(请直接输入)]"
+        ),
         "custom": (
             "你好，我是小全——ScholarMind 的通用助手。"
             "我能灵活应对各种学术需求，并在需要时帮你转接到合适的专家。"
@@ -113,7 +121,7 @@ def _canned_greeting(agent_id: str, context: Optional[dict] = None) -> str:
 
 
 # ── Valid agent IDs ──
-VALID_AGENTS = {"researcher", "reviewer", "architect", "synthesizer", "polisher", "custom", "external_reviewer", "computational"}
+VALID_AGENTS = {"researcher", "reviewer", "architect", "synthesizer", "polisher", "custom", "external_reviewer", "computational", "asset_collector"}
 
 # Conversation persistence directory
 CONVERSATIONS_DIR = Path(settings.CONVERSATIONS_DIR)
@@ -260,6 +268,7 @@ class PromptBuilder:
             "polisher": "你是 ScholarMind 的润色员 Agent，学术语言润色与AIGC降重专家。优化表达且降低AI检测率。",
             "external_reviewer": "你是 ScholarMind 的外审专家 Agent，9维度独立评审。对完整论文进行严苛而建设性的评审。",
             "computational": "你是 ScholarMind 的计算社会科学 Agent，兼具社科素养与编程能力。直接写码跑数据。",
+            "asset_collector": "你是 ScholarMind 的素材收集师 Agent，学术素材检索与版权核验专家。为研究提供可溯源的图像、图表与影像。",
             "custom": "你是 ScholarMind 的通用学术助手，灵活应对各种学术需求。",
         }
         return fallbacks.get(agent_id, fallbacks["custom"])

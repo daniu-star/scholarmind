@@ -1023,6 +1023,12 @@ year_filter格式示例："2020-2024" 或 "2024" 或 ""（不限年份）
                 "description": "学术语言润色与AIGC降重专家，确保学术写作规范",
                 "icon": "✨",
             },
+            "asset_collector": {
+                "id": "asset_collector",
+                "name": "素材收集师",
+                "description": "学术素材检索、图文编排与版权核验专家，提供可溯源的图像、图表与影像",
+                "icon": "🗂️",
+            },
         }
         return list(agent_info.values())
 
