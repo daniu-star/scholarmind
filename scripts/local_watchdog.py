@@ -14,6 +14,13 @@ Design notes:
   what happened overnight.
 - A JSON state file remembers the last deployed tunnel URL; a no-op loop does nothing.
 - Failures never crash the loop; the service restarts on its own if the process dies.
+
+.. deprecated:: 2026-12-04
+
+    这是 2026-11 的隧道运维脚本。生产链路自 2026-12-03 起是
+    「Vercel Python 函数直连 Neon」（见 ``docs/reports/DEPLOYMENT_STATUS.md`` §13），
+    ``/api/*`` 由 ``vercel.json`` 重写到 ``/api/py?__p=:path``，不再有隧道与 Railway。
+    仅在回滚到旧拓扑时才需要本脚本；执行前先读 §13。
 """
 
 from __future__ import annotations

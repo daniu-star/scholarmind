@@ -8,8 +8,6 @@
   display: flex; align-items: center; justify-content: space-between;
   padding: 10px 24px; min-height: 52px;
   background: var(--nav-bg);
-  backdrop-filter: blur(16px) saturate(1.2);
-  -webkit-backdrop-filter: blur(16px) saturate(1.2);
   border-bottom: 1px solid var(--border-subtle);
 }
 .nav-logo {
@@ -58,6 +56,21 @@
 }
 .breadcrumb .sep svg { display: block; }
 .breadcrumb .current { color: var(--text-primary); }
+.breadcrumb .crumb-link {
+  -webkit-appearance: none;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 2px 4px;
+  margin: -2px -4px;
+  border-radius: var(--radius-xs);
+  font: inherit;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: color var(--transition-fast);
+}
+.breadcrumb .crumb-link:hover { color: var(--accent-amber); }
+.breadcrumb .crumb-link:focus-visible { outline: 2px solid var(--accent-brand); outline-offset: 2px; }
 
 /* ========== STATUS BAR ========== */
 .status-bar {
@@ -67,7 +80,6 @@
   border-top: 1px solid var(--border);
   font-size: var(--text-xs); color: var(--text-secondary);
   position: fixed; bottom: 0; left: 0; right: 0;
-  backdrop-filter: blur(8px);
   z-index: 90;
 }
 .status-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; margin-right: 4px; }
@@ -140,7 +152,7 @@
 .chat-input-area {
   display: flex; align-items: center; gap: 10px;
   padding: 14px 20px; border-top: 1px solid var(--border-subtle);
-  background: var(--bg-overlay); backdrop-filter: blur(8px);
+  background: var(--bg-overlay);
 }
 
 /* ========== SETTINGS LAYOUT ========== */
@@ -193,6 +205,36 @@
   .settings-nav { width: 100%; min-width: 100%; border-right: none; border-bottom: 1px solid var(--border); display: flex; overflow-x: auto; padding: 0; }
   .settings-nav-item { border-left: none; border-bottom: 3px solid transparent; white-space: nowrap; padding: 10px 16px; }
   .settings-nav-item.active { border-bottom-color: var(--accent-amber); border-left-color: transparent; }
+}
+
+/* ========== 小屏导航（≤430px）：全站 22 页曾在 390px 视口撑出 67px 横向滚动 ========== */
+@media (max-width: 430px) {
+  .top-nav { padding: 8px 12px; min-height: 52px; gap: 8px; }
+  .nav-logo { font-size: 1.05rem; gap: 8px; min-width: 0; }
+  .nav-logo-icon { width: 28px; height: 28px; font-size: 0.85rem; }
+  .breadcrumb { display: none; }
+  .nav-actions { gap: 6px; flex: 1; justify-content: flex-end; min-width: 0; }
+  .nav-new-btn span { display: none; }
+  .nav-new-btn { width: 34px; height: 34px; min-width: 34px; padding: 0; justify-content: center; }
+  .nav-task-btn span { display: none; }
+  .nav-task-btn { width: 34px; height: 34px; min-width: 34px; padding: 0; justify-content: center; }
+  .nav-task-count { position: absolute; transform: translate(10px, -10px); }
+  .nav-icon-btn { width: 34px; height: 34px; min-width: 34px; min-height: 34px; }
+  .nav-btn-upgrade { display: none; }
+  .nav-user-badge { display: none; }
+  .nav-auth { margin-left: 0; padding-left: 6px; gap: 4px; }
+  /* 页面级：小屏一律单列、去掉固定最小宽度与多余外边距 */
+  .page { padding-left: 0; padding-right: 0; }
+  .container, .page-container, .content-wrap { padding-left: 16px !important; padding-right: 16px !important; }
+  .rw-layout { padding-left: 12px !important; padding-right: 12px !important; }
+  .rw-stepper { gap: 4px; padding: 8px 10px; }
+  .rw-step { padding: 2px 6px; }
+  .rw-step-sep { display: none; }
+}
+
+@media (min-width: 431px) and (max-width: 768px) {
+  .breadcrumb { display: none; }
+  .nav-btn-upgrade { display: none; }
 }
 
 /* ========== PAGE TRANSITION ========== */

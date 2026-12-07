@@ -51,6 +51,7 @@ export function showConfirmDialog(options = {}) {
 
   return new Promise(resolve => {
     const overlay = createElement('div', { className: 'confirm-overlay' });
+    const titleId = 'confirm-title-' + Math.random().toString(36).slice(2, 10);
     const dialog = createElement('div', { className: 'confirm-dialog', role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'confirm-title' });
 
     const iconFn = variant === 'info' ? iconInfo : variant === 'success' ? iconCheck : iconAlert;
@@ -70,6 +71,7 @@ export function showConfirmDialog(options = {}) {
     actions.appendChild(confirmBtn);
     dialog.appendChild(actions);
     overlay.appendChild(dialog);
+    const returnFocus = document.activeElement;
     document.body.appendChild(overlay);
 
     lockBodyScroll();
@@ -87,6 +89,10 @@ export function showConfirmDialog(options = {}) {
       overlay.style.animation = 'fadeIn 0.15s ease reverse';
       setTimeout(() => {
         overlay.remove();
+        // P2-09：关闭后把焦点还给打开它的控件，键盘用户不会掉回页面顶部
+        if (returnFocus && returnFocus.isConnected && typeof returnFocus.focus === 'function') {
+          try { returnFocus.focus({ preventScroll: true }); } catch (e) { /* 元素已不可聚焦 */ }
+        }
         resolve(result);
       }, 150);
     }

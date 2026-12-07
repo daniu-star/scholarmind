@@ -32,7 +32,7 @@ export function ReadinessPage() {
   const header = createElement('div', { className: 'page-header' },
     backBtn,
     createElement('h2', { className: 'page-header-title' }, '研究准备度'),
-    createElement('p', { className: 'page-header-subtitle' }, '你目前处于研究的哪个阶段？'),
+    createElement('p', { className: 'page-header-subtitle' }, '先确定研究阶段，后面只看对应的建议'),
   );
   // P1-2: 步骤进度指示器
   const steps = createElement('div', { className: 'step-progress' },
@@ -79,10 +79,25 @@ export function ReadinessPage() {
       createElement('div', { className: 'agent-quick-name' }, a.name),
       createElement('div', { className: 'agent-quick-desc' }, agentShortDescs[a.id] || a.desc),
     );
-    btn.addEventListener('click', () => navigateTo(a.id));
+    // agentId 用下划线（external_reviewer），路由键用连字符（external-reviewer）
+    btn.addEventListener('click', () => navigateTo(String(a.id).replace(/_/g, '-')));
     agentGrid.appendChild(btn);
   });
+  // 两个零入边路由（custom-agent / asset-collector）此前只能手输 hash 才能到达。
+  const extraGrid = createElement('div', { className: 'agent-quick-grid agent-quick-grid-extra' });
+  [
+    { label: '自定义 Agent', desc: '按你的流程定制一位助手', page: 'custom-agent' },
+    { label: '素材收集师', desc: '找图、找纹理、标注来源', page: 'asset-collector' },
+  ].forEach((item) => {
+    const btn = createElement('button', { className: 'btn btn-outline agent-quick-btn', 'aria-label': item.label },
+      createElement('div', { className: 'agent-quick-name' }, item.label),
+      createElement('div', { className: 'agent-quick-desc' }, item.desc),
+    );
+    btn.addEventListener('click', () => navigateTo(item.page));
+    extraGrid.appendChild(btn);
+  });
   agentSection.appendChild(agentGrid);
+  agentSection.appendChild(extraGrid);
   page.appendChild(agentSection);
 
   return page;

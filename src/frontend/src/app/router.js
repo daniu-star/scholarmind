@@ -59,6 +59,7 @@ const pageLoaders = {
   'computational':  () => import('../pages/ComputationalPage.js').then(m => m.ComputationalPage),
   'about':          () => import('../pages/AboutPage.js').then(m => m.AboutPage),
   'research':       () => import('../pages/ResearchWorkspace.js').then(m => m.ResearchWorkspace),
+  'asset-collector': () => import('../pages/AgentPage.js').then(m => m.AgentPage),
 };
 
 const routes = {
@@ -84,6 +85,7 @@ const routes = {
   'computational':  { title: '计算社会科学', props: {} },
   'about':          { title: '关于 ScholarMind', props: {} },
   'research':       { title: '研究工作区', props: {} },
+  'asset-collector': { title: '素材收集师', props: { agentId: 'asset_collector' } },
 };
 
 // Track navigation direction for transitions
@@ -113,11 +115,22 @@ export function initRouter(container) {
       container.appendChild(NotFoundPage());
       return;
     }
-    document.title = route.title === 'ScholarMind' ? 'ScholarMind' : route.title + ' · ScholarMind';
+    document.title = route.title.includes('ScholarMind') ? route.title : route.title + ' · ScholarMind';
 
     const currentPage = container.querySelector('.page.active');
-    // Cleanup previous page
-    if (currentCleanup) { try { currentCleanup(); } catch(e) {}; currentCleanup = null; }
+    // 每次换页自增导航令牌：旧页面的异步回调拿到的是旧值，据此自行放弃写 DOM。
+    state.navToken = (state.navToken || 0) + 1;
+    const navToken = state.navToken;
+    // Cleanup previous page（允许返回 Promise，失败不外溢）
+    if (currentCleanup) {
+      try {
+        const maybePromise = currentCleanup();
+        if (maybePromise && typeof maybePromise.then === 'function') {
+          maybePromise.catch(() => {});
+        }
+      } catch (e) {}
+      currentCleanup = null;
+    }
 
     const loader = pageLoaders[pageId];
     if (!loader) {
@@ -138,7 +151,7 @@ export function initRouter(container) {
       clearTimeout(loadingTimer);
       if (loadingEl && loadingEl.parentNode) loadingEl.remove();
 
-      const newPage = renderFn(route.props || {});
+      const newPage = renderFn({ ...(route.props || {}), navToken });
       newPage.style.opacity = '0';
       newPage.style.transition = 'opacity 0.2s ease, transform 0.25s ease';
 

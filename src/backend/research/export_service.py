@@ -18,7 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from . import artifact_service
+from . import artifact_service, claim_links, evidence_service
 from .contracts import (
     SUPPORTED_EXPORT_FORMATS,
     SUPPORTED_JOURNAL_STYLES,
@@ -31,6 +31,7 @@ from .contracts import (
 from .errors import ResearchAPIError, conflict, internal, invalid, not_found
 from .models import (
     Artifact,
+    Document,
     FindingRow,
     ResearchTask,
     RevisionProposalRow,
@@ -144,6 +145,35 @@ _EXPORT_DIAGNOSIS_DISCLAIMER = (
     "诊断摘要由自动流程生成，供投稿前自检参考，不构成期刊评审意见；"
     "引用与事实请以作者核对为准。"
 )
+
+_MATERIAL_LEVEL_LABELS = {"full_text": "全文", "abstract": "摘要", "metadata": "仅元数据"}
+
+
+def _owner_actor(owner_id: int) -> Any:
+    """导出侧只需要 owner_id 做归属过滤，用最小 Actor 形状即可。"""
+    from .ownership import Actor
+
+    return Actor(user_id=int(owner_id))
+
+
+def _format_source_link(link: Dict[str, Any]) -> str:
+    parts = [str(link.get("title") or "（无标题）")]
+    meta = [str(link.get("authors") or "").strip(), str(link.get("year") or "").strip()]
+    meta_text = "，".join(item for item in meta if item)
+    if meta_text:
+        parts.append(f"（{meta_text}）")
+    level = _MATERIAL_LEVEL_LABELS.get(str(link.get("material_level") or ""), "仅元数据")
+    parts.append(f"［{level}］")
+    return "".join(parts)
+
+
+def _format_citation_miss(item: Dict[str, Any]) -> str:
+    kind = str(item.get("kind") or "")
+    value = str(item.get("value") or "").strip()
+    year = str(item.get("year") or "").strip()
+    if kind == "doi":
+        return f"DOI {value}".strip()
+    return f"{value or '未识别作者'} {year}".strip()
 
 _SECTION_UNAVAILABLE = "EXPORT_SECTION_UNAVAILABLE"
 
@@ -261,19 +291,53 @@ async def _diagnosis_section(
             "该版本尚无全文诊断结果，无法在导出中附诊断摘要。",
             details={"document_version_id": version.id, "option": "include_report"},
         )
+    # 诊断摘要里的「依据」必须指向项目来源，否则导出的 PDF 与界面说法不一致：
+    # 界面上每条问题都能看到来源，导出里却只有一句「检查方式」。
+    document = await db.get(Document, version.document_id)
+    project_id = str(getattr(document, "project_id", "") or "")
+    project_sources = (
+        await evidence_service.list_sources(db, _owner_actor(owner_id), project_id)
+        if project_id
+        else []
+    )
     lines: List[str] = ["", "## 诊断摘要（ScholarMind 自动生成）", ""]
     if not findings:
         lines.append("本次全文诊断未发现需要修改的问题（覆盖范围以对应任务报告为准）。")
+    linked_count = 0
+    gap_count = 0
     for row in findings:
         method = "结构性检查" if row.verification_method == "structural" else "模型阅读推断"
         line = f"- [{row.severity}/{row.category}] {row.problem}（检查方式：{method}）"
         if row.recommendation:
             line += f" 建议：{row.recommendation}"
+        link = claim_links.link_finding(
+            {"quote": row.quote, "problem": row.problem, "reason": row.reason},
+            project_sources,
+        )
+        if link["source_links"]:
+            linked_count += 1
+            refs = "；".join(
+                _format_source_link(item) for item in link["source_links"][:3]
+            )
+            line += f" 依据：{refs}"
+        elif link["source_gap"]:
+            gap_count += 1
+            misses = "、".join(
+                _format_citation_miss(item) for item in link["unmatched_citations"][:3]
+            )
+            line += f" 依据：引用的文献不在项目来源里（{misses}）"
         lines.append(line)
+    if findings:
+        summary = f"来源对账：{len(findings)} 条诊断中 {linked_count} 条对上了项目来源"
+        if gap_count:
+            summary += f"，{gap_count} 条引用的文献不在项目来源里"
+        lines.extend(["", summary + "。资料口径：该摘要只索引元数据与摘要级材料，不表示已读全文。"])
     lines.extend(["", f"说明：{_EXPORT_DIAGNOSIS_DISCLAIMER}"])
     return lines, {
         "report_finding_count": len(findings),
         "report_task_count": len(review_tasks),
+        "report_source_linked_count": linked_count,
+        "report_source_gap_count": gap_count,
         "report_disclaimer": _EXPORT_DIAGNOSIS_DISCLAIMER,
     }
 

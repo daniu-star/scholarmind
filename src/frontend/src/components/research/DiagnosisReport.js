@@ -37,6 +37,17 @@ export function DiagnosisReport({
   const left = createElement('div');
   left.appendChild(createElement('h2', { className: 'rw-card-title' }, '诊断结论与覆盖范围'));
   left.appendChild(createElement('p', { className: 'rw-card-sub' }, '结论只对已分析内容成立；覆盖率之外的部分不构成“通过”。'));
+  if (findings && findings.length) {
+    const withAnchors = findings.filter((item) => Number(item && item.citation_anchors) > 0).length;
+    const linked = findings.filter(
+      (item) => Array.isArray(item && item.source_links) && item.source_links.length
+    ).length;
+    const gaps = findings.filter((item) => item && item.source_gap).length;
+    const parts = [`带文献引用的诊断 ${withAnchors} 条`];
+    if (withAnchors) parts.push(`其中 ${linked} 条对上了项目来源`);
+    if (gaps) parts.push(`${gaps} 条引用的文献不在项目来源里`);
+    left.appendChild(createElement('p', { className: 'rw-card-sub rw-src-coverage' }, `${parts.join('，')}。`));
+  }
   head.appendChild(left);
   wrap.appendChild(head);
 
@@ -49,11 +60,18 @@ export function DiagnosisReport({
   }
 
   if (task.status === 'partial') {
+    const partialError = task.error || {};
+    const reason = typeof partialError.reason === 'string' ? partialError.reason.trim() : '';
+    const budgetExceeded = partialError.code === 'BUDGET_EXCEEDED';
+    const title = budgetExceeded ? '只分析了正文的一部分' : '分析没有全部完成';
     body.appendChild(
       notice({
         tone: 'amber',
-        title: '任务部分完成',
-        text: '后端只完成了部分分析。未覆盖的段落/维度不会被自动视为通过，导出与修改建议会沿用该限制。',
+        title,
+        // 「为什么只做了一部分」优先用后端给的原句（含覆盖率与超出项）；没有就说明限制。
+        text:
+          reason ||
+          '后端只完成了部分分析。未覆盖的段落/维度不会被自动视为通过，导出与修改建议会沿用该限制。',
       })
     );
   }

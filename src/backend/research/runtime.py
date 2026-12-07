@@ -18,7 +18,14 @@ from typing import Any, Dict, Optional
 import structlog
 
 from .contracts import utcnow
-from .errors import ResearchAPIError, unavailable
+from .errors import ResearchAPIError
+from .model_failures import (
+    MODEL_UNAVAILABLE_CODE,
+    breaker_snapshot,
+    classify,
+    failure_for_reason,
+    retry_after_from_breaker,
+)
 from .pipelines.base import (
     PIPELINE_VERSION,
     REVIEW_PROMPT_VERSION,
@@ -34,7 +41,8 @@ logger = structlog.get_logger(__name__)
 #: 合法模式：``None``（套餐默认）/``flash``/``pro``。
 SUPPORTED_MODES = ("flash", "pro")
 
-_MODEL_UNAVAILABLE_CODE = "MODEL_UNAVAILABLE"
+#: 与 ``model_failures`` 共用同一码，前端按码映射文案。
+_MODEL_UNAVAILABLE_CODE = MODEL_UNAVAILABLE_CODE
 
 
 @dataclass(frozen=True)
@@ -168,14 +176,49 @@ def capture_runtime_info(snapshot: ModelSnapshot) -> Dict[str, Any]:
     }
 
 
+def _model_unavailable_error(
+    exc: BaseException,
+    *,
+    provider: str,
+    model: str,
+):
+    """把一次底层失败转成分类化的 503。
+
+    三件事同时发生：
+    1. **文案**换成「模型暂时不可用：<短标签>。<下一步>」，不再拼异常类名与异常文本
+       （后者会把 ``httpx.ReadTimeout``、域名、甚至请求片段泄给用户）；
+    2. **details** 只留可公开字段（reason/label/advice/retry_after/provider/model）；
+    3. **retryable** 由分类决定——凭证失效重试无用，就不该让前端显示「重试」。
+    """
+    circuit = breaker_snapshot(provider) or {}
+    circuit_open = circuit.get("state") == "open"
+    retry_after = retry_after_from_breaker(provider)
+    failure = classify(
+        exc,
+        retry_after_seconds=retry_after,
+        circuit_open=circuit_open,
+    )
+    details = failure.to_details()
+    details["provider"] = provider
+    details["model"] = model
+    return ResearchAPIError(
+        _MODEL_UNAVAILABLE_CODE,
+        503,
+        failure.to_message(),
+        details,
+        retryable=failure.retryable,
+    )
+
+
 class UnavailableClient:
     """无凭证/provider 不可用时的占位客户端：调用即抛 503 ``unavailable``。
 
     绝不允许吞掉失败返回空结果——那会把“没分析”伪装成“没问题”。
     """
 
-    def __init__(self, reason: str = "") -> None:
+    def __init__(self, reason: str = "", *, failure_kind: Optional[str] = None) -> None:
         self.reason = reason or "模型服务不可用"
+        self.failure_kind = failure_kind
 
     async def complete(
         self,
@@ -184,10 +227,18 @@ class UnavailableClient:
         *,
         json_schema: Optional[Dict[str, Any]] = None,
     ) -> str:
-        raise unavailable(
+        # 分类化：凭证缺失属 ``auth``（重试无用），其余落 ``unknown``。
+        # 不把 ``self.reason`` 直接拼进 message——它可能含变量名或环境细节；
+        # 原样放在 details.reason_text 里供日志与管理员排查。
+        failure = failure_for_reason(self.reason)
+        details = failure.to_details()
+        details["reason_text"] = self.reason
+        raise ResearchAPIError(
             _MODEL_UNAVAILABLE_CODE,
-            f"模型不可用：{self.reason}",
-            {"reason": self.reason},
+            503,
+            failure.to_message(),
+            details,
+            retryable=failure.retryable,
         )
 
     def __repr__(self) -> str:  # pragma: no cover - 调试辅助
@@ -314,26 +365,14 @@ class LlmClientAdapter:
             if dropped:
                 response = await client.chat(system, user, **kwargs)
             else:
-                raise unavailable(
-                    _MODEL_UNAVAILABLE_CODE,
-                    f"模型调用失败：{type(exc).__name__}: {exc}",
-                    {
-                        "provider": self._snapshot.provider,
-                        "model": self._snapshot.model,
-                        "exception": type(exc).__name__,
-                    },
+                raise _model_unavailable_error(
+                    exc, provider=self._snapshot.provider, model=self._snapshot.model
                 ) from exc
         except ResearchAPIError:
             raise
-        except Exception as exc:  # 鉴权/限流/超时/断流统一收敛为可重试不可用
-            raise unavailable(
-                _MODEL_UNAVAILABLE_CODE,
-                f"模型调用失败：{type(exc).__name__}: {exc}",
-                {
-                    "provider": self._snapshot.provider,
-                    "model": self._snapshot.model,
-                    "exception": type(exc).__name__,
-                },
+        except Exception as exc:  # 鉴权/限流/超时/断流统一收敛，但按原因分类
+            raise _model_unavailable_error(
+                exc, provider=self._snapshot.provider, model=self._snapshot.model
             ) from exc
         content = getattr(response, "content", None)
         if content is None and isinstance(response, str):

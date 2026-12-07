@@ -162,6 +162,22 @@ export function showPaperWorkbenchDialog({ onStarted, onCancel } = {}) {
       '</div>' +
     '</div>';
 
+  // P0-10：这个弹窗内容可达 1279px，`.topic-dialog-overlay` 是 flex 居中，
+  // 内容高于视口时顶部会被推到负坐标（实测 ✕ 在 top:-222px，只能按 ESC 关）。
+  // 处理：overlay 顶部对齐 + 卡片内部滚动，头部（含 ✕）常驻视口内。
+  overlay.classList.add('paper-wb-overlay');
+  {
+    const card = overlay.querySelector('.paper-wb-card');
+    const header = card.querySelector('.topic-dialog-header');
+    const body = document.createElement('div');
+    body.className = 'paper-wb-body';
+    for (const child of [...card.children]) {
+      if (child === header || child.classList.contains('topic-dialog-decoration')) continue;
+      body.appendChild(child);
+    }
+    card.appendChild(body);
+  }
+
   document.body.appendChild(overlay);
   setTimeout(() => {
     overlay.querySelector('.topic-dialog-card').classList.add('topic-dialog-card-in');
@@ -302,7 +318,7 @@ export function showPaperWorkbenchDialog({ onStarted, onCancel } = {}) {
       reader.readAsText(file, 'UTF-8');
     } else {
       // 对于 .docx 和 .pdf，标记为二进制文件供后端处理
-      paperText.placeholder = '已选择文件：' + file.name + '（二进制格式将通过后端解析）';
+      paperText.placeholder = '已选择文件：' + file.name + '；二进制格式由后端解析';
       uploadedText = '';
     }
   }

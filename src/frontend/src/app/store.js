@@ -40,16 +40,17 @@ function debouncedStore(fn, delay = 300) {
 
 export const { state, watch } = createStore({
   currentPage: window.location.hash.slice(1) || 'landing',
+  navToken: 0,
   discipline: storage.get('sm_discipline', null),
   researchType: storage.get('sm_researchType', null),
   readiness: storage.get('sm_readiness', null),
   uploadedFiles: storage.get('sm_uploads', {}),
+  lastProjectId: storage.get('sm_lastProjectId', null),
   currentSessionId: storage.get('sm_sessionId', crypto.randomUUID()),
-  cnkiResults: storage.get('sm_cnkiResults', []),
   skills: storage.get('sm_skills', []),
   messages: storage.get('sm_messages', {}),
   settings: {
-    theme: storage.get('sm_theme', 'dark'),
+    theme: storage.get('sm_theme', 'paper'),
     apiBase: storage.get('sm_apiBase', ''),
   },
   auth: {
@@ -68,9 +69,10 @@ watch('discipline', v => setDebounced('sm_discipline', v));
 watch('researchType', v => setDebounced('sm_researchType', v));
 watch('readiness', v => setDebounced('sm_readiness', v));
 watch('currentSessionId', v => setDebounced('sm_sessionId', v));
-watch('settings', v => { setDebounced('sm_theme', v?.theme || 'dark'); setDebounced('sm_apiBase', v?.apiBase || ''); });
+watch('settings', v => { setDebounced('sm_theme', v?.theme || 'paper'); setDebounced('sm_apiBase', v?.apiBase || ''); });
 watch('messages', v => setDebounced('sm_messages', v));
-watch('cnkiResults', v => setDebounced('sm_cnkiResults', v));
+watch('uploadedFiles', v => setDebounced('sm_uploads', v));
+watch('lastProjectId', v => setDebounced('sm_lastProjectId', v));
 watch('skills', v => setDebounced('sm_skills', v));
 watch('auth', v => {
   storage.set('sm_user', v?.user || null);

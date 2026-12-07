@@ -186,7 +186,7 @@ function noteChart(result) {
       `<polyline class="note-line" points="${points}" opacity="${opacity}" />`
     );
     parts.push(
-      `<text class="note-label" x="${W - PAD.r}" y="${PAD.t + 12 + index * 14}" text-anchor="end">${escapeXml(series.name)}</text>`
+      `<text class="note-label" x="${W - PAD.r}" y="${PAD.t + 12 + index * 17}" text-anchor="end">${escapeXml(series.name)}</text>`
     );
   });
 
@@ -243,7 +243,7 @@ function noteAnnotations(result) {
   });
   rows.push(['数据摘要', shortId(result.data_digest, 18)]);
   rows.push(['文档版本', shortId(result.source?.document_version_id || '', 14)]);
-  rows.push(['清洗策略', '非数值即拒绝（不插值、不丢行）']);
+  rows.push(['清洗策略', '非数值即拒绝，不插值、不丢行']);
   const skipped = result.cleaning?.skipped_columns || [];
   if (skipped.length) {
     rows.push(['已跳过列', skipped.join('、')]);

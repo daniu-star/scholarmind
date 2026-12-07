@@ -1,0 +1,247 @@
+/* 诗配画 · 数据笺（架构 V2）
+ *
+ * 设计原则：
+ * 1. 外壳保留原有暗色工作台，诗笺是一张「裱在深色墙上」的暖纸——对比来自材质，不来自更多颜色；
+ * 2. 只有两家颜色说话：墨（正文）与朱砂（印、数据线），其余靠留白与字号；
+ * 3. 所有图形都是 CSS / 内联 SVG，没有位图请求，首屏不多一次往返。
+ */
+
+:root {
+  --poem-paper: #f6f2e7;
+  --poem-paper-2: #efe9d8;
+  --poem-ink: #1f1b16;
+  --poem-ink-soft: #5b5348;
+  --poem-cinnabar: #9e3b2e;
+  --poem-jade: #5c7a6b;
+  --poem-gold: #b08a4f;
+  --poem-serif: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", serif;
+}
+
+/* ── 诗笺 ─────────────────────────────────────────────── */
+.rw-poem {
+  margin: 14px 0 4px;
+}
+
+.poem-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 18px;
+  padding: 16px 20px;
+  border-radius: 6px;
+  color: var(--poem-ink);
+  background:
+    radial-gradient(120% 140% at 12% 0%, #fffdf6 0%, rgba(255, 253, 246, 0) 55%),
+    repeating-linear-gradient(0deg, rgba(31, 27, 22, 0.028) 0 1px, transparent 1px 4px),
+    linear-gradient(160deg, var(--poem-paper) 0%, var(--poem-paper-2) 100%);
+  border: 1px solid rgba(176, 138, 79, 0.42);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.5) inset, 0 10px 26px rgba(0, 0, 0, 0.22);
+  overflow: hidden;
+}
+
+/* 装裱的细边：像画心的绫绢 */
+.poem-card::after {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border: 1px solid rgba(158, 59, 46, 0.16);
+  border-radius: 3px;
+  pointer-events: none;
+}
+
+/* 竖排只作用于单行：若写在 flex 容器上，主轴线会跟着转成竖向，
+   两行会上下堆叠成 ~490px 高，把首屏挤掉一半。 */
+.poem-verse {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: flex-start;
+  gap: 14px;
+  font-family: var(--poem-serif);
+  color: var(--poem-ink);
+}
+
+.poem-line {
+  display: block;
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  font-size: clamp(15px, 1.15vw, 17px);
+  letter-spacing: 5px;
+  line-height: 1.15;
+  max-height: 168px;
+}
+
+.poem-scene {
+  width: 112px;
+  height: 96px;
+  color: var(--poem-ink-soft);
+  opacity: 0.86;
+}
+
+.poem-scene svg { width: 100%; height: 100%; display: block; }
+
+.poem-seal {
+  display: grid;
+  place-items: center;
+  gap: 1px;
+  width: 34px;
+  height: 44px;
+  border: 1.5px solid var(--poem-cinnabar);
+  border-radius: 3px;
+  color: var(--poem-cinnabar);
+  font-family: var(--poem-serif);
+  line-height: 1;
+  transform: rotate(-1.2deg);
+}
+
+.poem-seal-char { font-size: 17px; }
+.poem-seal-no { font-size: 9px; opacity: 0.75; }
+
+.poem-meta {
+  position: absolute;
+  right: 16px;
+  bottom: 10px;
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  font-size: var(--text-sm);
+  color: var(--poem-ink-soft);
+  opacity: 0.9;
+}
+
+.poem-stage {
+  padding: 1px 7px;
+  border: 1px solid rgba(176, 138, 79, 0.5);
+  border-radius: 999px;
+  color: var(--poem-gold);
+  letter-spacing: 0.06em;
+}
+
+.poem-source { font-family: var(--poem-serif); }
+
+.poem-card--skeleton {
+  min-height: 132px;
+  background: linear-gradient(160deg, rgba(246, 242, 231, 0.06), rgba(246, 242, 231, 0.02));
+  border-color: rgba(176, 138, 79, 0.18);
+  box-shadow: none;
+}
+
+/* ── 数据笺 ───────────────────────────────────────────── */
+.note-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(158, 59, 46, 0.04), transparent 40%);
+}
+
+.note-sheet-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.note-sheet-title {
+  font-family: var(--poem-serif);
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  color: var(--text-1);
+}
+
+.note-chart { width: 100%; }
+
+.note-chart svg {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.note-grid { stroke: rgba(176, 138, 79, 0.24); stroke-width: 1; stroke-dasharray: 3 4; }
+.note-axis { stroke: rgba(158, 59, 46, 0.55); stroke-width: 1.2; }
+.note-line { fill: none; stroke: var(--poem-cinnabar); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.note-label { fill: var(--text-2); font-size: 10px; font-family: var(--font-mono, ui-monospace, monospace); }
+
+.note-table-wrap {
+  max-height: 280px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.note-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.note-th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 8px 10px;
+  text-align: right;
+  font-weight: 600;
+  color: var(--text-2);
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.note-th--axis { text-align: left; }
+
+.note-td {
+  padding: 6px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  color: var(--text-1);
+}
+
+.note-td--axis { text-align: left; color: var(--text-2); }
+.note-td--num { text-align: right; font-family: var(--font-mono, ui-monospace, monospace); }
+
+.note-annot {
+  display: grid;
+  grid-template-columns: minmax(96px, max-content) 1fr;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 2px solid rgba(158, 59, 46, 0.45);
+  background: rgba(255, 255, 255, 0.02);
+  font-size: var(--text-sm);
+}
+
+.note-annot dt { color: var(--text-2); }
+.note-annot dd { margin: 0; color: var(--text-1); word-break: break-all; }
+
+.note-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.note-copy-status { font-size: var(--text-sm); color: var(--text-2); }
+
+/* 窄屏：诗笺改成横排小卡，诗句不再竖排，避免占掉半屏高度 */
+@media (max-width: 720px) {
+  .poem-card { grid-template-columns: 1fr auto; padding: 14px 16px; gap: 12px; }
+  .poem-verse { flex-direction: column; gap: 2px; }
+  .poem-line { writing-mode: horizontal-tb; letter-spacing: 2px; font-size: 15px; max-height: none; }
+  .poem-scene { display: none; }
+  .poem-meta { position: static; grid-column: 1 / -1; justify-content: flex-end; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .poem-card { transition: border-color 0.3s ease, box-shadow 0.3s ease; }
+  .poem-card:hover { border-color: rgba(176, 138, 79, 0.62); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.5) inset, 0 14px 30px rgba(0, 0, 0, 0.28); }
+}
+
+/* 诊断项选中态：不重排整表，只用朱砂边标出（配合 findingsBar 局部刷新） */
+.rw-finding.is-selected {
+  border-color: var(--poem-cinnabar);
+  box-shadow: inset 3px 0 0 var(--poem-cinnabar);
+}

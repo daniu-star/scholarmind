@@ -7,13 +7,8 @@ import {
 } from '../utils/icons.js';
 
 const THEME_CHIPS = [
-  { id: 'dark', label: '深色星空', gradient: 'linear-gradient(135deg,#0D1117,#161B22)' },
-  { id: 'light', label: '亮色', gradient: 'linear-gradient(135deg,#FFFFFF,#F6F8FA)' },
-  { id: 'zen', label: '雅黄麻纸', gradient: 'linear-gradient(135deg,#F1ECE0,#FAC75E)' },
-  { id: 'pure', label: '洁白', gradient: 'linear-gradient(135deg,#FFFFFF,#F3F4F6)' },
-  { id: 'warm', label: '温暖', gradient: 'linear-gradient(135deg,#FFF8F0,#FFE8D1)' },
-  { id: 'eye-care', label: '护眼绿', gradient: 'linear-gradient(135deg,#C7EDCC,#B8E0BE)' },
-  { id: 'volcano-academic', label: '火山学术', gradient: 'linear-gradient(135deg,#0A0E1A,#111729)' },
+  { id: 'paper', label: '纸本', gradient: 'linear-gradient(135deg,#DCCB98,#FDF9EE)' },
+  { id: 'ink', label: '墨纸', gradient: 'linear-gradient(135deg,#1D1811,#0E0C09)' },
 ];
 
 function switchLandingTheme(themeId) {
@@ -34,6 +29,23 @@ export function LandingPage() {
       createElement('span', { innerHTML: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>' }),
     ),
   );
+  // P2-20：首屏给一个可点的主题开关。之前 THEME_CHIPS 定义了却从没渲染，
+  // 访客第一屏看不到「纸本 / 墨纸」这两套基底。
+  const themeToggle = createElement('button', {
+    className: 'global-nav-theme',
+    type: 'button',
+    title: '切换纸本 / 墨纸',
+    'aria-label': '切换主题',
+  }, '纸本');
+  const current = () => (document.documentElement.getAttribute('data-theme') === 'ink' ? '墨纸' : '纸本');
+  themeToggle.textContent = current();
+  themeToggle.addEventListener('click', () => {
+    const nextId = current() === '纸本' ? 'ink' : 'paper';
+    switchLandingTheme(nextId);
+    document.documentElement.setAttribute('data-theme', nextId);
+    themeToggle.textContent = nextId === 'ink' ? '墨纸' : '纸本';
+  });
+  nav.appendChild(themeToggle);
   nav.querySelector('.global-nav-brand').addEventListener('click', () => navigateTo('landing'));
   nav.querySelector('.global-nav-cta').addEventListener('click', () => navigateTo('homepage'));
   page.appendChild(nav);
@@ -49,14 +61,23 @@ export function LandingPage() {
         createElement('button', { className: 'landing-btn-primary' }, '开始使用'),
         createElement('button', { className: 'landing-btn-secondary' }, '了解更多'),
       ),
-      // Theme chips
-      createElement('div', { className: 'landing-theme-switcher' },
-        createElement('span', { className: 'landing-theme-switcher-label' }, '主题'),
+      // P2-20 · 主题切换：独立一行 + 小标题「主题」，并补 aria 分组语义，
+      // 避免两个色点被误读成「学科选择」。
+      createElement('div', {
+        className: 'landing-theme-switcher',
+        role: 'group',
+        'aria-label': '界面主题',
+      },
+        createElement('span', { className: 'landing-theme-switcher-label', id: 'landingThemeLabel' }, '主题'),
         ...THEME_CHIPS.map(chip =>
           createElement('button', {
             className: 'landing-theme-chip',
             id: 'themeChip' + chip.id.charAt(0).toUpperCase() + chip.id.slice(1).replace('-', ''),
+            type: 'button',
             title: chip.label,
+            'aria-label': `切换到${chip.label}主题`,
+            'aria-describedby': 'landingThemeLabel',
+            'aria-pressed': 'false',
           },
             createElement('span', { className: 'landing-theme-chip-color', style: 'background:' + chip.gradient }),
           )
@@ -72,10 +93,21 @@ export function LandingPage() {
   const [btnStart, btnLearn] = hero.querySelectorAll('.landing-hero-cta button');
   btnStart.addEventListener('click', () => navigateTo('homepage'));
   btnLearn.addEventListener('click', () => navigateTo('about'));
-  // Wire up theme chips
-  hero.querySelectorAll('.landing-theme-chip').forEach((chip, i) => {
-    chip.addEventListener('click', () => switchLandingTheme(THEME_CHIPS[i].id));
+  // Wire up theme chips（P2-20：aria-pressed 反映当前主题，键盘/读屏都能判断选中态）
+  const themeChips = hero.querySelectorAll('.landing-theme-chip');
+  const syncChipPressed = () => {
+    const active = state?.settings?.theme;
+    themeChips.forEach((chip, i) => {
+      chip.setAttribute('aria-pressed', THEME_CHIPS[i].id === active ? 'true' : 'false');
+    });
+  };
+  themeChips.forEach((chip, i) => {
+    chip.addEventListener('click', () => {
+      switchLandingTheme(THEME_CHIPS[i].id);
+      syncChipPressed();
+    });
   });
+  syncChipPressed();
   page.appendChild(hero);
 
   // ── Feature Blocks ──
@@ -86,7 +118,7 @@ export function LandingPage() {
         createElement('div', { className: 'landing-feature-tag' }, '知识增强'),
         createElement('h2', { className: 'landing-feature-title' }, 'RAG 知识检索，让每一句话都有据可依'),
         createElement('p', { className: 'landing-feature-desc' },
-          '接入 CNKI、WoS、Scopus、PubMed 等学术数据库，基于向量检索为你的研究提供精准文献支撑，杜绝幻觉与空谈。'),
+          '接入 CNKI、WoS、Scopus、PubMed 等学术数据库的元数据，按主题检索相关文献，结果附来源。'),
       ),
       createElement('div', { className: 'landing-feature-visual' },
         createElement('div', { className: 'mockup-rag' },
@@ -125,15 +157,23 @@ export function LandingPage() {
     createElement('div', { className: 'landing-feature-block reveal' },
       createElement('div', { className: 'landing-feature-text' },
         createElement('div', { className: 'landing-feature-tag' }, '质量保障'),
-        createElement('h2', { className: 'landing-feature-title' }, '循环审稿优化，打磨至顶刊水平'),
+        createElement('h2', { className: 'landing-feature-title' }, '多轮审稿，逐条给依据'),
         createElement('p', { className: 'landing-feature-desc' },
-          '基于 9 维度量化评分驱动，7-13 Agent 多轮循环精炼论文，直至达到 CSSCI 顶刊发表水平。'),
+          '按 9 个维度给出审稿意见，每条说明理由；修改进 diff，可逐条采纳或拒绝。'),
       ),
       createElement('div', { className: 'landing-feature-visual' },
-        createElement('div', { className: 'mockup-score' },
-          createElement('div', { className: 'mockup-score-ring' },
-            createElement('span', { className: 'mockup-score-value' }, '96'),
-            createElement('span', { className: 'mockup-score-label' }, '综合评分'),
+        createElement('div', { className: 'mockup-verdicts' },
+          createElement('div', { className: 'mockup-verdict' },
+            createElement('span', { className: 'mockup-verdict-tag is-must' }, '必改'),
+            createElement('span', { className: 'mockup-verdict-text' }, '样本量与结论不匹配：扩样或收窄结论'),
+          ),
+          createElement('div', { className: 'mockup-verdict' },
+            createElement('span', { className: 'mockup-verdict-tag' }, '可辩护'),
+            createElement('span', { className: 'mockup-verdict-text' }, '抽样局限已在方法一节说明，可保留'),
+          ),
+          createElement('div', { className: 'mockup-verdict' },
+            createElement('span', { className: 'mockup-verdict-tag' }, '已采纳'),
+            createElement('span', { className: 'mockup-verdict-text' }, '第 3 章补一段反例讨论'),
           ),
         ),
       ),
@@ -146,7 +186,7 @@ export function LandingPage() {
     createElement('h2', { className: 'landing-section-title reveal' }, '核心能力'),
     createElement('div', { className: 'landing-cards-grid' },
       ...[
-        { icon: iconBrain, title: '智能选题', desc: '从现象到角度，6 步引导构建研究问题' },
+        { icon: iconBrain, title: '智能选题', desc: '从现象到角度，一步步引导你把问题问对' },
         { icon: iconBook, title: '文献综述', desc: '自动检索、筛选、整合相关文献' },
         { icon: iconMicroscope, title: '研究设计', desc: '量化、质性、混合方法全覆盖' },
         { icon: iconPen, title: '论文撰写', desc: '13 Agent 协作循环精炼' },
@@ -192,6 +232,26 @@ export function LandingPage() {
   });
   page.appendChild(disciplines);
 
+  // 页脚链接：全部指向真实页面，不再用 href="#" 占位（死链）。
+  function footerItem(label, pageId, opts = {}) {
+    const btn = createElement('button', { className: 'landing-footer-link', type: 'button' }, label);
+    btn.addEventListener('click', () => {
+      navigateTo(pageId);
+      if (opts.hash) {
+        // 等目标页渲染完成再滚动到锚点，避免在旧 DOM 上找节点
+        setTimeout(() => {
+          const target = document.getElementById(opts.hash);
+          if (target) {
+            target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            target.setAttribute('tabindex', '-1');
+            target.focus({ preventScroll: true });
+          }
+        }, 120);
+      }
+    });
+    return createElement('li', {}, btn);
+  }
+
   // ── Footer ──
   const footer = createElement('footer', { className: 'landing-footer' },
     createElement('div', { className: 'landing-footer-content' },
@@ -202,33 +262,31 @@ export function LandingPage() {
             'ScholarMind',
           ),
           createElement('p', { className: 'landing-footer-tagline' },
-            '让学术研究，回归思考本身。智能学术研究助手，为科研工作者提供全流程支持。'),
+            '选题、取证、写作、外审，一条能回到原文的研究流程。'),
         ),
         createElement('div', { className: 'landing-footer-col' },
-          createElement('h4', {}, '产品功能'),
+          createElement('h4', {}, '产品'),
           createElement('ul', {},
-            createElement('li', {}, createElement('a', { href: '#' }, 'Agent 对话')),
-            createElement('li', {}, createElement('a', { href: '#' }, '论文工作台')),
-            createElement('li', {}, createElement('a', { href: '#' }, '计算社会科学')),
-            createElement('li', {}, createElement('a', { href: '#' }, 'RAG 知识库')),
+            footerItem('Agent 对话', 'homepage'),
+            footerItem('论文工作台', 'writing'),
+            footerItem('计算社会科学', 'computational'),
+            footerItem('研究工作区', 'research'),
           ),
         ),
         createElement('div', { className: 'landing-footer-col' },
-          createElement('h4', {}, '帮助文档'),
+          createElement('h4', {}, '开始使用'),
           createElement('ul', {},
-            createElement('li', {}, createElement('a', { href: '#' }, '快速开始')),
-            createElement('li', {}, createElement('a', { href: '#' }, '使用指南')),
-            createElement('li', {}, createElement('a', { href: '#' }, '常见问题')),
-            createElement('li', {}, createElement('a', { href: '#' }, '联系我们')),
+            footerItem('快速开始', 'homepage'),
+            footerItem('准备度评估', 'readiness'),
+            footerItem('价格', 'pricing'),
+            footerItem('设置', 'settings'),
           ),
         ),
         createElement('div', { className: 'landing-footer-col' },
-          createElement('h4', {}, '关于我们'),
+          createElement('h4', {}, '关于'),
           createElement('ul', {},
-            createElement('li', {}, createElement('a', { href: '#' }, '团队介绍')),
-            createElement('li', {}, createElement('a', { href: '#' }, '隐私政策')),
-            createElement('li', {}, createElement('a', { href: '#' }, '服务条款')),
-            createElement('li', {}, createElement('a', { href: '#' }, '备案信息')),
+            footerItem('平台介绍', 'about'),
+            footerItem('数据与隐私', 'about', { hash: 'about-privacy' }),
           ),
         ),
       ),
@@ -238,6 +296,31 @@ export function LandingPage() {
     ),
   );
   page.appendChild(footer);
+
+  // 滚动入场接线：.reveal 在 pages.css:99 是 opacity:0，此前没有任何 JS 触发 .visible
+  const revealNodes = Array.from(page.querySelectorAll('.reveal'));
+  if (revealNodes.length) {
+    let fallback = null;
+    if (typeof IntersectionObserver !== 'function') {
+      revealNodes.forEach(el => el.classList.add('visible'));
+    } else {
+      const io = new IntersectionObserver((entries) => {
+        entries.forEach(en => {
+          if (en.isIntersecting) {
+            en.target.classList.add('visible');
+            io.unobserve(en.target);
+          }
+        });
+      }, { rootMargin: '0px 0px -10% 0px', threshold: 0.05 });
+      revealNodes.forEach(el => io.observe(el));
+      // 兜底：2.5s 后仍未进入视口的强制显示，避免整段空白
+      fallback = setTimeout(() => {
+        revealNodes.forEach(el => el.classList.add('visible'));
+        io.disconnect();
+      }, 2500);
+      page._cleanup = () => { if (fallback) clearTimeout(fallback); io.disconnect(); };
+    }
+  }
 
   return page;
 }

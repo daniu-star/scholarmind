@@ -20,7 +20,21 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 SCRIPT = REPO_ROOT / "scripts" / "research_e2e.mjs"
-PLAYWRIGHT_DIR = REPO_ROOT / "node_modules" / "playwright"
+def _playwright_resolvable() -> bool:
+    """用 node 自己的解析规则判断 playwright 是否可用。
+
+    不能用 ``REPO_ROOT/node_modules/playwright`` 判断：CI 里 playwright 未安装、
+    而本仓 worktree 会把 node_modules 提升到父目录，两种情况下该路径都不存在，
+    守卫会与实际执行结果不一致（曾因此在本地跑出 exit 2 而非 3）。
+    """
+    probe = subprocess.run(
+        ["node", "-e", "require.resolve('playwright')"],
+        cwd=str(REPO_ROOT),
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    return probe.returncode == 0
 
 
 def test_script_serves_built_dist_in_isolation():
@@ -45,7 +59,7 @@ def test_script_serves_built_dist_in_isolation():
 def test_missing_playwright_exits_three_not_success():
     if shutil.which("node") is None:
         pytest.skip("本机没有 node，无法执行 E2E 脚本")
-    if PLAYWRIGHT_DIR.exists():
+    if _playwright_resolvable():
         pytest.skip("playwright 已安装；浏览器验收应由 E2E 实际执行，不在本套件重复")
 
     completed = subprocess.run(

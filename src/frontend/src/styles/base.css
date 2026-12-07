@@ -55,7 +55,7 @@ html { font-size: 16px; scroll-behavior: smooth; }
 
 body {
   font-family: var(--font-sans);
-  background: var(--bg-primary);
+  background-color: var(--bg-primary);
   color: var(--text-primary);
   line-height: var(--line-height-normal);
   font-size: var(--text-base);
@@ -321,4 +321,18 @@ button:focus-visible {
 }
 .skip-link:focus {
   top: 0;
+}
+
+/* 纸纹层：固定覆盖全屏，压在内容之上但只有 3~5% 强度，肉眼是纤维不是灰膜 */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  opacity: 0.55;
+  mix-blend-mode: multiply;
+  background-image:
+    repeating-linear-gradient(0deg, var(--texture-hairline) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, var(--texture-noise) 0 1px, transparent 1px 96px);
 }

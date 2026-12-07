@@ -463,6 +463,11 @@ class Finding(BaseModel):
     checked_sections: List[str] = Field(default_factory=list, max_length=500)
     required_user_action: Optional[str] = Field(default=None, max_length=500)
     verification_method: VerificationMethod = VerificationMethod.MODEL
+    # ── 与项目来源的对账（claim_links 计算，默认空表示「没有可核对的引用锚点」）──
+    source_links: List[Dict[str, Any]] = Field(default_factory=list, max_length=50)
+    citation_anchors: int = Field(default=0, ge=0)
+    unmatched_citations: List[Dict[str, str]] = Field(default_factory=list, max_length=50)
+    source_gap: bool = False
 
     @model_validator(mode="after")
     def _anchor_rules(self) -> "Finding":

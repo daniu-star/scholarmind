@@ -1,4 +1,5 @@
 import { api, ApiError } from './api.js';
+import { normalizeErrorEnvelope } from './errorEnvelope.js';
 
 // P0-2: SSE 流式对话 — 通过 fetch + ReadableStream 消费后端 /agent/stream 端点
 // 事件类型: token, thought, options, done, error
@@ -24,7 +25,15 @@ async function streamChat(params, { onToken, onThought, onOptions, onDone, onErr
   if (!res.ok) {
     let errData;
     try { errData = await res.json(); } catch { errData = null; }
-    throw new ApiError(res.status, errData?.detail || `请求失败 (${res.status})`, errData);
+    // 走与 api.request 相同的信封归一：后端 403/402 会把原因放在 error.message、
+    // message 或 detail 三种位置之一，只读 detail 会让用户看到赤裸的「请求失败 (403)」。
+    const envelope = normalizeErrorEnvelope(res.status, errData);
+    const advice = envelope.details && envelope.details.advice
+      ? `${envelope.details.label || envelope.message}。${envelope.details.advice}`
+      : envelope.message;
+    throw new ApiError(res.status, advice, {
+      error: { ...envelope, code: envelope.code },
+    });
   }
 
   const reader = res.body.getReader();

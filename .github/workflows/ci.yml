@@ -64,9 +64,11 @@ jobs:
           cache-dependency-path: src/frontend/package-lock.json
       - run: npm --prefix src/frontend ci
       - run: npm run build:frontend
-      - run: node --check api/send-email.js
-      - run: node --check api/send-team-invite.js
-      - run: node --check api/platform-status.js
+      - run: |
+          for f in $(git ls-files 'api/*.js'); do
+            echo "syntax: $f"
+            node --check "$f"
+          done
 
   security:
     runs-on: ubuntu-latest
@@ -117,7 +119,7 @@ jobs:
       - name: Frontend build (single release artifact)
         run: |
           npm --prefix src/frontend ci
-          npm run build:frontend
+          # 构建产物由 frontend-build job 统一产出，此处不重复构建
 
   build:
     needs: [lint, type-check, test, frontend-build, research-gate]

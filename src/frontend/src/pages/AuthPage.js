@@ -22,7 +22,7 @@ export function AuthPage() {
   brand.innerHTML =
     '<div style="width:48px;height:48px;border-radius:14px;background:linear-gradient(135deg,var(--accent-brand),#1B5E20);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:1.2rem;margin:0 auto 12px">SM</div>' +
     '<h2 class="auth-title" id="authTitle">登录 ScholarMind</h2>' +
-    '<p style="font-size:.82rem;color:var(--text-tertiary);text-align:center;margin-bottom:20px">邮箱 + 密码即可开始，验证码登录为备用方式</p>';
+    '<p style="font-size:var(--text-sm);color:var(--text-tertiary);text-align:center;margin-bottom:20px">邮箱 + 密码即可开始，验证码登录为备用方式</p>';
   card.appendChild(brand);
 
   let isLogin = true;
@@ -45,7 +45,7 @@ export function AuthPage() {
   const pwdArea = createElement('div', { style: 'display:flex;flex-direction:column;gap:10px' });
   const pwdWrap = createElement('div', { style: 'position:relative' });
   const passwordInput = createElement('input', {
-    type: 'password', placeholder: '密码（至少 6 位）', className: 'auth-input',
+    type: 'password', placeholder: '密码 · 至少 6 位', className: 'auth-input',
     minLength: 6, autoComplete: 'current-password', style: 'padding-left:44px',
   });
   pwdWrap.appendChild(fieldIcon(iconKey(18)));
@@ -53,7 +53,7 @@ export function AuthPage() {
   pwdArea.appendChild(pwdWrap);
 
   const nicknameInput = createElement('input', {
-    type: 'text', placeholder: '昵称（可选）', className: 'auth-input', maxLength: 64,
+    type: 'text', placeholder: '昵称 · 可选', className: 'auth-input', maxLength: 64,
     style: 'display:none',
   });
   pwdArea.appendChild(nicknameInput);
@@ -74,13 +74,13 @@ export function AuthPage() {
   const sendCodeBtn = createElement('button', {
     type: 'button',
     className: 'auth-send-code-btn',
-    style: 'padding:0 16px;border:1.5px solid var(--accent-brand);border-radius:12px;background:transparent;color:var(--accent-brand);font-weight:600;font-size:.82rem;cursor:pointer;white-space:nowrap;transition:all .2s;min-width:100px',
+    style: 'padding:0 16px;border:1.5px solid var(--accent-brand);border-radius:12px;background:transparent;color:var(--accent-brand);font-weight:600;font-size:var(--text-sm);cursor:pointer;white-space:nowrap;transition:all .2s;min-width:100px',
   }, '发送验证码');
   codeRow.appendChild(codeWrap);
   codeRow.appendChild(sendCodeBtn);
   codeBlock.appendChild(codeRow);
   const emailHint = createElement('div', {
-    style: 'font-size:.74rem;color:var(--text-tertiary);text-align:center',
+    style: 'font-size:var(--text-sm);color:var(--text-tertiary);text-align:center',
   }, '验证码会发送到邮箱；若收不到，请改用密码登录。');
   codeBlock.appendChild(emailHint);
   form.appendChild(codeBlock);
@@ -111,7 +111,7 @@ export function AuthPage() {
   const modeToggle = createElement('button', {
     type: 'button',
     className: 'auth-mode-toggle',
-    style: 'background:none;border:none;color:var(--text-tertiary);font-size:.8rem;cursor:pointer;padding:6px;width:100%',
+    style: 'background:none;border:none;color:var(--text-tertiary);font-size:var(--text-sm);cursor:pointer;padding:6px;width:100%',
   }, '改用邮箱验证码登录');
   form.appendChild(modeToggle);
 
@@ -119,18 +119,18 @@ export function AuthPage() {
   let codeUnavailable = false;
   const emailUnavailableHint = createElement('p', {
     className: 'auth-email-unavailable',
-    style: 'display:none;font-size:.74rem;color:var(--text-tertiary);text-align:center;margin:2px 0 0',
+    style: 'display:none;font-size:var(--text-sm);color:var(--text-tertiary);text-align:center;margin:2px 0 0',
   }, '邮箱验证码暂不可用（服务端未配置发信通道），请使用密码登录。');
   form.appendChild(emailUnavailableHint);
 
   // 登录/注册切换
-  const switchText = createElement('p', { className: 'auth-switch' }, '还没有账号？');
+  const switchText = createElement('p', { className: 'auth-switch' }, '注册新账号');
   const switchLink = createElement('a', { href: '#', className: 'auth-switch-link' }, '注册');
   switchText.appendChild(switchLink);
   form.appendChild(switchText);
 
   form.appendChild(createElement('div', {
-    style: 'font-size:.74rem;color:var(--text-tertiary);text-align:center;opacity:.7;margin-top:4px',
+    style: 'font-size:var(--text-sm);color:var(--text-tertiary);text-align:center;opacity:.7;margin-top:4px',
   }, '支持 QQ邮箱 · 163 · 126 · Gmail · Outlook 等'));
 
   card.appendChild(form);
@@ -144,7 +144,7 @@ export function AuthPage() {
     codeInput.required = !usePassword && !codeUnavailable;
     modeToggle.style.display = codeUnavailable ? 'none' : '';
     nicknameInput.style.display = (!isLogin && usePassword) ? 'block' : 'none';
-    passwordInput.placeholder = isLogin ? '密码（至少 6 位）' : '设置密码（至少 6 位）';
+    passwordInput.placeholder = isLogin ? '密码 · 至少 6 位' : '设置密码 · 至少 6 位';
     passwordInput.setAttribute('autocomplete', isLogin ? 'current-password' : 'new-password');
     modeToggle.textContent = usePassword ? '改用邮箱验证码登录' : '改用密码登录';
     clearError();
@@ -154,7 +154,7 @@ export function AuthPage() {
     const title = document.getElementById('authTitle');
     if (title) title.textContent = isLogin ? '登录 ScholarMind' : '注册 ScholarMind';
     submitBtn.textContent = isLogin ? '登录' : '注册';
-    switchText.innerHTML = isLogin ? '还没有账号？' : '已有账号？';
+    switchText.innerHTML = isLogin ? '注册新账号' : '用已有账号登录';
     const link = createElement('a', { href: '#', className: 'auth-switch-link' }, isLogin ? '注册' : '登录');
     link.addEventListener('click', (e) => { e.preventDefault(); switchMode(); });
     switchText.appendChild(link);
@@ -212,7 +212,7 @@ export function AuthPage() {
       await authApi.sendCode(target, isLogin ? 'login' : 'register');
       sendCodeBtn.style.borderColor = 'var(--text-tertiary)';
       sendCodeBtn.style.color = 'var(--text-tertiary)';
-      emailHint.textContent = '验证码已发送，请查收（含垃圾邮件箱）。';
+      emailHint.textContent = '验证码已发送，请查收；可能在垃圾邮件箱。';
       emailHint.style.color = 'var(--color-success)';
       codeInput.focus();
       codeCountdown = 60;
@@ -282,7 +282,9 @@ export function AuthPage() {
       localStorage.setItem('sm_refresh_token', res.refresh_token);
       localStorage.setItem('sm_user', JSON.stringify(res.user));
       localStorage.setItem('sm_entitlements', JSON.stringify(res.entitlements));
-      navigateTo('homepage');
+      const back = sessionStorage.getItem('sm_after_login');
+      sessionStorage.removeItem('sm_after_login');
+      navigateTo(back ? back.replace(/^#/, '') : 'homepage');
     } catch (err) {
       const status = err?.status;
       const raw = String(err?.message || '操作失败');

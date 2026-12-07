@@ -43,8 +43,7 @@ PATH_COST_WEIGHTS: dict[str, int] = {
     "/api/v1/paper-pipeline/start": 5,  # Paper Pipeline 启动
     "/api/v1/paper-review/start": 5,  # Paper Review 启动
     "/api/v1/upload": 3,  # 文件上传
-    "/api/v1/knowledge/search": 2,  # 学术搜索
-    "/api/v1/knowledge/academic/search": 3,  # Task 28: 学术搜索深度端点（成本与 upload 一致）
+    "/api/v1/research/projects": 3,  # 项目写入
     "/api/v1/auth/login": 2,  # 登录（防爆破）
     "/api/v1/auth/register": 2,  # 注册（防批量注册）
     "/api/v1/auth/send-code": 5,  # 验证码发送（防短信/邮件轰炸）
@@ -181,15 +180,16 @@ class RedisRateLimitMiddleware(BaseHTTPMiddleware):
             if self._redis is not None:
                 return True
             try:
-                import redis.asyncio as aioredis
+                from ..utils.redis_client import create_redis_client
 
-                self._redis = aioredis.from_url(
+                # 统一走带旧版协议回退的工厂：Redis 4/5 不支持 HELLO 握手，
+                # 直接建连会抛错并使 /api/v1/agent/chat 等路径 fail-closed 503。
+                self._redis = await create_redis_client(
                     self.redis_url,
                     socket_connect_timeout=2,
                     socket_timeout=2,
                     decode_responses=True,
                 )
-                await self._redis.ping()
                 self._lua_sha = await self._redis.script_load(self.LUA_SLIDING_WINDOW)
                 # URL 脱敏：同时处理 redis://（明文）和 rediss://（TLS）两种 scheme，
                 # 避免 URL 中的凭证（user:pass@host）落入日志。order 不影响（两 scheme 不互为子串）。

@@ -36,7 +36,7 @@ export function ProjectList({
   const input = createElement('input', {
     className: 'rw-input',
     type: 'text',
-    placeholder: '新项目标题（1–200 字）',
+    placeholder: '新项目标题 · 1–200 字',
     maxlength: '200',
     'aria-label': '新项目标题',
   });

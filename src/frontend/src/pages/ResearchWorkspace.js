@@ -4,6 +4,7 @@ import { createElement } from '../utils/dom.js';
 import { state } from '../app/store.js';
 import { navigateTo } from '../app/router.js';
 import { showToast, showConfirmDialog } from '../components/ConfirmDialog.js';
+import { captureNavToken, isStale } from '../utils/navGuard.js';
 import { iconArrowLeft, iconRefresh, iconDownload } from '../utils/icons.js';
 import { PoetryScene, STAGE_POEMS } from '../components/research/PoetryScene.js';
 import {
@@ -31,6 +32,9 @@ import {
   listDocumentTables,
   runTask,
   newIdempotencyKey,
+  discoverSources,
+  listSources,
+  createSource,
 } from '../services/researchApi.js';
 import {
   button,
@@ -84,6 +88,11 @@ const s = {
   uploadProgress: null,
   uploadError: null,
   objective: '',
+  sources: [],
+  sourcesLoadedFor: null,
+  sourcesLoading: false,
+  sourcesError: null,
+  discovery: { query: '', running: false, error: null, items: [], note: '', degraded: null },
   dimensions: new Set(DIMENSIONS),
   mode: 'flash',
   review: { taskId: null, task: null, findings: [], loading: false, error: null },
@@ -200,6 +209,19 @@ function injectStyles() {
 .rw-field { display: flex; flex-direction: column; gap: 5px; }
 .rw-label { font-size: var(--text-xs); color: var(--text-secondary); font-weight: 600; letter-spacing: 0.02em; }
 .rw-hint { font-size: var(--text-xs); color: var(--text-secondary); line-height: 1.55; }
+.rw-hint-error { color: var(--cinnabar-text, var(--accent-red)); }
+.rw-sub-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: var(--text-sm); font-weight: 600; color: var(--text-primary); margin-top: 4px; }
+.rw-src-search { display: flex; gap: 8px; align-items: center; }
+.rw-src-search .rw-input { flex: 1 1 auto; min-width: 0; }
+.rw-src-results, .rw-src-saved { display: flex; flex-direction: column; gap: 8px; }
+.rw-src-saved { border-top: 1px dashed var(--border); padding-top: 10px; }
+.rw-src-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.rw-src-item { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-elevated, var(--bg-card)); }
+.rw-src-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.rw-src-title { font-size: var(--text-sm); color: var(--text-primary); line-height: 1.45; overflow-wrap: anywhere; }
+.rw-src-meta { font-size: var(--text-xs); color: var(--text-secondary); overflow-wrap: anywhere; }
+.rw-src-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+.rw-src-item .btn, .rw-src-item .rw-btn { flex-shrink: 0; }
 .rw-field-error { margin: 4px 0 0; font-size: var(--text-xs); color: var(--accent-red); }
 .rw-small { font-size: var(--text-xs); }
 .rw-muted { color: var(--text-secondary); }
@@ -221,7 +243,7 @@ function injectStyles() {
 .rw-list-item-loading { opacity: 0.7; cursor: progress; }
 .rw-list-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .rw-list-title { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-sm); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rw-list-check { font-size: 10px; color: var(--accent-brand); border: 1px solid rgba(245,158,11,0.4); border-radius: 999px; padding: 0 6px; }
+.rw-list-check { font-size: var(--text-xs); color: var(--accent-brand); border: 1px solid rgba(245,158,11,0.4); border-radius: 999px; padding: 0 6px; }
 .rw-list-meta { font-size: var(--text-xs); color: var(--text-secondary); }
 .rw-list-warn { font-size: var(--text-xs); color: var(--accent-brand); line-height: 1.5; }
 .rw-list-err { font-size: var(--text-xs); color: var(--accent-red); line-height: 1.5; }
@@ -239,6 +261,10 @@ function injectStyles() {
 .rw-unauthorized { padding-top: 56px; }
 
 .rw-stepper { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 10px 14px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; }
+.rw-step { -webkit-appearance: none; appearance: none; background: transparent; font: inherit; cursor: pointer; }
+.rw-step:focus-visible { outline: 2px solid var(--accent-brand); outline-offset: 2px; }
+.rw-sec-flash { box-shadow: 0 0 0 2px var(--accent-brand), 0 0 0 6px var(--accent-brand-dim); border-radius: 10px; }
+.rw-next { min-width: 96px; }
 .rw-step { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-xs); color: var(--text-secondary); padding: 3px 9px; border-radius: 999px; border: 1px solid transparent; }
 .rw-step-index { width: 17px; height: 17px; border-radius: 50%; border: 1px solid var(--border); display: inline-flex; align-items: center; justify-content: center; font-size: 10px; }
 .rw-step-done { color: var(--accent-green); border-color: rgba(63,185,80,0.3); }
@@ -279,7 +305,7 @@ function injectStyles() {
 .rw-resume-input { flex: 1 1 220px; }
 .rw-log-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .rw-log { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-input); }
-.rw-log-row { display: grid; grid-template-columns: 60px 132px minmax(0, 1fr) 62px; gap: 8px; padding: 3px 9px; font-size: 11px; border-bottom: 1px solid var(--border-subtle, var(--border)); }
+.rw-log-row { display: grid; grid-template-columns: 60px 132px minmax(0, 1fr) 62px; gap: 8px; padding: 3px 9px; font-size: var(--text-xs); border-bottom: 1px solid var(--border-subtle, var(--border)); }
 .rw-log-row:last-child { border-bottom: none; }
 .rw-log-seq { color: var(--text-tertiary); font-family: ui-monospace, Menlo, Consolas, monospace; }
 .rw-log-type { color: var(--accent-blue); font-family: ui-monospace, Menlo, Consolas, monospace; overflow: hidden; text-overflow: ellipsis; }
@@ -309,6 +335,16 @@ function injectStyles() {
 .rw-quote { margin: 0; padding: 6px 10px; border-left: 2px solid var(--border-hover); background: var(--bg-input); color: var(--text-secondary); font-size: var(--text-xs); line-height: 1.6; white-space: pre-wrap; border-radius: 0 6px 6px 0; max-height: 180px; overflow: auto; }
 .rw-locator { display: flex; flex-direction: column; gap: 2px; }
 .rw-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.rw-src-links { display: flex; flex-direction: column; gap: 6px; }
+.rw-src-link { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-elevated); }
+.rw-src-link-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rw-src-link-title { font-size: var(--text-sm); color: var(--text-primary); overflow-wrap: anywhere; }
+.rw-src-link-meta { font-size: var(--text-xs); color: var(--text-secondary); overflow-wrap: anywhere; }
+.rw-src-link-tags { display: flex; flex-wrap: wrap; gap: 4px; flex-shrink: 0; }
+.rw-src-gap { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border: 1px dashed var(--border); border-radius: var(--radius-sm); }
+.rw-src-gap-title { font-size: var(--text-sm); color: var(--cinnabar-text); }
+.rw-src-gap-list { font-size: var(--text-xs); color: var(--text-secondary); overflow-wrap: anywhere; }
+.rw-src-coverage { margin-top: 4px; }
 .rw-finding-footer { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; border-top: 1px solid var(--border-subtle, var(--border)); padding-top: 8px; }
 .rw-finding-footer .rw-hint { flex: 1 1 200px; text-align: left; }
 
@@ -328,7 +364,7 @@ function injectStyles() {
 .rw-diff-block { border-radius: 6px; padding: 7px 9px; border: 1px solid var(--border); min-width: 0; }
 .rw-diff-original { background: rgba(208,90,82,0.06); border-color: rgba(208,90,82,0.22); }
 .rw-diff-suggestion { background: rgba(63,185,80,0.06); border-color: rgba(63,185,80,0.22); }
-.rw-diff-label { font-size: 10px; color: var(--text-secondary); letter-spacing: 0.06em; margin-bottom: 3px; }
+.rw-diff-label { font-size: var(--text-xs); color: var(--text-secondary); letter-spacing: 0.06em; margin-bottom: 3px; }
 .rw-diff-text { margin: 0; font-size: var(--text-xs); line-height: 1.65; color: var(--text-primary); white-space: pre-wrap; word-break: break-word; font-family: inherit; max-height: 200px; overflow: auto; }
 .rw-diff-reason { margin: 0; font-size: var(--text-xs); color: var(--text-secondary); line-height: 1.6; }
 .rw-apply-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; border-top: 1px solid var(--border-subtle, var(--border)); padding-top: 10px; }
@@ -341,7 +377,7 @@ function injectStyles() {
 .rw-cap-row { display: flex; flex-direction: column; gap: 2px; }
 .rw-cap-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: var(--text-xs); color: var(--text-primary); }
 .rw-cap-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rw-cap-reason { margin: 0; font-size: 11px; color: var(--text-secondary); line-height: 1.5; }
+.rw-cap-reason { margin: 0; font-size: var(--text-xs); color: var(--text-secondary); line-height: 1.5; }
 `;
   document.head.appendChild(style);
   styleInjected = true;
@@ -528,7 +564,7 @@ async function runStream(taskId) {
   setStream({
     state: 'connecting',
     lastSequence: s.streamSeq,
-    message: '正在读取任务进度（任务本身不受影响）。',
+    message: '正在读取任务进度；任务仍在执行。',
   });
 
   while (!controller.signal.aborted) {
@@ -628,11 +664,14 @@ async function loadCapabilities() {
 }
 
 async function loadProjects() {
+  const nav = captureNavToken();
   s.projectsLoading = true;
   s.projectsError = null;
   renderProjects();
   try {
     const data = await listProjects({ limit: 50 });
+    // 期间用户切页了：不要再用旧结果写状态。
+    if (isStale(nav)) return;
     s.projects = Array.isArray(data?.items) ? data.items : [];
     if (data?.next_cursor) {
       showToast('项目较多，这里只显示最近 50 个；可用刷新按钮重新读取。', 'info', 4000);
@@ -647,6 +686,7 @@ async function loadProjects() {
       s.error = err;
     }
   } finally {
+    if (isStale(nav)) return;
     s.projectsLoading = false;
     s.creating = false;
     renderProjects();
@@ -654,8 +694,20 @@ async function loadProjects() {
     // 第一次进来（没有保存过现场）时自动打开最近的项目：
     // 否则用户看到的是空工作区，还以为功能坏了。
     const saved = loadSaved();
-    if (!s.project && !saved?.projectId && s.projects.length) {
+    let wantsNew = false;
+    try {
+      wantsNew = sessionStorage.getItem('sm_intent') === 'new-project';
+      if (wantsNew) sessionStorage.removeItem('sm_intent');
+    } catch (err) { /* 忽略 */ }
+    if (!s.project && !saved?.projectId && s.projects.length && !wantsNew) {
       void selectProject(s.projects[0].id);
+    } else if (wantsNew && !s.project) {
+      // 让「新建项目」按钮拿到焦点：用户点进来就是要建，不该先点开一个旧项目。
+      setTimeout(() => {
+        // loadProjects 是模块级函数，拿不到页面工厂里的 page；根节点在 els.root。
+        const input = els.root && els.root.querySelector('.rw-create-form .rw-input');
+        if (input && typeof input.focus === 'function') input.focus();
+      }, 200);
     }
   }
 }
@@ -667,6 +719,8 @@ async function selectProject(projectId) {
   try {
     const project = await getProject(projectId);
     s.project = project;
+    // 首页「继续上次课题」依赖这个字段；此前只读不写，导致按钮永远显示「开始一个课题」。
+    state.lastProjectId = project.id;
     s.documents = Array.isArray(project?.documents) ? project.documents : [];
     if (!s.documents.some((doc) => doc.id === s.selectedDocumentId)) {
       // 默认选中最近上传的文档：否则「数据笺/导出」要用户多一次点击才知道能做什么。
@@ -958,7 +1012,7 @@ async function startReview() {
     return;
   }
   if (!s.objective.trim()) {
-    showToast('请填写诊断目标（1–4000 字）。', 'error');
+    showToast('请填写诊断目标，最多 4000 字。', 'error');
     return;
   }
   if (!s.dimensions.size) {
@@ -1333,43 +1387,273 @@ async function handleResume(answer) {
 function currentStep() {
   if (!s.project) return 0;
   if (!s.documents.length) return 1;
-  if (!s.review.taskId) return 2;
-  if (!isTerminal(s.review.task?.status)) return 3;
-  if (!s.review.findings.length) return 4;
+  // 有文档但一条来源都没存时，先把「来源」摆到眼前：诊断要引用来源，空着手开始只会得到
+  // 「无依据」的结论。这一步不阻塞——点步骤条可以直接跳到确认范围。
+  if (!s.review.taskId && !s.sources.length) return 2;
+  if (!s.review.taskId) return 3;
+  if (!isTerminal(s.review.task?.status)) return 4;
+  if (!s.review.findings.length) return 5;
   // 诊断项刚出来、还没勾选时，用户仍停在「问题与依据」；只有真的勾了目标
-  // 才进入「选择目标」，否则 4 号阶段永远不是当前步，诗笺也整体错位一格。
-  if (!s.selectedFindingIds.size && !s.revision.taskId) return 4;
-  if (!s.revision.taskId) return 5;
-  if (!s.revision.applyResult) return 6;
-  return 7;
+  // 才进入「选择目标」，否则阶段永远不是当前步，诗笺也整体错位一格。
+  if (!s.selectedFindingIds.size && !s.revision.taskId) return 5;
+  if (!s.revision.taskId) return 6;
+  if (!s.revision.applyResult) return 7;
+  return 8;
+}
+
+// 步骤条同时承担「这是哪一步、下一步在哪」的导航职责；只滚动并聚焦，不替用户触发任务。
+const STEP_TARGETS = [
+  { id: 'rw-sec-projects', label: '项目' },
+  { id: 'rw-sec-upload', label: '上传' },
+  { id: 'rw-sec-sources', label: '来源' },
+  { id: 'rw-sec-scope', label: '确认范围' },
+  { id: 'rw-sec-task', label: '全文诊断' },
+  { id: 'rw-sec-findings', label: '问题与依据' },
+  { id: 'rw-sec-findings', label: '选择目标' },
+  { id: 'rw-sec-proposal', label: '采纳修改' },
+  { id: 'rw-sec-export', label: '导出' },
+];
+
+function jumpToStep(index) {
+  const target = STEP_TARGETS[Math.max(0, Math.min(index, STEP_TARGETS.length - 1))];
+  if (!target) return;
+  const el = els.root?.querySelector('#' + target.id);
+  if (!el) return;
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  el.classList.add('rw-sec-flash');
+  setTimeout(() => el.classList.remove('rw-sec-flash'), 900);
+  const focusable = el.querySelector('input:not([type="hidden"]), textarea, select, button');
+  if (focusable && index >= 1) {
+    setTimeout(() => { try { focusable.focus({ preventScroll: true }); } catch (e) {} }, 320);
+  }
+}
+
+function renderNextStep() {
+  if (!els.nextStep) return;
+  const active = currentStep();
+  const plan = [
+    { label: '新建项目', hint: '在左侧输入课题名称', run: () => jumpToStep(0) },
+    { label: '上传文档', hint: '支持 txt / md / pdf / docx', run: () => jumpToStep(1) },
+    { label: '添加来源', hint: '检索后把用到的存进项目', run: () => jumpToStep(2) },
+    { label: '填写诊断目标', hint: '写清要检查什么', run: () => jumpToStep(3) },
+    { label: '开始全文诊断', hint: '在「确认诊断范围」里提交', run: () => jumpToStep(4) },
+    { label: '勾选要改的问题', hint: '在「问题与依据」里选择', run: () => jumpToStep(5) },
+    { label: '选择目标', hint: '勾选后可生成修改建议', run: () => jumpToStep(6) },
+    { label: '采纳修改', hint: '逐条接受或拒绝', run: () => jumpToStep(7) },
+    { label: '导出成果', hint: 'Markdown 或 Word', run: () => jumpToStep(8) },
+  ][Math.max(0, Math.min(active, 8))];
+  els.nextStep.textContent = plan.label;
+  els.nextStep.title = plan.hint;
+  els.nextStep.onclick = plan.run;
+}
+
+// ── 来源与证据（FR-06） ───────────────────────────────────────────
+// 只呈现服务端给的元数据与材料粒度；不推断作者/年份/DOI，也不把摘要说成全文。
+const MATERIAL_LABELS = { full_text: '全文', abstract: '摘要', metadata: '仅元数据' };
+const METADATA_LABELS = { resolved: '已解析', unresolved: '未解析', user_supplied: '用户填写' };
+
+async function loadSources(force = false) {
+  const project = s.project;
+  if (!project?.id) {
+    s.sources = [];
+    s.sourcesLoadedFor = null;
+    return;
+  }
+  if (!force && s.sourcesLoadedFor === project.id) return;
+  s.sourcesLoading = true;
+  s.sourcesError = null;
+  renderSources();
+  try {
+    const data = await listSources(project.id);
+    s.sources = Array.isArray(data?.items) ? data.items : [];
+    s.sourcesLoadedFor = project.id;
+  } catch (err) {
+    s.sourcesError = err?.message || String(err);
+  } finally {
+    s.sourcesLoading = false;
+    renderSources();
+  }
+}
+
+async function runDiscover() {
+  const project = s.project;
+  if (!project?.id) {
+    showToast('先选择或新建一个项目，来源要挂在项目上。', 'info', 4000);
+    return;
+  }
+  const query = String(s.discovery.query || '').trim();
+  if (!query) {
+    showToast('先输入要检索的主题或关键词。', 'info', 3000);
+    return;
+  }
+  s.discovery.running = true;
+  s.discovery.error = null;
+  renderSources();
+  try {
+    const data = await discoverSources(project.id, { query, limit: 10 });
+    s.discovery.items = Array.isArray(data?.items) ? data.items : [];
+    s.discovery.note = data?.note || '';
+    s.discovery.degraded = data?.degraded ?? null;
+  } catch (err) {
+    s.discovery.items = [];
+    s.discovery.error = err?.message || String(err);
+  } finally {
+    s.discovery.running = false;
+    renderSources();
+    renderStepper();
+    renderNextStep();
+  }
+}
+
+async function adoptDiscoveredSource(item) {
+  if (!s.project?.id) return;
+  try {
+    await createSource(s.project.id, {
+      title: item.title,
+      authors: item.authors || '',
+      year: item.year ?? undefined,
+      doi: item.doi || undefined,
+      url: item.url || undefined,
+      provider: item.source_db || undefined,
+      metadata_status: item.metadata_status || 'unresolved',
+      material_level: item.material_level || 'metadata',
+    });
+    await loadSources(true);
+    showToast('已存为项目来源。', 'success');
+    sync();
+  } catch (err) {
+    showToast(`保存失败：${err?.message || err}`, 'error', 5000);
+  }
+}
+
+function renderSources() {
+  if (!els.sourceResults || !els.sourceSaved) return;
+  const project = s.project;
+
+  // 已保存来源
+  els.sourceSaved.replaceChildren();
+  const savedHead = createElement('div', { className: 'rw-sub-head' });
+  savedHead.appendChild(createElement('span', {}, `项目来源 · ${s.sources.length} 条`));
+  if (s.sourcesLoading) savedHead.appendChild(createElement('span', { className: 'rw-hint' }, '读取中…'));
+  els.sourceSaved.appendChild(savedHead);
+  if (s.sourcesError) {
+    els.sourceSaved.appendChild(createElement('p', { className: 'rw-hint rw-hint-error' }, `来源读取失败：${s.sourcesError}`));
+  } else if (!s.sources.length) {
+    els.sourceSaved.appendChild(createElement('p', { className: 'rw-hint' },
+      project ? '还没有保存任何来源。检索命中后点「存为来源」，诊断才有可引用的依据。' : '选择项目后显示已保存来源。'));
+  } else {
+    const list = createElement('ul', { className: 'rw-src-list' });
+    s.sources.slice(0, 40).forEach((item) => {
+      const li = createElement('li', { className: 'rw-src-item' });
+      li.appendChild(createElement('span', { className: 'rw-src-title' }, item.title || '（无标题）'));
+      const meta = [item.authors, item.year].filter(Boolean).join(' · ');
+      if (meta) li.appendChild(createElement('span', { className: 'rw-src-meta' }, meta));
+      li.appendChild(pill(MATERIAL_LABELS[item.material_level] || item.material_level || '仅元数据', item.material_level === 'full_text' ? 'green' : 'amber'));
+      list.appendChild(li);
+    });
+    els.sourceSaved.appendChild(list);
+  }
+
+  // 检索结果
+  els.sourceResults.replaceChildren();
+  const d = s.discovery;
+  if (d.running) {
+    els.sourceResults.appendChild(createElement('p', { className: 'rw-hint' }, '正在检索外部学术源…'));
+    return;
+  }
+  if (d.error) {
+    els.sourceResults.appendChild(createElement('p', { className: 'rw-hint rw-hint-error' }, `检索失败：${d.error}`));
+    return;
+  }
+  if (!d.items.length) {
+    els.sourceResults.appendChild(createElement('p', { className: 'rw-hint' },
+      '输入主题后检索。结果只带元数据与摘要等级，是否采纳由你决定；不采纳不会写入项目。'));
+    return;
+  }
+  els.sourceResults.appendChild(createElement('p', { className: 'rw-hint' }, d.note || '以下结果只表明该文献存在。'));
+  const list = createElement('ul', { className: 'rw-src-list' });
+  d.items.forEach((item) => {
+    const li = createElement('li', { className: 'rw-src-item' });
+    const left = createElement('div', { className: 'rw-src-main' });
+    left.appendChild(createElement('span', { className: 'rw-src-title' }, item.title || '（无标题）'));
+    const meta = [item.authors, item.year, item.source_db].filter(Boolean).join(' · ');
+    if (meta) left.appendChild(createElement('span', { className: 'rw-src-meta' }, meta));
+    const tags = createElement('div', { className: 'rw-src-tags' });
+    tags.appendChild(pill(MATERIAL_LABELS[item.material_level] || '仅元数据', item.material_level === 'abstract' ? 'amber' : 'blue'));
+    tags.appendChild(pill(METADATA_LABELS[item.metadata_status] || item.metadata_status || '未解析', item.metadata_status === 'resolved' ? 'green' : 'amber'));
+    left.appendChild(tags);
+    li.appendChild(left);
+    const btn = button('存为来源', {
+      tone: 'ghost',
+      className: 'rw-btn-ghost',
+      title: '把这条元数据保存到项目来源；不会下载全文',
+      onClick: () => adoptDiscoveredSource(item),
+    });
+    li.appendChild(btn);
+    list.appendChild(li);
+  });
+  els.sourceResults.appendChild(list);
+}
+
+// P2-19：9 个锚点对「跳转」够用，但对「我现在在做哪一段」太碎。
+// 上面保留 9 个可点锚点，下面补一条 4 段阶段指示（项目准备 / 诊断 / 修改 / 交付）。
+const STEP_PHASES = [
+  { label: '项目准备', from: 0 },
+  { label: '诊断', from: 2 },
+  { label: '修改', from: 5 },
+  { label: '交付', from: 7 },
+];
+
+function phaseOf(step) {
+  let idx = 0;
+  STEP_PHASES.forEach((phase, i) => { if (step >= phase.from) idx = i; });
+  return idx;
 }
 
 function renderStepper() {
-  const steps = ['项目', '上传', '确认范围', '全文诊断', '问题与依据', '选择目标', '采纳修改', '导出'];
+  const steps = ['项目', '上传', '来源', '确认范围', '全文诊断', '问题与依据', '选择目标', '采纳修改', '导出'];
   const active = currentStep();
   els.stepper.replaceChildren();
   steps.forEach((label, index) => {
     const cls = index < active ? 'rw-step rw-step-done' : index === active ? 'rw-step rw-step-current' : 'rw-step';
-    const step = createElement('span', { className: cls });
+    const step = createElement('button', {
+      className: cls,
+      type: 'button',
+      title: `跳到「${label}」`,
+      'aria-label': `跳到第 ${index + 1} 步：${label}`,
+      'data-step-index': String(index),
+    });
     step.appendChild(createElement('span', { className: 'rw-step-index' }, index < active ? '✓' : String(index + 1)));
     step.appendChild(createElement('span', {}, label));
+    step.addEventListener('click', () => jumpToStep(index));
     els.stepper.appendChild(step);
     if (index < steps.length - 1) {
       els.stepper.appendChild(createElement('span', { className: 'rw-step-sep' }, '→'));
     }
   });
+  const phase = phaseOf(active);
+  const phaseRow = createElement('div', { className: 'rw-phases', 'aria-label': '研究阶段' });
+  STEP_PHASES.forEach((item, index) => {
+    const cls = index < phase ? 'rw-phase is-done' : index === phase ? 'rw-phase is-active' : 'rw-phase';
+    phaseRow.appendChild(createElement('span', { className: cls }, item.label));
+  });
+  els.stepper.appendChild(phaseRow);
   renderPoem(active);
 }
 
 let poemKey = '';
 
 // 诗笺随阶段切换；key 未变时不重建，避免任务事件触发的高频 sync 打断阅读。
+// 步骤条比诗笺多一步（来源），这里显式映射，避免加步骤后每句诗都错位一格。
+const POEM_BY_STEP = [0, 1, 2, 2, 3, 4, 5, 6, 7];
+
 function renderPoem(step) {
   if (!els.poem) return;
-  const poem = STAGE_POEMS[step] || STAGE_POEMS[0];
+  const poemIndex = POEM_BY_STEP[step] ?? 0;
+  const poem = STAGE_POEMS[poemIndex] || STAGE_POEMS[0];
   if (poemKey === poem.key && els.poem.childElementCount) return;
   poemKey = poem.key;
-  els.poem.replaceChildren(PoetryScene({ stageIndex: step, stageKey: poem.key }));
+  els.poem.replaceChildren(PoetryScene({ stageIndex: poemIndex, stageKey: poem.key }));
 }
 
 function renderHeader() {
@@ -1569,7 +1853,7 @@ function renderScope() {
     els.scopeMeta.appendChild(pill(`版本：${shortId(versionId, 14)}`, 'gray'));
   }
   els.scopeMeta.appendChild(pill(`维度：${[...s.dimensions].map(dimensionLabel).join(' / ') || '未选择'}`, s.dimensions.size ? 'green' : 'red'));
-  els.scopeMeta.appendChild(pill(`模式：${s.mode === 'pro' ? 'pro（更充分）' : 'flash（更快）'}`, 'gray'));
+  els.scopeMeta.appendChild(pill(`模式：${s.mode === 'pro' ? '深读' : '速览'}`, 'gray'));
 }
 
 // 顶栏单独构建：勾选一项时只换顶栏与那张卡片，不重建 132 张卡片
@@ -1601,7 +1885,7 @@ function findingsBar() {
     onClick: () => startRevision([...selected]),
     title: !terminal
       ? '诊断任务尚未结束'
-      : !revisionGate.ok ? gateText(revisionGate) : '创建 revision 任务（finding_ids = 已选项）',
+      : !revisionGate.ok ? gateText(revisionGate) : '按已勾选的问题创建修改任务',
   });
   barActions.appendChild(adoptBtn);
   bar.appendChild(barActions);
@@ -1817,8 +2101,11 @@ function sync() {
   if (!els.root) return;
   renderHeader();
   renderStepper();
+  renderNextStep();
   renderScope();
   renderDiagnosis();
+  renderSources();
+  void loadSources(false);
   syncExport();
   syncNote();
   // 选中文档后识别其中的数值表：否则数据笺面板会一直停在“此卷无表”。
@@ -2127,6 +2414,9 @@ export function ResearchWorkspace() {
   const headerRight = createElement('div', { className: 'rw-header-right' });
   const pills = createElement('div', { className: 'rw-row' });
   headerRight.appendChild(pills);
+  const nextStep = button('下一步', { tone: 'primary', title: '跳到当前该做的下一步' });
+  nextStep.className += ' rw-next';
+  headerRight.appendChild(nextStep);
   const refreshAll = button('刷新', { onClick: () => bootstrap() });
   refreshAll.insertBefore(createElement('span', { className: 'rw-icon', innerHTML: iconRefresh(14) }), refreshAll.firstChild);
   headerRight.appendChild(refreshAll);
@@ -2149,7 +2439,7 @@ export function ResearchWorkspace() {
   const layout = createElement('div', { className: 'rw-layout' });
 
   const side = createElement('aside', { className: 'rw-side' });
-  const projectsWrap = createElement('div');
+  const projectsWrap = createElement('div', { id: 'rw-sec-projects' });
   const capabilitiesWrap = createElement('div');
   // 窄屏时侧栏折叠成一行可展开的摘要，避免 322px 侧栏挤掉正文
   const sideFold = createElement('details', { className: 'rw-side-fold' });
@@ -2186,11 +2476,49 @@ export function ResearchWorkspace() {
   const mainCards = createElement('div', { className: 'rw-main' });
 
   // 文档卡
-  const docsWrap = createElement('div');
+  const docsWrap = createElement('div', { id: 'rw-sec-upload' });
   mainCards.appendChild(docsWrap);
 
+  // 来源卡：先检索、再采纳；采纳只写元数据，不抓全文（FR-06）
+  const sourcesCard = createElement('section', { className: 'rw-card', id: 'rw-sec-sources' });
+  const sourcesHead = createElement('div', { className: 'rw-card-head' });
+  const sourcesHeadLeft = createElement('div');
+  sourcesHeadLeft.appendChild(createElement('h2', { className: 'rw-card-title' }, '来源与证据'));
+  sourcesHeadLeft.appendChild(createElement('p', { className: 'rw-card-sub' },
+    '诊断里的每条结论都要能回到来源。这里只记录元数据；有摘要不等于读过全文。'));
+  sourcesHead.appendChild(sourcesHeadLeft);
+  sourcesCard.appendChild(sourcesHead);
+
+  const sourcesBody = createElement('div', { className: 'rw-card-body' });
+  const discoverRow = createElement('div', { className: 'rw-src-search' });
+  const discoverInput = createElement('input', {
+    className: 'rw-input',
+    type: 'search',
+    placeholder: '例如：平台化与青年社交',
+    'aria-label': '检索学术来源',
+  });
+  discoverInput.value = s.discovery.query || '';
+  discoverInput.addEventListener('input', (event) => { s.discovery.query = event.target.value; });
+  discoverInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') { event.preventDefault(); void runDiscover(); }
+  });
+  const discoverBtn = button('检索', { tone: 'ghost', className: 'rw-btn', onClick: () => { void runDiscover(); } });
+  discoverBtn.disabled = false;
+  discoverRow.appendChild(discoverInput);
+  discoverRow.appendChild(discoverBtn);
+  sourcesBody.appendChild(discoverRow);
+
+  const sourceResults = createElement('div', { className: 'rw-src-results', id: 'rw-src-results' });
+  const sourceSaved = createElement('div', { className: 'rw-src-saved', id: 'rw-src-saved' });
+  sourcesBody.appendChild(sourceResults);
+  sourcesBody.appendChild(sourceSaved);
+  sourcesCard.appendChild(sourcesBody);
+  els.sourceResults = sourceResults;
+  els.sourceSaved = sourceSaved;
+  mainCards.appendChild(sourcesCard);
+
   // 范围卡
-  const scopeCard = createElement('section', { className: 'rw-card' });
+  const scopeCard = createElement('section', { className: 'rw-card', id: 'rw-sec-scope' });
   const scopeHead = createElement('div', { className: 'rw-card-head' });
   const scopeHeadLeft = createElement('div');
   scopeHeadLeft.appendChild(createElement('h2', { className: 'rw-card-title' }, '确认诊断范围'));
@@ -2200,7 +2528,7 @@ export function ResearchWorkspace() {
   const scopeBody = createElement('div', { className: 'rw-card-body' });
 
   const objectiveLabel = createElement('label', { className: 'rw-field' });
-  objectiveLabel.appendChild(createElement('span', { className: 'rw-label' }, '诊断目标（1–4000 字，必填）'));
+  objectiveLabel.appendChild(createElement('span', { className: 'rw-label' }, '诊断目标 · 1–4000 字'));
   const objective = createElement('textarea', {
     className: 'rw-textarea',
     maxlength: '4000',
@@ -2217,7 +2545,7 @@ export function ResearchWorkspace() {
   objectiveLabel.appendChild(createElement('span', { className: 'rw-hint' }, '目标会作为任务的 objective 字段提交；过短的目标会降低诊断质量。'));
   scopeBody.appendChild(objectiveLabel);
 
-  scopeBody.appendChild(createElement('span', { className: 'rw-label' }, '诊断维度（至少一项）'));
+  scopeBody.appendChild(createElement('span', { className: 'rw-label' }, '诊断维度 · 至少选一项'));
   const dims = createElement('div', { className: 'rw-scope-dims' });
   DIMENSIONS.forEach((key) => {
     const label = createElement('label', { className: 'rw-dim' });
@@ -2238,8 +2566,8 @@ export function ResearchWorkspace() {
   const modeField = createElement('label', { className: 'rw-field' });
   modeField.appendChild(createElement('span', { className: 'rw-label' }, '执行模式'));
   const modeSelect = createElement('select', { className: 'rw-select', 'aria-label': '执行模式' });
-  const modeFlash = createElement('option', { value: 'flash' }, 'flash（更快，覆盖更浅）');
-  const modePro = createElement('option', { value: 'pro' }, 'pro（更充分，耗时更长）');
+  const modeFlash = createElement('option', { value: 'flash' }, '速览 · 更快，覆盖较浅');
+  const modePro = createElement('option', { value: 'pro' }, '深读 · 更充分，耗时更长');
   modeSelect.appendChild(modeFlash);
   modeSelect.appendChild(modePro);
   modeSelect.value = s.mode;
@@ -2282,6 +2610,7 @@ export function ResearchWorkspace() {
     onResume: (_task, note) => handleResume(note),
     onDisconnect: () => stopStream(),
   });
+  stream.el.id = 'rw-sec-task';
   taskStream = stream;
   mainCards.appendChild(stream.el);
 
@@ -2290,7 +2619,7 @@ export function ResearchWorkspace() {
   mainCards.appendChild(diagnosisWrap);
 
   // 问题与依据
-  const findingsCard = createElement('section', { className: 'rw-card' });
+  const findingsCard = createElement('section', { className: 'rw-card', id: 'rw-sec-findings' });
   const findingsHead = createElement('div', { className: 'rw-card-head' });
   const findingsHeadLeft = createElement('div');
   findingsHeadLeft.appendChild(createElement('h2', { className: 'rw-card-title' }, '问题与依据'));
@@ -2302,11 +2631,11 @@ export function ResearchWorkspace() {
   mainCards.appendChild(findingsCard);
 
   // 修改建议
-  const proposalWrap = createElement('div');
+  const proposalWrap = createElement('div', { id: 'rw-sec-proposal' });
   mainCards.appendChild(proposalWrap);
 
   // 导出
-  const exportCard = createElement('section', { className: 'rw-card' });
+  const exportCard = createElement('section', { className: 'rw-card', id: 'rw-sec-export' });
   const exportHead = createElement('div', { className: 'rw-card-head' });
   const exportHeadLeft = createElement('div');
   exportHeadLeft.appendChild(createElement('h2', { className: 'rw-card-title' }, '导出'));
@@ -2319,8 +2648,8 @@ export function ResearchWorkspace() {
   const fmtField = createElement('label', { className: 'rw-field' });
   fmtField.appendChild(createElement('span', { className: 'rw-label' }, '格式'));
   const exportFormat = createElement('select', { className: 'rw-select', 'aria-label': '导出格式' });
-  exportFormat.appendChild(createElement('option', { value: 'md' }, 'Markdown（.md）'));
-  exportFormat.appendChild(createElement('option', { value: 'docx' }, 'Word（.docx）'));
+  exportFormat.appendChild(createElement('option', { value: 'md' }, 'Markdown · .md'));
+  exportFormat.appendChild(createElement('option', { value: 'docx' }, 'Word · .docx'));
   exportFormat.addEventListener('change', () => syncExport());
   fmtField.appendChild(exportFormat);
   exportControls.appendChild(fmtField);
@@ -2328,7 +2657,7 @@ export function ResearchWorkspace() {
   const styleField = createElement('label', { className: 'rw-field' });
   styleField.appendChild(createElement('span', { className: 'rw-label' }, '期刊格式'));
   const styleSelect = createElement('select', { className: 'rw-select', disabled: 'disabled', 'aria-label': '期刊格式' });
-  styleSelect.appendChild(createElement('option', { value: 'generic' }, '通用学术格式（generic）'));
+  styleSelect.appendChild(createElement('option', { value: 'generic' }, '通用学术格式'));
   styleField.appendChild(styleSelect);
   styleField.appendChild(createElement('span', { className: 'rw-hint' }, '当前只支持 generic；其它格式后端会返回 422 UNSUPPORTED_JOURNAL_STYLE。'));
   exportControls.appendChild(styleField);
@@ -2346,7 +2675,7 @@ export function ResearchWorkspace() {
   const exportIncludeChangeLog = createElement('input', { type: 'checkbox', className: 'rw-check' });
   exportIncludeChangeLog.title = '仅当当前版本已采纳修改提案时才可附变更记录；否则后端会拒绝，导出会自动改为不含变更记录。';
   includeChangeLogLabel.appendChild(exportIncludeChangeLog);
-  includeChangeLogLabel.appendChild(createElement('span', {}, '附带变更记录（如有）'));
+  includeChangeLogLabel.appendChild(createElement('span', {}, '附带变更记录'));
   exportBody.appendChild(includeChangeLogLabel);
 
   const exportActions = createElement('div', { className: 'rw-actions' });
@@ -2373,6 +2702,7 @@ export function ResearchWorkspace() {
   els = {
     root: page,
     headerPills: pills,
+    nextStep,
     stateLayer,
     workspace,
     stepper,
@@ -2395,6 +2725,8 @@ export function ResearchWorkspace() {
     exportIncludeReport,
     exportIncludeChangeLog,
     objective,
+    sourceResults: page.querySelector('#rw-src-results'),
+    sourceSaved: page.querySelector('#rw-src-saved'),
   };
 
   renderProjects();

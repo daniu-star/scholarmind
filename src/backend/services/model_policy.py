@@ -98,8 +98,11 @@ async def resolve_model(
             logger.warning(
                 f"model_policy denied user_id={user_id} plan={plan} requested pro model"
             )
+            # 这句话会直接显示在对话框里，必须是给用户看的中文，不能是内部日志腔
+            # （"user 15 plan=free cannot access pro model" 之前原样漏到了界面上）。
             raise ModelPolicyError(
-                f"user {user_id} plan={plan} cannot access pro model, please upgrade your plan"
+                "Pro 深度推理需要升级套餐，当前套餐仅支持 Fast 快速响应。"
+                "在输入框上方切回 Fast 即可继续对话。"
             )
         logger.info(
             f"model_policy resolved user_id={user_id} plan={plan} mode=pro -> model={settings.DEEPSEEK_MODEL_PRO}"

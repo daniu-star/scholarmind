@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="864" height="486" viewBox="0 0 864 486" role="img" aria-label="纸纤维纹理">
+  <rect width="864" height="486" fill="#EFE6CF"/>
+  <g stroke="#C9B78F" stroke-width="0.6" opacity="0.45">
+    <path d="M0 40h864M0 96h864M0 152h864M0 208h864M0 264h864M0 320h864M0 376h864M0 432h864"/>
+  </g>
+  <g stroke="#B9A57C" stroke-width="0.5" opacity="0.28">
+    <path d="M0 68h864M0 124h864M0 180h864M0 236h864M0 292h864M0 348h864M0 404h864"/>
+  </g>
+  <g stroke="#A9925F" stroke-width="0.7" opacity="0.18" fill="none">
+    <path d="M60 150c80-14 140 26 220 10s150-40 240-18"/>
+    <path d="M90 330c90 18 150-24 230-12s160 30 250 6"/>
+  </g>
+</svg>

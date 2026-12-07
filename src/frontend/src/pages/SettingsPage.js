@@ -45,13 +45,8 @@ export function SettingsPage() {
   );
   const themeSelect = createElement('div', { className: 'theme-select-group' });
   const themeMeta = [
-    { id: 'dark', label: '深色风', desc: '学术暖暗色', swatchClass: 'dark' },
-    { id: 'light', label: '浅色风', desc: '学术暖浅色', swatchClass: 'light' },
-    { id: 'zen', label: '禅意风', desc: '温润纸米色', swatchClass: 'zen' },
-    { id: 'pure', label: '洁白风', desc: '纯白极简', swatchClass: 'pure' },
-    { id: 'warm', label: '温暖风', desc: '暖米橙红', swatchClass: 'warm' },
-    { id: 'eye-care', label: '护眼风', desc: '柔绿色调', swatchClass: 'eye-care' },
-    { id: 'volcano-academic', label: '火山风', desc: '冷紫蓝学术', swatchClass: 'volcano-academic' },
+    { id: 'paper', label: '纸本', desc: '麻纸 · 墨字 · 朱砂', swatchClass: 'paper' },
+    { id: 'ink', label: '墨纸', desc: '夜间 · 暖白字', swatchClass: 'ink' },
   ];
   themeMeta.forEach(t => {
     const card = createElement('div', {
@@ -73,7 +68,7 @@ export function SettingsPage() {
     card.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activate(); } });
     themeSelect.appendChild(card);
     const unsub = watch('settings', (settings) => {
-      const currentTheme = settings?.theme || 'dark';
+      const currentTheme = settings?.theme || 'paper';
       const isActive = currentTheme === t.id;
       card.className = 'theme-preview-card ' + (isActive ? 'theme-active' : '');
       card.setAttribute('aria-pressed', isActive ? 'true' : 'false');
@@ -129,7 +124,7 @@ export function SettingsPage() {
 
   // 服务地址（高级）：一般用户无需改动，留空即使用默认服务。
   const apiSection = createElement('div', { className: 'settings-section' },
-    createElement('label', { className: 'settings-label' }, '服务地址（高级）'),
+    createElement('label', { className: 'settings-label' }, '服务地址 · 高级'),
   );
   const apiInput = createElement('input', {
     type: 'text',
@@ -160,8 +155,8 @@ export function SettingsPage() {
   rightCol.appendChild(apiSection);
 
   // About 区 — 丰富列表
-  const themeLabelMap = { dark: '学术暖暗色', light: '学术暖浅色', zen: '温润新禅意', pure: '纯白极简', warm: '暖米橙红', 'eye-care': '护眼绿', 'volcano-academic': '火山学术' };
-  const themeValueEl = createElement('span', { className: 'about-list-value' }, themeLabelMap[state.settings.theme] || '学术暖暗色');
+  const themeLabelMap = { paper: '纸本', ink: '墨纸 · 夜间' };
+  const themeValueEl = createElement('span', { className: 'about-list-value' }, themeLabelMap[state.settings.theme] || '纸本');
   const aboutSection = createElement('div', { className: 'settings-section' },
     createElement('label', { className: 'settings-label' }, '关于 ScholarMind'),
     createElement('div', { className: 'about-card' },

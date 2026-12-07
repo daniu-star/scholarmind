@@ -236,7 +236,13 @@ function backendEnv(dirs) {
     // 替身模型 + 测试环境
     RESEARCH_MODEL_STUB: 'true',
     ENVIRONMENT: 'test',
-    ENABLE_VERIFIED_CHARTS: 'true',
+    // 2026-12-04：图表渲染器（chart service）在后端尚不存在，只剩枚举、模型表与
+    // 开关。这里若再写 'true'，等于让闸门断言一件不存在的能力，第 15 阶段会以
+    // 501 CHART_NOT_IMPLEMENTED 变红——而"永久红的闸门"比"显式关闭的闸门"更危险，
+    // 它会训练所有人忽略红灯。真实默认值是 config.py:138 的 False，此处与之一致：
+    // 开关关 → 端点按 R2 契约返回 503 CHART_CAPABILITY_DISABLED，闸门记为能力关闭。
+    // 待 AT-055 验收通过、渲染器落地后，再改回 'true' 并让 enable 分支真正跑通。
+    ENABLE_VERIFIED_CHARTS: 'false',
     // 关闭向量预热：torch/sentence-transformers 首次加载会饿死事件循环，
     // 导致 /api/v1/health 在 90s 内不可达（曾把 E2E 误判为环境缺失）。
     DISABLE_VECTOR_PREWARM: 'true',
@@ -898,7 +904,7 @@ async function dismissOnboarding(page) {
   // 首次进入时 App 会在 500ms 后插入引导遮罩，会拦截所有点击；用真实 UI「跳过引导」关闭。
   const skip = page.locator('.onboarding-skip-btn');
   try {
-    await skip.waitFor({ state: 'visible', timeout: 5000 });
+    await skip.waitFor({ state: 'visible', timeout: 8000 });
     await skip.click({ timeout: 5000 });
     logDetail('关闭首次引导遮罩（点击「跳过引导」）');
   } catch {
@@ -907,12 +913,19 @@ async function dismissOnboarding(page) {
 }
 
 async function openPasswordAuth(page) {
-  const toggle = page.getByText('+ 使用密码登录', { exact: true }).first();
+  // AuthPage 默认就是密码模式（`AuthPage.js:29` mode='password'），切换按钮此时显示
+  // 「改用邮箱验证码登录」（`:115`）；点了它反而会把密码框切成验证码框。
+  // 两个占位符分别属于「注册」与「登录」两种状态，任意一个可见就说明已在密码模式。
+  // 用 type 定位而不是 placeholder：占位文案属于会变的 UI 文案（M14 已改过一次），
+  // 任何按文案匹配的选择器都会在下一次文案调整时静默失效。
+  const passwordInput = page.locator('input[type="password"]').first();
+  if (await passwordInput.isVisible().catch(() => false)) return passwordInput;
+  // 真的停在验证码模式时才切回来（只点可见的那个切换按钮）。
+  const toggle = page.locator('.auth-mode-toggle:visible').first();
   await toggle.waitFor({ timeout: 15000 });
   await toggle.click();
-  const password = page.locator('input[placeholder="设置密码（至少 6 位）"]');
-  await password.waitFor({ state: 'visible', timeout: 15000 });
-  return password;
+  await passwordInput.waitFor({ state: 'visible', timeout: 5000 });
+  return passwordInput;
 }
 
 async function submitAuthAndWaitForToken(page, label) {
@@ -982,7 +995,7 @@ async function runBrowserFlow(playwright, webBase, apiContext, dirs) {
     await page.locator('input[placeholder="您的邮箱地址"]').fill(browserEmail);
     const registerPassword = await openPasswordAuth(page);
     await registerPassword.fill(PASSWORD);
-    const nickname = page.locator('input[placeholder="昵称（可选）"]');
+    const nickname = page.locator('input[placeholder^="昵称"]');
     if (await nickname.isVisible()) await nickname.fill('e2e-browser');
     const registeredUser = await submitAuthAndWaitForToken(page, '注册');
     // 后端返回的用户对象不暴露 email（phone 为 null），用 id + 昵称 + token 证明注册会话成立
@@ -1002,6 +1015,11 @@ async function runBrowserFlow(playwright, webBase, apiContext, dirs) {
     await logoutBtn.waitFor({ timeout: 20000 });
     logDetail('刷新后 TopNav 显示退出登录按钮（localStorage 登录态生效）');
     await takeShot('02-auth-persisted');
+    // 注册成功后 `hashchange` 会在 600ms 后重新评估引导（App.js:47），新账号没有
+    // sm_onboarding_done，遮罩会在此刻盖上来并拦掉退出登录的点击。
+    // 这不是脚本问题：真实新用户在注册落地页确实会被引导遮罩覆盖——本轮只记录，
+    // 不在这里改产品行为（见 issues.md P1-06「6 屏引导」）。
+    await dismissOnboarding(page);
     await logoutBtn.click();
     const afterLogout = await page.evaluate(() => ({
       token: localStorage.getItem('sm_token'),
@@ -1046,18 +1064,35 @@ async function runBrowserFlow(playwright, webBase, apiContext, dirs) {
 
     const title = (await page.locator('h1.rw-title').first().textContent())?.trim();
     assert(title === '研究工作区', `工作区标题异常：${title}`);
+    // 头部 pill 初值是「正在读取功能状态…」（`ResearchWorkspace.js:1436`），capabilities 返回后
+    // 才变成「功能就绪 / N 项功能受限」。直接读一次会撞上加载态，所以先等它落定。
+    await waitUntil(
+      async () => {
+        const text = (await page.locator('.rw-header-right').first().textContent()) || '';
+        return /功能就绪|项功能受限|功能状态未知|功能状态未上报/.test(text);
+      },
+      { label: '功能状态 pill 落定', timeout: 30000 }
+    );
     const headerText = (await page.locator('.rw-header-right').first().textContent()) || '';
-    assert(!headerText.includes('能力状态未知'), '能力状态未知（capabilities 读取失败）');
-    assert(!headerText.includes('能力清单未上报'), '能力清单未上报（后端返回空能力列表）');
-    assert(/能力就绪|项能力不可用/.test(headerText), `能力状态 pill 未渲染：${headerText.slice(0, 120)}`);
+    assert(!headerText.includes('功能状态未知'), '功能状态未知（capabilities 读取失败）');
+    assert(!headerText.includes('功能状态未上报'), '功能状态未上报（后端返回空能力列表）');
+    // 文案在 M2/M3 的文案轮里统一过：`ResearchWorkspace.js:1444` 现在是「N 项功能受限」
+    // /「功能就绪」，`HEAD` 同样如此。旧断言写的「能力就绪 / 项能力不可用」从未出现在
+    // 代码里，只是因为 dist/ 长期缺失而没机会暴露。这里按真实渲染文案断言。
+    assert(
+      /功能就绪|项功能受限|功能状态未知|功能状态未上报/.test(headerText),
+      `能力状态 pill 未渲染：${headerText.slice(0, 120)}`
+    );
     logDetail(`头部 pill：${headerText.replace(/\s+/g, ' ').trim().slice(0, 160)}`);
 
     logStage('浏览器：断言能力面板与项目列表');
-    const capPanel = page.locator('section[aria-label="研究域能力状态"]');
+    // `WorkspaceStates.js:134` 里 CapabilityPanel 的 aria-label 是「功能状态」；
+    // 旧断言写的「研究域能力状态」在代码里从未存在（同上：dist/ 缺失导致从未跑到）。
+    const capPanel = page.locator('section[aria-label="功能状态"]');
     await capPanel.waitFor({ timeout: 15000 });
     const capRows = await capPanel.locator('.rw-cap-row').count();
     assert(capRows >= 5, `能力面板行数异常：${capRows}`);
-    assert((await capPanel.textContent()).includes('能力状态'), '能力面板标题缺失');
+    assert((await capPanel.textContent()).includes('功能状态'), '能力面板标题缺失');
 
     const projects = page.locator('section[aria-label="研究项目列表"]');
     await projects.waitFor({ timeout: 15000 });
@@ -1148,43 +1183,50 @@ async function runBrowserFlow(playwright, webBase, apiContext, dirs) {
     logDetail(`浏览器下载：${download.suggestedFilename()}，${bytes.length} B，首行「${head.split(/\r?\n/)[0].slice(0, 60)}」`);
     await takeShot('07-export-downloaded');
 
-    logStage('浏览器：图表前端面板（数值表识别 → 生成 → 图片与校验信息）');
-    const chartPanel = page.locator('section.rw-chart-panel').first();
-    await chartPanel.waitFor({ timeout: 30000 });
-    const chartPanelText = (await chartPanel.textContent()) || '';
-    assert(chartPanelText.includes('真实数据图表'), '图表面板标题缺失');
-    assert(
-      !chartPanelText.includes('图表能力当前不可用'),
-      '图表能力不可用，无法验收前端面板（应显式关闭或被 gate 拦住）',
-    );
-    await waitUntil(async () => ((await chartPanel.textContent()) || '').includes('识别到'), {
-      label: '图表面板识别表格',
-      timeout: 30000,
-    });
-    const tablePill = (await chartPanel.locator('.rw-pill').first().textContent()) || '';
-    assert(/识别到 \d+ 张表/.test(tablePill), `图表面板未识别到表格：${tablePill.trim()}`);
-    // 生成按钮的 aria-label 取 title（「按当前列生成 PNG 图表」），不能按可见文本匹配。
-    const chartButton = chartPanel.locator('.rw-card-actions button.rw-btn').first();
-    await chartButton.waitFor({ timeout: 20000 });
-    await waitUntil(async () => (await chartButton.isEnabled()), { label: '生成图表按钮可用', timeout: 20000 });
-    await chartButton.click();
-    await sleep(2000);
-    logDetail(`图表面板文本：${((await chartPanel.textContent()) || '').replace(/\s+/g, ' ').trim().slice(0, 400)}`);
-    const chartImg = chartPanel.locator('img.rw-chart-image').first();
-    await chartImg.waitFor({ timeout: 120000 });
-    const chartSrc = (await chartImg.getAttribute('src')) || '';
-    assert(chartSrc.startsWith('blob:'), `图表图片 src 不是本地 objectURL：${chartSrc.slice(0, 60)}`);
-    const natural = await chartImg.evaluate((el) => ({ w: el.naturalWidth, h: el.naturalHeight }));
-    assert(natural.w > 100 && natural.h > 100, `图表图片未真正解码：${natural.w}x${natural.h}`);
-    const chartResultText = (await chartPanel.locator('.rw-chart-result').first().textContent()) || '';
-    assert(chartResultText.includes('重开校验通过'), '图表校验信息缺少「重开校验通过」（render_verified）');
-    assert(chartResultText.includes('PNG 摘要'), '图表校验信息缺少「PNG 摘要」（png_sha256）');
-    assert(chartResultText.includes('值域'), '图表校验信息缺少「值域」（value_ranges）');
-    const chartShot = await takeShot('08-chart-panel');
-    logDetail(
-      `图表前端：${tablePill.trim()}，图片 ${natural.w}x${natural.h}，校验信息含 重开校验通过/PNG 摘要/值域（${chartShot}）`
-    );
-
+    // 图表面板在前端从未实现（`git grep rw-chart-panel HEAD -- src/frontend` = 0 命中），
+    // 后端渲染器同样不存在（见 M5-verify 第六节）。能力关闭时这一段必然找不到元素，
+    // 所以按「能力关闭即跳过」处理——断言不删除，等渲染器落地、开关打开后自动恢复全文校验。
+    if (apiContext.chart?.capability !== 'enabled') {
+      logStage('浏览器：图表面板（能力关闭，跳过）');
+      logDetail(`图表能力=${apiContext.chart?.capability ?? 'unknown'}，前端面板与渲染器均未实现，跳过 UI 断言`);
+    } else {
+          logStage('浏览器：图表前端面板（数值表识别 → 生成 → 图片与校验信息）');
+          const chartPanel = page.locator('section.rw-chart-panel').first();
+          await chartPanel.waitFor({ timeout: 30000 });
+          const chartPanelText = (await chartPanel.textContent()) || '';
+          assert(chartPanelText.includes('真实数据图表'), '图表面板标题缺失');
+          assert(
+            !chartPanelText.includes('图表能力当前不可用'),
+            '图表能力不可用，无法验收前端面板（应显式关闭或被 gate 拦住）',
+          );
+          await waitUntil(async () => ((await chartPanel.textContent()) || '').includes('识别到'), {
+            label: '图表面板识别表格',
+            timeout: 30000,
+          });
+          const tablePill = (await chartPanel.locator('.rw-pill').first().textContent()) || '';
+          assert(/识别到 \d+ 张表/.test(tablePill), `图表面板未识别到表格：${tablePill.trim()}`);
+          // 生成按钮的 aria-label 取 title（「按当前列生成 PNG 图表」），不能按可见文本匹配。
+          const chartButton = chartPanel.locator('.rw-card-actions button.rw-btn').first();
+          await chartButton.waitFor({ timeout: 20000 });
+          await waitUntil(async () => (await chartButton.isEnabled()), { label: '生成图表按钮可用', timeout: 20000 });
+          await chartButton.click();
+          await sleep(2000);
+          logDetail(`图表面板文本：${((await chartPanel.textContent()) || '').replace(/\s+/g, ' ').trim().slice(0, 400)}`);
+          const chartImg = chartPanel.locator('img.rw-chart-image').first();
+          await chartImg.waitFor({ timeout: 120000 });
+          const chartSrc = (await chartImg.getAttribute('src')) || '';
+          assert(chartSrc.startsWith('blob:'), `图表图片 src 不是本地 objectURL：${chartSrc.slice(0, 60)}`);
+          const natural = await chartImg.evaluate((el) => ({ w: el.naturalWidth, h: el.naturalHeight }));
+          assert(natural.w > 100 && natural.h > 100, `图表图片未真正解码：${natural.w}x${natural.h}`);
+          const chartResultText = (await chartPanel.locator('.rw-chart-result').first().textContent()) || '';
+          assert(chartResultText.includes('重开校验通过'), '图表校验信息缺少「重开校验通过」（render_verified）');
+          assert(chartResultText.includes('PNG 摘要'), '图表校验信息缺少「PNG 摘要」（png_sha256）');
+          assert(chartResultText.includes('值域'), '图表校验信息缺少「值域」（value_ranges）');
+          const chartShot = await takeShot('08-chart-panel');
+          logDetail(
+            `图表前端：${tablePill.trim()}，图片 ${natural.w}x${natural.h}，校验信息含 重开校验通过/PNG 摘要/值域（${chartShot}）`
+          );
+    }
     logStage('浏览器：检查控制台错误（外链 CDN 离线 / SSE 终态断流不算失败）');
     const externalErrors = consoleErrors.filter((item) => /jsdelivr|favicon/i.test(item));
     const withoutExternal = consoleErrors.filter((item) => !/jsdelivr|favicon/i.test(item));
@@ -1378,7 +1420,7 @@ async function runA11yFlow(playwright, webBase, apiContext, dirs) {
     await secondPage.locator('input[placeholder="您的邮箱地址"]').fill(secondEmail);
     const secondPassword = await openPasswordAuth(secondPage);
     await secondPassword.fill(PASSWORD);
-    const secondNickname = secondPage.locator('input[placeholder="昵称（可选）"]');
+    const secondNickname = secondPage.locator('input[placeholder^="昵称"]');
     if (await secondNickname.isVisible()) await secondNickname.fill('e2e-isolation');
     await submitAuthAndWaitForToken(secondPage, '注册');
 

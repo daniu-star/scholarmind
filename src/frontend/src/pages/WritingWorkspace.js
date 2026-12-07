@@ -349,7 +349,7 @@ export function WritingWorkspace() {
     dialog.appendChild(journalList);
 
     // 标题输入
-    const titleLabel = createElement('label', { className: 'ws-field-label' }, '论文标题（可选）');
+    const titleLabel = createElement('label', { className: 'ws-field-label' }, '论文标题 · 可选');
     const titleInput = createElement('input', {
       type: 'text',
       className: 'input-base ws-field-input',
@@ -359,7 +359,7 @@ export function WritingWorkspace() {
     dialog.appendChild(titleLabel);
 
     // 作者输入
-    const authorLabel = createElement('label', { className: 'ws-field-label' }, '作者（可选）');
+    const authorLabel = createElement('label', { className: 'ws-field-label' }, '作者 · 可选');
     const authorInput = createElement('input', {
       type: 'text',
       className: 'input-base ws-field-input',

@@ -51,7 +51,11 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import settings
-from ..core.dependencies import get_optional_user_id, get_db
+from ..core.dependencies import (
+    get_academic_search_service,
+    get_db,
+    get_optional_user_id,
+)
 from ..research import contracts as C
 from ..research.capabilities import build_capabilities
 from ..research.errors import (
@@ -376,6 +380,21 @@ class SourceSearchRequest(BaseModel):
     query: str = Field(min_length=1, max_length=500)
 
 
+class SourceDiscoverRequest(BaseModel):
+    """项目内「发现来源」的参数。
+
+    与研究域其它写请求一样 `extra="forbid"`：拼错的字段直接 422，
+    而不是被静默忽略后返回一份看起来正常的空结果。
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    query: str = Field(min_length=1, max_length=500)
+    limit: int = Field(default=10, ge=1, le=20)
+    source_filter: Optional[str] = Field(default=None, max_length=200)
+    year_filter: str = Field(default="", max_length=40)
+
+
 class RetryRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -562,6 +581,43 @@ async def create_project(
     )
     await _commit(db)
     return result
+
+
+@router.post("/charts", status_code=status.HTTP_201_CREATED)
+async def create_chart(
+    payload: Dict[str, Any],
+    user_id: int = Depends(require_research_user),
+) -> Dict[str, Any]:
+    """图表能力（PRD FR-13 / AT-055）：后端渲染服务整块缺失，只能按契约返回关闭态。
+
+    R2 接口规范（``docs/reports/R2_INTERFACE_SPEC.md`` §"开关关"）规定关闭时返回
+    ``503 CHART_CAPABILITY_DISABLED`` 而不是 422/404。此前该路由根本不存在，
+    调用方拿到 404，既拿不到可解释的错误码，也让发布链的端到端闸门长期变红。
+    这里如实暴露两个状态，绝不伪造成功：
+    - 开关关（默认）：503 ``CHART_CAPABILITY_DISABLED``；
+    - 开关开但实现仍缺：501 ``CHART_NOT_IMPLEMENTED``（能力缺口必须显式，不能假装出图）。
+    """
+    fields = payload if isinstance(payload, dict) else {}
+    if not settings.ENABLE_VERIFIED_CHARTS:
+        raise unavailable(
+            "CHART_CAPABILITY_DISABLED",
+            "图表能力当前未开放（需先通过 AT-055 图表与数据一致性验收）。",
+            {
+                "gate": "AT-055",
+                "requested": sorted(k for k in fields if k in {
+                    "chart_type", "project_id", "document_version_id", "table_index"
+                }),
+            },
+        )
+    # 501 而不是 503：这不是「暂时不可用」，是「根本没实现」。
+    # unavailable() 固定 503，会把实现缺口伪装成可重试的暂时故障。
+    raise ResearchAPIError(
+        "CHART_NOT_IMPLEMENTED",
+        501,
+        "图表生成尚未实现：后端缺少图表渲染服务，请等待 AT-055 验收后再开放。",
+        {"gate": "AT-055", "reason": "renderer_missing"},
+        retryable=False,
+    )
 
 
 @router.get("/projects")
@@ -870,6 +926,46 @@ async def search_sources(
         "granularity": "metadata_only",
         "next_cursor": None,
     }
+
+
+@router.post("/projects/{project_id}/sources/discover")
+async def discover_sources(
+    project_id: str,
+    payload: SourceDiscoverRequest,
+    user_id: int = Depends(require_research_user),
+    db: AsyncSession = Depends(get_db),
+    academic_service: Any = Depends(get_academic_search_service),
+) -> Dict[str, Any]:
+    """在项目内发现新来源（只读：不落库、不建证据）。
+
+    与 `sources/search` 的分工：那个查**已保存**的来源，这个查**外部学术源**。
+    结果带 FR-06 的四个证据字段，用户看清后再决定要不要 `POST /sources` 存下来。
+    """
+    from ..research.source_discovery import discover_sources as _discover
+
+    return await _discover(
+        db,
+        _actor(user_id),
+        project_id,
+        query=payload.query,
+        academic_service=academic_service,
+        limit=payload.limit,
+        source_filter=payload.source_filter,
+        year_filter=payload.year_filter,
+    )
+
+
+@router.get("/projects/{project_id}/sources")
+async def list_project_sources(
+    project_id: str,
+    user_id: int = Depends(require_research_user),
+    db: AsyncSession = Depends(get_db),
+) -> Dict[str, Any]:
+    """列出项目已保存来源（FR-06）。只读、只返回自己的。"""
+    items = await _service_call(
+        "evidence_service", "list_sources", db, _actor(user_id), project_id
+    )
+    return {"items": list(items or []), "count": len(items or [])}
 
 
 @router.post("/projects/{project_id}/sources", status_code=status.HTTP_201_CREATED)

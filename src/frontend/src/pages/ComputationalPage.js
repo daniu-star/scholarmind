@@ -3,18 +3,17 @@ import { state, watch } from '../app/store.js';
 import { showToast } from '../components/ConfirmDialog.js';
 import { agentApi } from '../services/agentApi.js';
 import { computationalApi } from '../services/computationalApi.js';
+import { ensureCodeMirror } from '../utils/codeMirrorLoader.js';
 import { iconGear, iconEdit, iconDownload, iconLightning, iconStar, iconSend, iconPlay, iconPackage, iconTrash, iconDoc, iconClipboardCheck, iconSearch, iconChart, iconMicroscope, iconClock } from '../utils/icons.js';
 
 // 应用主题 → CodeMirror 主题映射
 const CM_THEME_MAP = {
-  dark: 'dracula',
-  light: 'eclipse',
-  pure: 'neo',
-  warm: 'ayu-light',
+  paper: 'neo',
+  ink: 'dracula',
 };
 
 function getCmTheme() {
-  return CM_THEME_MAP[state.settings?.theme] || 'dracula';
+  return CM_THEME_MAP[state.settings?.theme] || 'neo';
 }
 
 // 默认示例代码：微博话题情感分析
@@ -365,6 +364,17 @@ export function ComputationalPage() {
         output += '\n进程已结束，退出码 ' + (res.exit_code != null ? res.exit_code : '—');
         output += ' (' + (res.duration_ms != null ? res.duration_ms + 'ms' : '—') + ')';
         outputContent.innerHTML = '<div class="computational-output-stdout">' + output.replace(/\n/g, '<br>') + '</div><div class="computational-output-exit-0">✓ 执行完成</div>';
+        // 结果出来之后没有任何下一步（P1-22）：补「拿去写作」与「回研究工作区」两个出口。
+        if (!outputContent.querySelector('.computational-next')) {
+          const next = createElement('div', { className: 'computational-next' });
+          const toWriting = createElement('button', { className: 'btn btn-secondary', type: 'button' }, '拿去写作');
+          toWriting.addEventListener('click', () => navigateTo('writing'));
+          const toResearch = createElement('button', { className: 'btn btn-ghost', type: 'button' }, '回研究工作区');
+          toResearch.addEventListener('click', () => navigateTo('research'));
+          next.appendChild(toWriting);
+          next.appendChild(toResearch);
+          outputContent.appendChild(next);
+        }
         document.querySelector('.computational-exec-status').textContent = '完成';
       })
       .catch(err => {
@@ -378,6 +388,23 @@ export function ComputationalPage() {
   }
 
   runBtn.addEventListener('click', runCode);
+
+  // 能力未开启时不该让按钮「看起来能点」（P1-09）。
+  // 后端没挂载 code-execution 路由时是 404，挂载但关闭时是 501/503。
+  const CAP_OFF_STATUS = [403, 404, 501, 503];
+  function gateCodeExecution() {
+    runBtn.disabled = true;
+    runBtn.title = '代码执行当前未开放';
+    if (document.querySelector('.computational-cap-note')) return;
+    const note = createElement('div', { className: 'computational-cap-note' },
+      '代码执行当前未开放，运行按钮已停用。需要时联系管理员开启。');
+    toolbar.appendChild(note);
+  }
+
+  computationalApi.listPackages()
+    .catch(err => {
+      if (CAP_OFF_STATUS.includes(err.status)) gateCodeExecution();
+    });
 
   // Ctrl+Enter 运行
   editorContainer.addEventListener('keydown', (e) => {
@@ -406,28 +433,30 @@ export function ComputationalPage() {
     computationalApi.listPackages()
       .then(res => {
         const pkgs = res.packages || [];
-        outputContent.innerHTML = '<div class="computational-output-stdout">已安装的 Python 包：<br>' + (pkgs.length > 0 ? pkgs.map(p => '· ' + (p.name || p) + ' ' + (p.version || '')).join('<br>') : '（无法获取包列表 — 代码执行功能可能未启用）') + '</div>';
+        outputContent.innerHTML = '<div class="computational-output-stdout">已安装的 Python 包：<br>' + (pkgs.length > 0 ? pkgs.map(p => '· ' + (p.name || p) + ' ' + (p.version || '')).join('<br>') : '（暂不可用：代码执行能力未开启）') + '</div>';
       })
       .catch(() => {
-        outputContent.innerHTML = '<div class="computational-output-stdout" style="color:var(--color-warning)">包管理功能需要后端启用 CODE_EXECUTION_ENABLED。请在服务器配置中启用后重试。</div>';
+        outputContent.innerHTML = '<div class="computational-output-stdout" style="color:var(--color-warning)">包管理能力当前未开启，请联系管理员。</div>';
       });
   });
 
-  // ════════════════ 初始化 CodeMirror ════════════════
-  setTimeout(() => {
-    if (window.CodeMirror && textarea.parentNode) {
-      codeEditor = window.CodeMirror.fromTextArea(textarea, {
-        mode: 'python',
-        theme: getCmTheme(),
-        lineNumbers: true,
-        matchBrackets: true,
-        autoCloseBrackets: true,
-        indentUnit: 4,
-        tabSize: 4,
-        lineWrapping: true,
-      });
-    }
-  }, 100);
+  // ════════════════ 初始化 CodeMirror（按需加载：440KB 只为 1/12 页付出） ════════════════
+  ensureCodeMirror()
+    .then(() => {
+      if (window.CodeMirror && textarea.parentNode && !codeEditor) {
+        codeEditor = window.CodeMirror.fromTextArea(textarea, {
+          mode: 'python',
+          theme: getCmTheme(),
+          lineNumbers: true,
+          matchBrackets: true,
+          autoCloseBrackets: true,
+          indentUnit: 4,
+          tabSize: 4,
+          lineWrapping: true,
+        });
+      }
+    })
+    .catch(() => {});
 
   // 监听主题变化，动态切换 CodeMirror 主题
   const unsubTheme = watch('settings', (newSettings) => {

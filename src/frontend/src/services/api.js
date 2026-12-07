@@ -1,4 +1,6 @@
 import { state } from '../app/store.js';
+import { normalizeErrorEnvelope } from './errorEnvelope.js';
+import { installGlobalErrorHandlers } from '../utils/globalErrors.js';
 
 // 优先级：用户设置 > 环境变量（生产构建时注入）> 相对路径（开发走 Vite 代理）
 // 免费隧道（ngrok 等）对浏览器请求会插入警告页，需显式声明跳过；对后端无副作用。
@@ -28,11 +30,30 @@ const getBaseUrl = () => {
   return '';
 };
 
+// 服务端 5xx 的 message 已脱敏（不含异常文本），靠稳定的 code 找回可读文案。
+const SERVER_CODE_MESSAGES = {
+  MODEL_RESOLVE_FAILED: '模型暂时不可用，请稍后重试。',
+  ENTITLEMENT_SERVICE_ERROR: '配额服务暂时不可用，请稍后重试。',
+  RESEARCH_MODEL_UNAVAILABLE: '模型暂时不可用，请稍后重试。',
+};
+
 class ApiError extends Error {
   constructor(status, message, data = null) {
-    super(message);
+    const code = data?.error?.code || null;
+    const requestId = data?.error?.request_id || null;
+    // 服务端已把失败归类（配额耗尽 / 超时 / 熔断冷却 / 凭证失效），
+    // 直接用它给的短标签与下一步建议——比前端按 code 猜更准。
+    const details = data?.error?.details || null;
+    const advised = details && details.advice
+      ? `${details.label || message}。${details.advice}`
+      : null;
+    const mapped = status >= 500 ? (advised || SERVER_CODE_MESSAGES[code]) : null;
+    const text = mapped || message;
+    // 错误编号是用户反馈时唯一能定位服务端日志的线索。
+    super(requestId && status >= 500 ? `${text}（错误编号：${requestId}）` : text);
     this.status = status;
     this.data = data;
+    this.requestId = requestId;
     this.name = 'ApiError';
   }
 }
@@ -48,6 +69,31 @@ class NetworkError extends Error {
 const errorListeners = [];
 function onGlobalError(fn) { errorListeners.push(fn); return () => { const i = errorListeners.indexOf(fn); if (i >= 0) errorListeners.splice(i, 1); }; }
 function emitGlobalError(error) { errorListeners.forEach(fn => { try { fn(error); } catch {} }); }
+
+// P2-10：全局错误钩子只在这里装一次（main.js 不在本轮改动范围，api.js 是最早被引入的公共模块）。
+// 重复 import 无害：installGlobalErrorHandlers() 自身幂等。
+installGlobalErrorHandlers();
+
+// window.error / unhandledrejection 由 utils/globalErrors.js 派发为 'app:error'，
+// 在这里并入 emitGlobalError —— 全站只有一个错误汇聚点，onGlobalError 的既有订阅者
+// 对脚本异常同样生效。本模块不反向 import utils 的其它逻辑，避免循环依赖。
+if (typeof window !== 'undefined') {
+  window.addEventListener('app:error', (event) => {
+    const detail = event && event.detail;
+    emitGlobalError(detail && detail.error ? detail.error : new Error('全局脚本错误'));
+  });
+}
+
+// P2-14：归一后的 envelope 重新包成 ApiError 认识的老形状，
+// 构造函数里 details.advice / code 映射 / request_id 拼接都不用改。
+const toErrorPayload = (envelope) => ({
+  error: {
+    code: envelope.code,
+    message: envelope.message,
+    details: envelope.details,
+    request_id: envelope.requestId,
+  },
+});
 
 // ── Token 刷新状态机 ──
 let _isRefreshing = false;
@@ -74,6 +120,12 @@ async function _tryRefreshToken() {
       });
       if (!res.ok) throw new Error('refresh failed');
       const data = await res.json();
+      // 刷新期间被登出（sm_refresh_token 已被删除或换了会话）→ 丢弃本次结果
+      if (localStorage.getItem('sm_refresh_token') !== refreshToken) {
+        _isRefreshing = false;
+        _refreshPromise = null;
+        return false;
+      }
       localStorage.setItem('sm_token', data.access_token);
       localStorage.setItem('sm_refresh_token', data.refresh_token);
       if (data.user) localStorage.setItem('sm_user', JSON.stringify(data.user));
@@ -88,6 +140,11 @@ async function _tryRefreshToken() {
       localStorage.removeItem('sm_token');
       localStorage.removeItem('sm_refresh_token');
       localStorage.removeItem('sm_user');
+      if (state.auth) {
+        state.auth.token = null;
+        state.auth.user = null;
+        state.auth.isAuthenticated = false;
+      }
       return false;
     } finally {
       _isRefreshing = false;
@@ -96,6 +153,29 @@ async function _tryRefreshToken() {
   })();
 
   try { return await _refreshPromise; } catch { return false; }
+}
+
+const AUTH_EXPIRED_MESSAGE = '登录已过期，请重新登录';
+
+function _clearAuthState() {
+  localStorage.removeItem('sm_token');
+  localStorage.removeItem('sm_refresh_token');
+  localStorage.removeItem('sm_user');
+}
+
+// 401 统一入口：刷新一次 token 后重试一次。
+// request() 与 download() 共用，避免「导出接口过期就直接失败」这种只修了一半的情况。
+async function _fetchWithAuthRetry(url, init, path) {
+  const first = await fetch(url, init);
+  if (first.status !== 401 || path === '/api/v1/auth/refresh') return first;
+
+  const refreshed = await _tryRefreshToken();
+  if (!refreshed) return first;
+
+  const token = localStorage.getItem('sm_token');
+  const headers = { ...(init.headers || {}) };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  return fetch(url, { ...init, headers });
 }
 
 async function request(method, path, body = null, options = {}) {
@@ -112,12 +192,12 @@ async function request(method, path, body = null, options = {}) {
 
   let res;
   try {
-    res = await fetch(url, {
+    res = await _fetchWithAuthRetry(url, {
       method,
       headers,
       body: body instanceof FormData ? body : (body ? JSON.stringify(body) : null),
       signal: options.signal,
-    });
+    }, path);
   } catch (err) {
     const netErr = new NetworkError();
     emitGlobalError(netErr);
@@ -128,46 +208,16 @@ async function request(method, path, body = null, options = {}) {
   if (!res.ok) {
     let errData;
     try { errData = await res.json(); } catch { errData = null; }
-
-    // C3: 401 时先尝试自动刷新 Token，而非直接踢出
-    if (res.status === 401 && path !== '/api/v1/auth/refresh') {
-      const refreshed = await _tryRefreshToken();
-      if (refreshed) {
-        // 刷新成功：用新 token 重试原请求
-        const newToken = localStorage.getItem('sm_token');
-        if (newToken) headers.Authorization = `Bearer ${newToken}`;
-        try {
-          const retryRes = await fetch(url, {
-            method,
-            headers,
-            body: body instanceof FormData ? body : (body ? JSON.stringify(body) : null),
-            signal: options.signal,
-          });
-          if (retryRes.ok) {
-            const ct = retryRes.headers.get('content-type');
-            if (ct && (ct.includes('image/png') || ct.includes('image/jpeg'))) {
-              const blob = await retryRes.blob();
-              return { blob, url: URL.createObjectURL(blob) };
-            }
-            return retryRes.json();
-          }
-          // 重试仍然失败，记录新的错误
-          try { errData = await retryRes.json(); } catch { errData = null; }
-          res = retryRes;
-        } catch { /* 网络错误，继续使用原始 401 错误 */ }
-      }
-    }
-
     if (res.status === 401) {
-      localStorage.removeItem('sm_token');
-      localStorage.removeItem('sm_refresh_token');
-      localStorage.removeItem('sm_user');
-      emitGlobalError(new ApiError(401, '登录已过期，请重新登录'));
+      _clearAuthState();
+      emitGlobalError(new ApiError(401, AUTH_EXPIRED_MESSAGE));
     }
+    // P2-14：三套信封（research / {success:false,message} / FastAPI {detail}）先归一。
+    const envelope = normalizeErrorEnvelope(res.status, errData);
     const apiErr = new ApiError(
       res.status,
-      errData?.error?.message || errData?.detail || `请求失败 (${res.status})`,
-      errData
+      envelope.message || `请求失败 (${res.status})`,
+      toErrorPayload(envelope)
     );
     emitGlobalError(apiErr);
     throw apiErr;
@@ -191,12 +241,12 @@ async function download(path, body = null, opts = {}) {
   if (body && !(body instanceof FormData)) headers['Content-Type'] = 'application/json';
   let res;
   try {
-    res = await fetch(url, {
+    res = await _fetchWithAuthRetry(url, {
       method: opts.method || 'POST',
       headers,
       body: body instanceof FormData ? body : (body ? JSON.stringify(body) : null),
       signal: opts.signal,
-    });
+    }, path);
   } catch {
     const netErr = new NetworkError();
     emitGlobalError(netErr);
@@ -205,10 +255,15 @@ async function download(path, body = null, opts = {}) {
   if (!res.ok) {
     let errData = null;
     try { errData = await res.json(); } catch { /* 二进制或空响应 */ }
+    if (res.status === 401) {
+      _clearAuthState();
+      emitGlobalError(new ApiError(401, AUTH_EXPIRED_MESSAGE));
+    }
+    const envelope = normalizeErrorEnvelope(res.status, errData);
     const apiErr = new ApiError(
       res.status,
-      errData?.error?.message || errData?.detail || `导出失败（${res.status}）`,
-      errData
+      envelope.message || `导出失败（${res.status}）`,
+      toErrorPayload(envelope)
     );
     emitGlobalError(apiErr);
     throw apiErr;
@@ -256,10 +311,12 @@ async function putBinary(path, blob, opts = {}) {
   if (!res.ok) {
     let errData = null;
     try { errData = await res.json(); } catch { /* 非 JSON 响应 */ }
+    // P2-14：三套信封（research / {success:false,message} / FastAPI {detail}）先归一。
+    const envelope = normalizeErrorEnvelope(res.status, errData);
     const apiErr = new ApiError(
       res.status,
-      errData?.error?.message || errData?.detail || `请求失败 (${res.status})`,
-      errData
+      envelope.message || `请求失败 (${res.status})`,
+      toErrorPayload(envelope)
     );
     emitGlobalError(apiErr);
     throw apiErr;

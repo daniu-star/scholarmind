@@ -5,6 +5,7 @@ import { agentApi } from '../services/agentApi.js';
 import { NetworkError } from '../services/api.js';
 import { AGENT_META } from '../utils/constants.js';
 import { showToast } from '../components/ConfirmDialog.js';
+import { AssetGallery } from '../components/research/AssetGallery.js';
 import {
   renderIcon, iconSend, iconCopy, iconCheck, iconArrowLeft, iconLibrary,
   iconEdit, iconLightbulb, iconUpload, iconClock, iconBookOpen, iconChat, iconHome, iconDownload,
@@ -57,7 +58,7 @@ function showTopicModal(opts) {
       '<div class="topic-dialog-decoration"></div>' +
       '<div class="topic-dialog-header">' +
         '<div class="topic-dialog-icon-wrap"><span class="topic-dialog-icon-emoji">' + iconLightbulb(20) + '</span></div>' +
-        '<h3 class="topic-dialog-title" id="topicDialogTitle">' + (opts.title || '请问您对何议题感兴趣？') + '</h3>' +
+        '<h3 class="topic-dialog-title" id="topicDialogTitle">' + (opts.title || '选一个研究议题') + '</h3>' +
       '</div>' +
       (opts.desc || discLabel
         ? '<p class="topic-dialog-desc">' +
@@ -181,6 +182,13 @@ function showTopicModal(opts) {
   });
 }
 
+// 关闭当前议题弹窗：路由切换时由 _cleanup 调用，避免遮罩残留 + 滚动锁死
+export function closeActiveTopicDialog() {
+  const el = document.getElementById('inputDialog');
+  if (el) el.remove();
+  document.body.style.overflow = '';
+}
+
 const defaultMeta = {
   name: '学术助手',
   color: 'amber',
@@ -200,11 +208,45 @@ const AGENT_COLORS = {
   teal: 'var(--accent-teal)',
   purple: 'var(--accent-purple)',
   green: 'var(--accent-green)',
+  dai: 'var(--accent-dai, #3D5A61)',
 };
 
+// 未登录门禁：8 个 Agent 路由共用同一个对话外壳，登录态判断放在最外层，
+// 避免「页面能打开、发消息才报 401」的体验。
+function renderAgentGate(meta, accentColor) {
+  const page = createElement('div', { className: 'page active page-agent-gate' });
+  const card = createElement('div', { className: 'agent-gate-card', 'data-agent-color': meta.color });
+  card.appendChild(createElement('span', { className: 'agent-gate-eyebrow' }, meta.name));
+  card.appendChild(createElement('h1', { className: 'agent-gate-title' }, '这个对话需要登录'));
+  card.appendChild(createElement('p', { className: 'agent-gate-text' },
+    '登录后，对话、文档与诊断记录会归档到你的项目，换设备也能接着用。'));
+  const actions = createElement('div', { className: 'agent-gate-actions' });
+  const login = createElement('button', { className: 'btn btn-primary', type: 'button' }, '登录');
+  login.addEventListener('click', () => {
+    sessionStorage.setItem('sm_after_login', window.location.hash || ('#' + (meta.page || 'homepage')));
+    navigateTo('auth');
+  });
+  const back = createElement('button', { className: 'btn btn-ghost', type: 'button' }, '返回首页');
+  back.addEventListener('click', () => navigateTo('homepage'));
+  actions.appendChild(login);
+  actions.appendChild(back);
+  card.appendChild(actions);
+  const list = createElement('ul', { className: 'agent-gate-list' });
+  ['对话记录按项目归档', '上传的文档不公开分享', '可随时导出成 Markdown'].forEach((text) => {
+    list.appendChild(createElement('li', {}, text));
+  });
+  card.appendChild(list);
+  page.appendChild(card);
+  return page;
+}
+
 export function AgentPage({ agentId } = {}) {
+  let topicTimer = null;
   const meta = agentMeta[agentId] || defaultMeta;
   const accentColor = AGENT_COLORS[meta.color] || AGENT_COLORS.amber;
+  if (!state.auth?.isAuthenticated && !localStorage.getItem('sm_token')) {
+    return renderAgentGate({ ...meta, page: state.currentPage }, accentColor);
+  }
   const page = createElement('div', { className: 'page active page-agent' });
   const workspace = createElement('div', { className: 'agent-workspace' });
   const projectPanel = createElement('aside', {
@@ -217,7 +259,7 @@ export function AgentPage({ agentId } = {}) {
     'aria-label': '研究任务与资料',
   });
 
-  const currentTopic = localStorage.getItem('scholarmind_user_topic') || '未命名研究项目';
+  const currentTopic = localStorage.getItem('scholarmind_user_topic') || '未填写研究议题';
   const projectTitle = createElement('h2', { className: 'project-panel-title' }, currentTopic);
   const projectHead = createElement('div', { className: 'project-panel-head' },
     createElement('span', { className: 'project-panel-eyebrow' }, '当前项目'),
@@ -252,7 +294,8 @@ export function AgentPage({ agentId } = {}) {
   });
   projectPanel.appendChild(projectNav);
   const newProjectBtn = createElement('button', { className: 'btn btn-secondary project-new-btn', type: 'button' }, '＋ 新建研究项目');
-  newProjectBtn.addEventListener('click', () => navigateTo('homepage'));
+  // 以前跳 homepage：用户想建项目却被送回首页（P1-22 死路）。研究工作区才是能建项目的地方。
+  newProjectBtn.addEventListener('click', () => navigateTo('research'));
   projectPanel.appendChild(newProjectBtn);
 
   const insightTabs = createElement('div', { className: 'insight-tabs', role: 'tablist', 'aria-label': '研究侧栏' });
@@ -260,6 +303,7 @@ export function AgentPage({ agentId } = {}) {
   const taskPanel = createElement('section', { className: 'insight-tab-panel active', 'data-panel': 'tasks', role: 'tabpanel' });
   const sourcesPanel = createElement('section', { className: 'insight-tab-panel', 'data-panel': 'sources', role: 'tabpanel' });
   const logPanel = createElement('section', { className: 'insight-tab-panel', 'data-panel': 'log', role: 'tabpanel' });
+  const assetsPanel = createElement('section', { className: 'insight-tab-panel', 'data-panel': 'assets', role: 'tabpanel' });
 
   function activateInsightTab(tabId) {
     insightTabs.querySelectorAll('.insight-tab').forEach(tab => {
@@ -276,6 +320,7 @@ export function AgentPage({ agentId } = {}) {
     { id: 'tasks', label: '任务' },
     { id: 'sources', label: '资料' },
     { id: 'log', label: '协作' },
+    { id: 'assets', label: '素材' },
   ].forEach((tab, index) => {
     const btn = createElement('button', {
       className: 'insight-tab' + (index === 0 ? ' active' : ''),
@@ -365,7 +410,23 @@ export function AgentPage({ agentId } = {}) {
     '<div class="agent-timeline-item"><span class="timeline-dot"></span><div><strong>项目知识库</strong><p>尚未添加可引用资料</p></div></div>';
   logPanel.appendChild(logTimeline);
 
-  insightBody.append(taskPanel, sourcesPanel, logPanel);
+  insightBody.append(taskPanel, sourcesPanel, logPanel, assetsPanel);
+  assetsPanel.appendChild(AssetGallery({
+    onAdopt: (item) => {
+      const box = document.querySelector('.agent-conversation .chat-input');
+      // 网络素材必须带出处：CC0 / 公有领域只免授权，不免署名与回溯。
+      const credit = item.credit ? '\n来源：' + item.credit : '';
+      const ref = '![' + item.title + '](' + item.file + ')' + credit;
+      if (box) {
+        box.value = (box.value.trim() ? box.value.replace(/\s+$/, '') + '\n' : '') + ref;
+        box.dispatchEvent(new Event('input', { bubbles: true }));
+        box.focus();
+        showToast('已插入对话输入框', 'success');
+      } else {
+        showToast('已采纳「' + item.title + '」', 'success');
+      }
+    },
+  }));
   insightPanel.append(insightTabs, insightBody);
   workspace.append(projectPanel, conversation, insightPanel);
   page.appendChild(workspace);
@@ -493,13 +554,15 @@ export function AgentPage({ agentId } = {}) {
   const contextFileSpan = createElement('span', {}, '项目知识库 · ' + fileCount + ' 篇');
   if (fileCount === 0) contextFileSpan.style.display = 'none';
   inputContext.appendChild(createElement('span', { innerHTML: renderIcon(agentId || 'researcher', 14) + ' ' + meta.name }));
+  // 默认必须是 Fast：Pro 是付费档，免费用户选 Pro 会被后端 `resolve_model()` 判 403，
+  // 表现为「一进对话页发任何消息都失败」。只有确认有 pro 权益时才默认 Pro。
   const modelToggle = createElement('button', {
     className: 'chat-model-toggle',
     type: 'button',
     'aria-label': '切换推理模式',
     title: '点击切换 Fast / Pro 推理模式',
-  }, 'Pro 深度推理');
-  let isProMode = true;
+  }, 'Fast 快速响应');
+  let isProMode = false;
   modelToggle.addEventListener('click', () => {
     isProMode = !isProMode;
     modelToggle.textContent = isProMode ? 'Pro 深度推理' : 'Fast 快速响应';
@@ -881,8 +944,10 @@ export function AgentPage({ agentId } = {}) {
       }
       let errorHtml = '';
       if (e instanceof NetworkError) {
-        errorHtml = '后端服务未启动，请在终端执行 <code>cd src/backend &amp;&amp; uvicorn app:app --reload</code>';
+        errorHtml = '服务暂时连不上，请稍后重试。';
       } else if (e.name === 'ApiError' && e.message) {
+        // ApiError 已经把服务端的短标签 + 下一步建议合并进 message（api.js:44-53），
+        // 这里不要再加状态码前缀，否则用户看到的是「请求失败 (403)」而不是真正原因。
         errorHtml = escapeHtml(e.message);
       } else {
         errorHtml = escapeHtml(e.message || '请求失败，请检查后端是否启动');
@@ -1027,7 +1092,7 @@ export function AgentPage({ agentId } = {}) {
   // ========== 进入页面时自动弹出议题选择弹窗 ==========
   // 根据 Agent 类型生成动态标题
   const TOPIC_TITLES = {
-    researcher: '请问您想研究什么议题？',
+    researcher: '这个 Agent 要研究的议题',
     reviewer: '请描述您的研究思路',
     architect: '请描述您的论文主题',
     synthesizer: '请输入您要综述的研究方向',
@@ -1043,6 +1108,7 @@ export function AgentPage({ agentId } = {}) {
       return topics.length > 0 ? topics : FALLBACK_TOPICS;
     } catch (e) {
       console.warn('在线议题加载失败，已显示默认议题', e);
+      showToast('在线议题暂时不可用，已改用示例议题', 'info');
       return FALLBACK_TOPICS;
     }
   }
@@ -1054,10 +1120,10 @@ export function AgentPage({ agentId } = {}) {
   const hasMessages = !!(state.messages && state.messages[agentId] && state.messages[agentId].length > 0);
 
   if (!hasTopicForAgent && !hasMessages) {
-    setTimeout(async () => {
+    topicTimer = setTimeout(async () => {
       const topics = await fetchTopics();
       showTopicModal({
-        title: TOPIC_TITLES[agentId] || '请问您对何议题感兴趣？',
+        title: TOPIC_TITLES[agentId] || '选一个研究议题',
         options: topics,
         suggestions: topics.slice(0, 5),
         confirmText: '确认',
@@ -1091,7 +1157,7 @@ export function AgentPage({ agentId } = {}) {
       changeBtn.addEventListener('click', async () => {
         const topics = await fetchTopics();
         showTopicModal({
-          title: TOPIC_TITLES[agentId] || '请问您对何议题感兴趣？',
+          title: TOPIC_TITLES[agentId] || '选一个研究议题',
           options: topics,
           suggestions: topics.slice(0, 5),
           confirmText: '确认',
@@ -1110,6 +1176,11 @@ export function AgentPage({ agentId } = {}) {
       });
     }
   }
+
+  page._cleanup = () => {
+    if (topicTimer) clearTimeout(topicTimer);
+    closeActiveTopicDialog();
+  };
 
   return page;
 }

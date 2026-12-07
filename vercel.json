@@ -18,7 +18,7 @@
   },
   "rewrites": [
     {
-      "source": "/api/:path((?!platform-status$|py$|proxy$|send-email$|send-team-invite$).*)",
+      "source": "/api/:path((?!platform-status$|py$|send-email$|send-team-invite$).*)",
       "destination": "/api/py?__p=:path"
     },
     {

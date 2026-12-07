@@ -68,6 +68,21 @@ class Settings(BaseSettings):
     DEEPSEEK_MODEL_FLASH: str = "deepseek-v4-flash"
     DEEPSEEK_MODEL_PRO: str = "deepseek-v4-pro"
 
+    # ── LLM 底座（OpenAI 兼容网关）────────────────────────────
+    # "deepseek" = 官方 https://api.deepseek.com（默认）
+    # "zhinao"   = 360 智脑网关 https://api.360.cn/v1
+    # 选 zhinao 时下面的 ZHINAO_* 会在 model_post_init 覆盖 DEEPSEEK_*，
+    # 各业务读取点（llm_client / agent_service / health）无需改动。
+    LLM_PROVIDER: str = "deepseek"
+    ZHINAO_API_KEY: str = ""
+    ZHINAO_BASE_URL: str = "https://api.360.cn/v1"
+    ZHINAO_MODEL: str = "deepseek/deepseek-v4.1-flash"
+    ZHINAO_MODEL_FLASH: str = "deepseek/deepseek-v4.1-flash"
+    ZHINAO_MODEL_PRO: str = "deepseek/deepseek-v4-pro"
+    # 360 网关的 deepseek 系列默认开思维链：不关的话流式只吐 reasoning_content
+    # （llm_client 不读该字段），且短 max_tokens 下 content 为空、finish_reason=length。
+    LLM_DISABLE_THINKING: bool = False
+
     # ── LLM 客户端鲁棒性配置 ────────────────────────────────
     LLM_TIMEOUT: int = Field(default=60, ge=5, le=300, description="LLM 调用超时（秒）")
     LLM_MAX_RETRIES: int = Field(default=3, ge=0, le=10, description="LLM 调用最大重试次数")
@@ -141,6 +156,12 @@ class Settings(BaseSettings):
     # 浏览器 E2E / 本地演算用的确定性替身模型。默认关闭；生产环境强制忽略，
     # 且任何用它跑出的结果都不得当作"真实模型质量"结论（T21 要求真人盲评）。
     RESEARCH_MODEL_STUB: bool = False
+    # ── FR-06：来源解析适配器（P0-03） ────────────────────────────────
+    # 关闭后 resolve_citations 恒返回 unresolved 且 degraded=True（旧行为）。
+    # 打开时启动阶段注册 DOI→Crossref 适配器；只解析 DOI，不猜自由文本引用。
+    SOURCE_LOOKUP_ENABLED: bool = True
+    # Crossref works 端点；自建代理时可覆盖。
+    CROSSREF_ENDPOINT: str = "https://api.crossref.org/works"
     # 关闭 ChromaDB/向量服务后台预热。测试与浏览器 E2E 必须置 True：
     # 预热线程会 import torch/sentence-transformers（首次数分钟且持有 GIL），
     # 在这台机器上曾把事件循环饿到「startup complete 后 7 分钟才响应
@@ -206,6 +227,8 @@ class Settings(BaseSettings):
 
     # RAG 配置
     RAG_TOP_K: int = 5
+    # 每条素材注入模型的最大字符数（P1-01：200 字只够一句摘要，读不出方法学）
+    RAG_SNIPPET_CHARS: int = 400
     RAG_EMBEDDING_MODEL: str = "paraphrase-multilingual-MiniLM-L12-v2"
 
     # 数据源 URL
@@ -400,6 +423,20 @@ class Settings(BaseSettings):
         这样无论从哪个 cwd 启动 uvicorn，所有路径都解析到同一绝对位置。
         """
         super().model_post_init(__context)
+
+        # LLM 底座切换：把所选网关的凭据与模型名覆盖到通用 DEEPSEEK_* 键上，
+        # 这样 llm_client / agent_service / health / model_policy 等既有读取点全部生效。
+        provider = (self.LLM_PROVIDER or "deepseek").strip().lower()
+        # 没有密钥时不要半切换：否则 base_url 指向 360、密钥却是官方的，报错会更难懂。
+        # 这也让「删掉 ZHINAO_* 即自动回到官方」成立。
+        if provider in ("zhinao", "360", "zhinao360") and self.ZHINAO_API_KEY:
+            self.DEEPSEEK_API_KEY = self.ZHINAO_API_KEY
+            self.DEEPSEEK_BASE_URL = self.ZHINAO_BASE_URL
+            self.DEEPSEEK_MODEL = self.ZHINAO_MODEL
+            self.DEEPSEEK_MODEL_FLASH = self.ZHINAO_MODEL_FLASH
+            self.DEEPSEEK_MODEL_PRO = self.ZHINAO_MODEL_PRO
+            self.LLM_DISABLE_THINKING = True
+
         _dir_fields = (
             "UPLOAD_DIR",
             "SKILLS_DIR",

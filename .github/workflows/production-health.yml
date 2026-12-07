@@ -14,35 +14,26 @@ jobs:
     timeout-minutes: 3
     steps:
       - name: Check Frontend (Vercel)
-        continue-on-error: true
         run: |
-          if curl --fail --silent --show-error --max-time 15 \
-            https://www.quannengyanjiu.cn/ > /dev/null; then
-            echo "frontend=ok"
-          else
-            echo "frontend=fail"
-          fi
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 https://www.quannengyanjiu.cn/)
+          echo "frontend http=$code"
+          test "$code" = "200"
+
+      - name: Check Readiness (same-origin /api/v1/readyz)
+        run: |
+          body=$(curl --silent --show-error --max-time 20 https://www.quannengyanjiu.cn/api/v1/readyz)
+          echo "$body"
+          STATUS=$(printf '%s' "$body" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("status",""))')
+          FAILED=$(printf '%s' "$body" | python3 -c 'import json,sys;print(",".join(json.load(sys.stdin).get("failed_checks") or []))')
+          echo "readiness status=$STATUS failed=$FAILED"
+          test "$STATUS" = "ok"
 
       - name: Check Platform Status (Vercel Function)
-        continue-on-error: true
         run: |
-          RESPONSE=$(curl --silent --show-error --max-time 15 \
-            https://www.quannengyanjiu.cn/api/platform-status)
-          echo "$RESPONSE"
-          echo "$RESPONSE" | grep -q '"status":"ok"' && echo "platform=ok" || echo "platform=degraded"
-
-      - name: Check Backend directly (Railway)
-        continue-on-error: true
-        run: |
-          if curl --fail --silent --show-error --max-time 15 \
-            https://scholarmind-production-e56b.up.railway.app/api/v1/readyz; then
-            echo "railway=ok"
-          else
-            echo "railway=fail"
-          fi
+          body=$(curl --silent --show-error --max-time 20 https://www.quannengyanjiu.cn/api/platform-status)
+          echo "$body"
+          echo "$body" | grep -q '"status":"ok"'
 
       - name: Summary
         if: always()
-        run: |
-          echo "Production Health check completed at $(date -u)"
-          echo "See individual step outputs above for details."
+        run: echo "Production Health check completed at $(date -u)"

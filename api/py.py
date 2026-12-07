@@ -10,6 +10,10 @@ import os
 import sys
 from urllib.parse import parse_qs, urlencode
 
+# 这个文件就是无服务器入口：默认开启 SERVERLESS_MODE，避免冷启动时抢跑 Alembic
+# 迁移（多实例并发迁移会互相踩）。显式设置的环境变量仍然优先。
+os.environ.setdefault("SERVERLESS_MODE", "true")
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)

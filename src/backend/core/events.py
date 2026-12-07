@@ -162,6 +162,15 @@ async def startup(app: FastAPI) -> None:
         )
     logger.info(f"ScholarMind API starting up version={settings.VERSION} environment={settings.ENVIRONMENT}")
 
+    # FR-06 / P0-03：注册来源解析适配器（DOI → Crossref）。此前生产从未注册，
+    # 导致 resolve_citations 恒为 unresolved；失败只记日志，不阻止启动。
+    try:
+        from ..research.source_lookup import install_default_adapters
+
+        install_default_adapters()
+    except Exception as exc:  # pragma: no cover - 装配失败不应阻塞启动
+        logger.warning(f"source_lookup_install_failed error={exc}")
+
     # 确保目录存在
     settings.ensure_dirs()
 
@@ -174,8 +183,10 @@ async def startup(app: FastAPI) -> None:
     # 存储到 app.state
     app.state.db_engine = engine
     app.state.db_session_factory = session_factory
-    # LLM 连通性标志：由后台探测线程设置，默认 False（健康检查读取此字段）
-    app.state.llm_reachable = False
+    # LLM 连通性标志：由后台探测线程设置（健康检查读取此字段）。
+    # 托管环境（Vercel 等）里 fire-and-forget 任务会随调用结束被回收，
+    # 探测永远跑不完 —— 此时保持 None 表示「未探测」，而不是谎报 False。
+    app.state.llm_reachable = None if settings.SERVERLESS_MODE else False
     app.state.llm_failure_reason = None
 
     # 开发环境：使用 Alembic 迁移（替代 Base.metadata.create_all）
@@ -292,8 +303,13 @@ async def startup(app: FastAPI) -> None:
         await asyncio.sleep(60)
         await _try_probe()
 
-    asyncio.create_task(_probe_deepseek())
-    logger.info("DeepSeek connectivity probe dispatched to background task")
+    if settings.SERVERLESS_MODE:
+        # 无服务器环境没有长驻事件循环：起后台探测只会拿到 False 的假阴性，
+        # 真连通性以真实对话请求为准，这里明确留空。
+        logger.info("deepseek_probe_skipped serverless_mode=true")
+    else:
+        asyncio.create_task(_probe_deepseek())
+        logger.info("DeepSeek connectivity probe dispatched to background task")
 
     # ── PaymentPoller 启动（后台 24/7 订单追踪） ──
     try:

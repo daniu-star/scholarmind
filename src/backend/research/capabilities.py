@@ -171,6 +171,16 @@ async def _check_database(db: AsyncSession) -> CapabilityInfo:
     )
 
 
+def _breaker_state():
+    """读取模型熔断器状态；任何异常都返回 ``None``（能力检查不能因此失败）。"""
+    try:
+        from .model_failures import breaker_snapshot
+
+        return breaker_snapshot("deepseek")
+    except Exception:  # pragma: no cover - 防御性
+        return None
+
+
 async def _check_model_llm(llm_state: Optional[Mapping[str, Any]]) -> CapabilityInfo:
     key = getattr(settings, "DEEPSEEK_API_KEY", "") or ""
     if not _configured(key):
@@ -190,13 +200,30 @@ async def _check_model_llm(llm_state: Optional[Mapping[str, Any]]) -> Capability
         "flash": getattr(settings, "DEEPSEEK_MODEL_FLASH", ""),
         "pro": getattr(settings, "DEEPSEEK_MODEL_PRO", ""),
     }
+    # P0-12：熔断打开时优先报熔断，而不是报「启动探测通过」——
+    # 前者决定用户现在能不能用，后者只说明历史。
+    circuit = _breaker_state()
+    if circuit and circuit.get("state") == "open":
+        wait = circuit.get("retry_after_seconds") or 0
+        return _info(
+            "model.llm",
+            CapabilityStatus.DEGRADED,
+            reason=f"模型调用连续失败，已暂停约 {wait} 秒；冷却结束后自动恢复，无需操作。",
+            granularity="模型推理",
+            detail={"models": models, "probe": "circuit", "circuit": circuit},
+        )
     if reachable is True:
         return _info(
             "model.llm",
             CapabilityStatus.READY,
             reason="凭证已配置，启动探测已确认模型近期可达。",
             granularity="模型推理（flash/pro）",
-            detail={"models": models, "probe": "startup", "llm_reachable": True},
+            detail={
+                "models": models,
+                "probe": "startup",
+                "llm_reachable": True,
+                "circuit": circuit,
+            },
         )
     if reachable is False:
         # 启动探测失败不等于模型不可用：无服务器环境冷启动常常探测超时。

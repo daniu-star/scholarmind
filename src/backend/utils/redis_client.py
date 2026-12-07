@@ -42,6 +42,45 @@ _redis_client: Optional["aioredis.Redis"] = None
 _redis_available: Optional[bool] = None  # None=未检测, True=可用, False=不可用
 
 
+def _is_hello_unsupported(exc: Exception) -> bool:
+    """判断异常是否为「Redis 版本过低、不认识 HELLO 握手命令」。"""
+    text = str(exc).lower()
+    return "unknown command" in text and "hello" in text
+
+
+async def _quiet_close(client) -> None:
+    try:
+        await client.aclose()
+    except Exception:
+        pass
+
+
+async def create_redis_client(url: str, **kwargs):
+    """创建并验证一个可用的 Redis 客户端（带旧版协议回退）。
+
+    redis-py 8 建连时会发 ``HELLO``；Redis 4/5 不认识该命令，返回
+    ``ResponseError: unknown command 'HELLO'``。若直接放弃，限流中间件会对
+    ``/api/v1/agent/chat`` 等路径 fail-closed 返回 503，聊天功能整体不可用。
+    因此这里探测失败后回退到 RESP2（``protocol=2``，不发 HELLO）再试一次。
+    """
+    client = aioredis.from_url(url, **kwargs)
+    try:
+        await client.ping()
+        return client
+    except Exception as exc:
+        await _quiet_close(client)
+        if not _is_hello_unsupported(exc):
+            raise
+        logger.info(f"redis_hello_unsupported url={_mask_redis_url(url)} fallback=protocol2")
+    client = aioredis.from_url(url, protocol=2, **kwargs)
+    try:
+        await client.ping()
+    except Exception:
+        await _quiet_close(client)
+        raise
+    return client
+
+
 async def get_redis() -> Optional["aioredis.Redis"]:
     """获取 Redis 异步客户端单例
 
@@ -63,14 +102,13 @@ async def get_redis() -> Optional["aioredis.Redis"]:
         return None
 
     try:
-        _redis_client = aioredis.from_url(
+        _redis_client = await create_redis_client(
             settings.REDIS_URL,
             encoding="utf-8",
             decode_responses=True,
             socket_connect_timeout=2,
             socket_timeout=5,
         )
-        await _redis_client.ping()
         _redis_available = True
         logger.info(f"redis_connected url={_mask_redis_url(settings.REDIS_URL)}")
         return _redis_client

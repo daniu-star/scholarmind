@@ -17,6 +17,20 @@ export function HomePage() {
   );
   page.appendChild(hero);
 
+  // 唯一主 CTA：继续上次课题（无则开始一个）。其余入口保持次级
+  const continueBtn = createElement('button', {
+    className: 'btn btn-primary hero-continue-btn',
+    type: 'button',
+  }, state.lastProjectId ? '继续上次课题' : '新建一个课题');
+  continueBtn.addEventListener('click', () => {
+    // 没有最近项目时，进工作区不能被自动选中旧项目顶掉意图（P1-20）。
+    if (!state.lastProjectId) {
+      try { sessionStorage.setItem('sm_intent', 'new-project'); } catch (err) { /* 忽略 */ }
+    }
+    navigateTo('research');
+  });
+  hero.appendChild(continueBtn);
+
   const cards = createElement('div', { className: 'discipline-cards' });
   DISCIPLINES.forEach(d => {
     const iconFn = DISCIPLINE_ICONS[d.id];
@@ -63,7 +77,7 @@ export function HomePage() {
   const featuresGrid = createElement('div', { className: 'home-features-grid' });
     const FEATURES = [
     { iconFn: iconMicroscope, name: '多 Agent 协作', desc: '研究员/审查员/架构师/综述员/润色员五位 Agent 流水线' },
-    { iconFn: iconLibrary, name: 'RAG 知识增强', desc: '接入 CSSCI 文献库，回答有据可依' },
+    { iconFn: iconLibrary, name: 'RAG 知识增强', desc: '检索公开学术元数据，回答附来源' },
     { iconFn: iconLink, name: 'LangGraph 工作流', desc: '可视化研究流程编排与状态机驱动' },
     { iconFn: iconPen, name: '期刊格式化输出', desc: '支持《国际新闻界》《新闻与传播研究》《新闻爱好者》' },
     { iconFn: iconChart, name: '高级可视化', desc: 'Origin 风格图表：小提琴图、冲积图、3D 地形图等' },
@@ -97,6 +111,13 @@ export function HomePage() {
       desc: '9 维度专业论文外审',
       accent: 'amber',
       action: () => navigateTo('external-reviewer'),
+    },
+    {
+      iconFn: iconLibrary,
+      name: '素材收集师',
+      desc: '找纸纹、纹样、底图，标注来源与许可',
+      accent: 'dai',
+      action: () => navigateTo('asset-collector'),
     },
     {
       iconFn: iconClipboardCheck,

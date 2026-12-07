@@ -753,6 +753,56 @@ async def _run_export(
     }
 
 
+# ── partial 的可解释原因 ────────────────────────────────────────
+
+_BUDGET_CHECK_LABELS = {
+    "model_calls": "模型调用次数",
+    "tokens": "上下文 token 预算",
+    "duration_seconds": "单次处理时长",
+    "cost_usd": "单次成本上限",
+}
+
+
+def _budget_check_label(overruns: List[str]) -> str:
+    labels = [_BUDGET_CHECK_LABELS.get(name, name) for name in overruns if name]
+    return "、".join(labels) if labels else "受理预算"
+
+
+def _partial_reason(
+    coverage: Optional[Coverage],
+    *,
+    exceeded: bool,
+    overruns: List[str],
+    errors: List[str],
+) -> str:
+    """把「为什么只做了一部分」写成用户能懂、能据此行动的一句话。
+
+    超预算时给覆盖率与超出项（用户可以去拆文档或缩小范围）；交付校验失败时
+    给未通过项目（用户知道缺什么）。两种情况都不把未覆盖部分说成通过。
+    """
+    if exceeded:
+        head = f"超出的是{_budget_check_label(overruns)}。"
+        if coverage is not None and coverage.expected_eligible_blocks:
+            expected = coverage.expected_eligible_blocks
+            analyzed = coverage.analyzed_eligible_blocks
+            # 只要分析过，覆盖率就不显示成 0%（0.5% 会被 round 成 0，读者会以为一段都没读）。
+            pct = int(round(coverage.analysis_ratio * 100))
+            if analyzed and pct == 0:
+                pct = 1
+            return (
+                f"正文共 {expected} 个可分析段落，本次覆盖 {analyzed} 个（{pct}%）。"
+                + head
+                + "未覆盖部分没有被当成通过。要完整覆盖，可把文档按章节拆开分区诊断，"
+                "或缩小诊断范围后重试。"
+            )
+        return head + "已交付已覆盖范围内的成果，未覆盖部分没有被当成通过。"
+
+    detail = "；".join(err.strip() for err in errors[:2] if err and err.strip())
+    if detail:
+        return f"成果未通过最小交付校验：{detail}。未通过的项目不会被当成通过。"
+    return "成果未通过最小交付校验。未通过的项目不会被当成通过。"
+
+
 # ── 终态收敛 ──────────────────────────────────────────────────
 
 
@@ -772,6 +822,9 @@ async def _finalize_incomplete(
 ) -> None:
     """最小交付检查未通过 / 超预算：既不结算，也不把空成果当成功。"""
     exceeded = bool(budget_evaluation) and budget_evaluation.get("state") == "exceeded"
+    overruns = []
+    if budget_evaluation:
+        overruns = _str_list(budget_evaluation.get("overruns"))
     payload = {
         # 超预算与交付不合格是两种诚实失败原因，错误码必须可区分。
         "code": "BUDGET_EXCEEDED" if exceeded else "INCOMPLETE_DELIVERABLE",
@@ -781,6 +834,11 @@ async def _finalize_incomplete(
             else "成果未通过最小交付校验"
         ),
         "errors": errors,
+        # 「只做了一部分」必须说清为什么、差多少、怎么办（P1-05）。
+        "reason": _partial_reason(
+            coverage, exceeded=exceeded, overruns=overruns, errors=errors
+        ),
+        "coverage": coverage.model_dump(mode="json") if coverage is not None else None,
     }
     if budget_evaluation:
         payload["budget_evaluation"] = budget_evaluation

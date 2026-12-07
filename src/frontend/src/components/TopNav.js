@@ -31,6 +31,12 @@ function getBreadcrumbs() {
     if (disc) crumbs.push({ label: DISCIPLINE_NAMES[disc] || disc, page: disc });
     crumbs.push({ label: '研究准备度', page: 'readiness' });
     crumbs.push({ label: AGENT_NAMES[page] || 'Agent', page });
+  } else if (page === 'research') {
+    crumbs.push({ label: '研究工作区', page });
+  } else if (page === 'asset-collector') {
+    crumbs.push({ label: '素材收集师', page });
+  } else if (page === 'about') {
+    crumbs.push({ label: '关于', page });
   } else if (page === 'computational') {
     const disc = state.discipline;
     if (disc) crumbs.push({ label: DISCIPLINE_NAMES[disc] || disc, page: disc });
@@ -55,13 +61,14 @@ function renderBreadcrumbs() {
   const crumbs = getBreadcrumbs();
   return crumbs.flatMap((c, i) => {
     const isLast = i === crumbs.length - 1;
-    const el = createElement(
-      isLast ? 'span' : 'a',
-      isLast
-        ? { className: 'current' }
-        : { onClick: () => navigateTo(c.page) },
-      c.label
-    );
+    // 面包屑以前用 <a onClick>：createElement 不会把 onClick 变成事件监听，
+    // 也没有 href，所以除最后一级外全部点不动（P1-21）。改成 button + 显式监听。
+    const el = isLast
+      ? createElement('span', { className: 'current' }, c.label)
+      : createElement('button', { className: 'crumb-link', type: 'button' }, c.label);
+    if (!isLast) {
+      el.addEventListener('click', () => navigateTo(c.page));
+    }
     if (i > 0) {
       const sep = createElement('span', { className: 'sep' });
       sep.innerHTML = iconChevronRight(12);
@@ -169,15 +176,10 @@ export function TopNav() {
   });
   actions.appendChild(searchBtn);
 
-  // 主题切换下拉菜单 — 支持5种主题快速切换
+  // 主题切换 — 只有两套：纸本（默认）/ 墨纸夜间
   const THEME_OPTIONS = [
-    { id: 'dark', label: '学术暖暗色' },
-    { id: 'light', label: '学术暖浅色' },
-    { id: 'zen', label: '温润新禅意' },
-    { id: 'pure', label: '纯白极简' },
-    { id: 'warm', label: '暖米橙红' },
-    { id: 'eye-care', label: '护眼绿' },
-    { id: 'volcano-academic', label: '火山学术' },
+    { id: 'paper', label: '纸本' },
+    { id: 'ink', label: '墨纸 · 夜间' },
   ];
   const themeMenuWrap = createElement('div', { className: 'theme-dropdown' });
   const themeBtn = createElement('button', {
@@ -188,14 +190,14 @@ export function TopNav() {
     'title': '切换主题',
   });
   const updateThemeIcon = () => {
-    const currentTheme = state.settings?.theme || 'dark';
-    themeBtn.innerHTML = currentTheme === 'dark' ? iconMoon(18) : iconSun(18);
+    const currentTheme = state.settings?.theme || 'paper';
+    themeBtn.innerHTML = currentTheme === 'ink' ? iconMoon(18) : iconSun(18);
   };
   updateThemeIcon();
   // 下拉菜单
   const themeMenu = createElement('div', { className: 'theme-dropdown-menu', 'role': 'menu' });
   THEME_OPTIONS.forEach(opt => {
-    const isActive = (state.settings?.theme || 'dark') === opt.id;
+    const isActive = (state.settings?.theme || 'paper') === opt.id;
     const item = createElement('button', {
       className: 'theme-dropdown-item' + (isActive ? ' theme-dropdown-item-active' : ''),
       'role': 'menuitem',
@@ -226,7 +228,7 @@ export function TopNav() {
   // 主题变化时更新图标与激活态
   watch('settings', (settings) => {
     updateThemeIcon();
-    const currentTheme = settings?.theme || 'dark';
+    const currentTheme = settings?.theme || 'paper';
     themeMenu.querySelectorAll('.theme-dropdown-item').forEach((item, i) => {
       item.classList.toggle('theme-dropdown-item-active', THEME_OPTIONS[i].id === currentTheme);
     });
@@ -298,9 +300,14 @@ export function TopNav() {
       logoutBtn.innerHTML = iconLogOut(18);
       logoutBtn.addEventListener('click', () => {
         localStorage.removeItem('sm_token');
+        localStorage.removeItem('sm_refresh_token');
         localStorage.removeItem('sm_user');
         localStorage.removeItem('sm_entitlements');
         state.auth = { user: null, token: null, isAuthenticated: false, entitlements: null };
+        // 同一浏览器切换账号不得看到上一账号的课题与会话（AT-053）
+        state.messages = {};
+        state.currentSessionId = crypto.randomUUID();
+        state.lastProjectId = null;
         navigateTo('homepage');
       });
       authWrap.appendChild(logoutBtn);

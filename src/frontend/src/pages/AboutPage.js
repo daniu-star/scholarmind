@@ -1,5 +1,6 @@
 import { createElement } from '../utils/dom.js';
 import { navigateTo } from '../app/router.js';
+import { loadPlanPrices } from '../config/catalog.js';
 
 export function AboutPage() {
   const page = createElement('div', { className: 'page active about-page' });
@@ -35,7 +36,7 @@ export function AboutPage() {
     createElement('div', { className: 'about-cards-grid' },
       ...[
         { title: '多 Agent 协作', desc: '五大 Agent 各司其职，从选题、检索、写作到审稿，智能分工、协同推进。' },
-        { title: 'RAG 知识增强', desc: '对接 CNKI 学术资源与向量检索，每一处论证都有真实文献可溯。' },
+        { title: 'RAG 知识增强', desc: '对接学术数据库元数据与向量检索；引用可回溯到已保存的来源记录。' },
         { title: '学科化流程', desc: '五大学科专属研究范式，依据学科特性定制研究路径与写作规范。' },
         { title: '循环审稿', desc: '生成、外审、修改多轮迭代打磨，每一稿都有专家级反馈。' },
       ].map(c =>
@@ -57,14 +58,18 @@ export function AboutPage() {
     createElement('p', { className: 'about-section-subtitle' }, '按需选择，从个人到企业，总有一档适合你'),
     createElement('div', { className: 'about-pricing-table' },
       ...[
-        { name: '免费版', price: '¥0', features: ['基础对话能力', '有限文献检索', 'Flash 快速模型', '单学科研究入口', '社区支持'], featured: false },
-        { name: 'Pro 个人版', price: '¥39/月', features: ['无限对话次数', '全量文献检索', 'Pro 深度推理模型', '循环审稿打磨', '五大学科入口', '私有知识库'], featured: true },
-        { name: '企业版', price: '定制', features: ['团队协作空间', '私有化部署', '定制化 Agent', '专属客户支持', '系统对接与集成', 'SLA 服务保障'], featured: false },
+        { name: '免费试用', price: '¥0', features: ['基础对话能力', '有限文献检索', 'Flash 模型', '单学科研究入口'], featured: false },
+        { name: '全功能月度', price: '¥39.9/30天', planId: 'monthly_all', features: ['全部 Agent 与快速通道', '不限对话与 Pipeline', 'Flash 模型'], featured: false },
+        { name: '全功能 Pro 月度', price: '¥59.9/30天', planId: 'monthly_pro', features: ['全功能月度全部权益', '默认使用 Pro 深度模型'], featured: true },
+        { name: '单次 / 进阶包', price: '¥4.99 起', planId: 'paper_once', features: ['单次生成 ¥4.99', '5 次进阶包 ¥19.99，含外审 30 天'], featured: false },
       ].map(p =>
         createElement('div', { className: 'about-pricing-card' + (p.featured ? ' about-pricing-card--featured' : '') },
           p.featured ? createElement('span', { className: 'about-pricing-badge' }, '推荐') : null,
           createElement('h3', { className: 'about-pricing-name' }, p.name),
-          createElement('div', { className: 'about-pricing-price' }, p.price),
+          createElement('div', {
+          className: 'about-pricing-price',
+          'data-plan-price': p.planId || '',
+        }, p.price),
           createElement('ul', { className: 'about-pricing-features' },
             ...p.features.map(f => createElement('li', {}, f)),
           ),
@@ -72,7 +77,7 @@ export function AboutPage() {
       ),
     ),
     createElement('p', { className: 'about-pricing-note' },
-      '支持按月 / 按年订阅（年付享 8 折优惠），亦可按量计费。'),
+      '按次或按月计费，以价格页为准。'),
   );
   page.appendChild(pricing);
 
@@ -83,7 +88,7 @@ export function AboutPage() {
     ...[
       { title: 'Flash / Pro 双模型', desc: 'Flash 模型快速应答，秒级响应研究提问；Pro 模型深度推理，逐层剖析复杂论证。一快一深，按需切换。' },
       { title: '学科化定制', desc: '五大学科专属研究范式，依据学科特性定制研究路径、方法选择与写作规范，让方法与内容深度契合。' },
-      { title: '论文美学排版', desc: '内置 CSSCI/SCI 等主流期刊模板，自动格式化参考文献与图表，一键导出符合投稿要求的 Word 文档。' },
+      { title: '论文排版', desc: '内置期刊通用格式模板，自动整理参考文献与图表，导出 Word 供投稿前核对。' },
     ].map(f =>
       createElement('div', { className: 'about-feature-block' },
         createElement('div', { className: 'about-feature-content' },
@@ -95,6 +100,29 @@ export function AboutPage() {
   );
   page.appendChild(features);
 
+  // ── Data & privacy ──
+  // P0-11：原文宣称「本地优先 / 数据不出机器」，与真实数据流不符。
+  // 这里只写可核对的事实，不写承诺。
+  const privacy = createElement('section', { className: 'about-section', id: 'about-privacy' },
+    createElement('h2', { className: 'about-section-title' }, '数据与隐私'),
+    createElement('p', { className: 'about-section-subtitle' }, '你的文稿存在哪里、发给谁、能不能删掉'),
+    createElement('div', { className: 'about-privacy-list' },
+      ...[
+        { k: '存储位置', v: '项目、文档与诊断记录保存在服务端数据库，按账号隔离；同一账号换设备可继续。' },
+        { k: '模型调用', v: '生成与诊断时，相关正文片段会发送给模型服务商用于本次推理；不用于训练，也不转发给第三方。' },
+        { k: '引用核对', v: '只有你自己填写的 DOI 会去 Crossref 查询元数据；自由文本引用不会被猜测匹配。' },
+        { k: '删除', v: '删除文档后，其正文立即从检索范围移除；已生成的导出文件不受影响。' },
+        { k: '本地部署', v: '企业版支持私有化部署，数据不出内网；个人版为云端服务，不自带离线模式。' },
+      ].map(item =>
+        createElement('div', { className: 'about-privacy-row' },
+          createElement('div', { className: 'about-privacy-key' }, item.k),
+          createElement('div', { className: 'about-privacy-value' }, item.v),
+        )
+      ),
+    ),
+  );
+  page.appendChild(privacy);
+
   // ── Footer ──
   const footer = createElement('footer', { className: 'landing-footer' },
     createElement('div', { className: 'landing-footer-content' },
@@ -104,6 +132,15 @@ export function AboutPage() {
     ),
   );
   page.appendChild(footer);
+
+  // 金额以后端目录为准；免费档没有对应商品，保持「¥0」不参与刷新。
+  loadPlanPrices().then((prices) => {
+    page.querySelectorAll('[data-plan-price]').forEach((el) => {
+      const id = el.getAttribute('data-plan-price');
+      const entry = prices[id];
+      if (entry && entry.price) el.textContent = entry.price;
+    });
+  });
 
   return page;
 }

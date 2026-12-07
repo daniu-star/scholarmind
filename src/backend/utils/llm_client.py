@@ -120,6 +120,20 @@ class LLMClient:
             cls._instance = cls()
         return cls._instance
 
+    @staticmethod
+    def _thinking_extra_body(existing: Optional[dict]) -> dict:
+        """按底座能力补齐 extra_body（目前只需关闭 360 网关的思维链）。
+
+        360 智脑的 deepseek 系列默认输出 ``reasoning_content``，而本客户端只读
+        ``delta.content``/``message.content``：不关思考会出现「长时间不吐字」
+        以及短 max_tokens 下 content 为空、finish_reason=length 被判截断。
+        调用方显式传入 thinking 时以调用方为准。
+        """
+        body = dict(existing or {})
+        if getattr(settings, "LLM_DISABLE_THINKING", False) and "thinking" not in body:
+            body["thinking"] = {"type": "disabled"}
+        return body
+
     def _get_client(self) -> AsyncOpenAI:
         """懒加载 AsyncOpenAI 客户端（可指向本地上下文压缩代理）"""
         if self._client is None:
@@ -199,8 +213,9 @@ class LLMClient:
             }
             if response_format is not None:
                 kwargs["response_format"] = response_format
-            if extra_body:
-                kwargs["extra_body"] = dict(extra_body)
+            merged_extra_body = self._thinking_extra_body(extra_body)
+            if merged_extra_body:
+                kwargs["extra_body"] = merged_extra_body
             session_headers = proxy_session_headers(session_key)
             if session_headers:
                 kwargs["extra_headers"] = session_headers
@@ -255,6 +270,9 @@ class LLMClient:
                 "max_tokens": max_tokens,
                 "stream": True,
             }
+            merged_extra_body = self._thinking_extra_body(None)
+            if merged_extra_body:
+                create_kwargs["extra_body"] = merged_extra_body
             session_headers = proxy_session_headers(session_key)
             if session_headers:
                 create_kwargs["extra_headers"] = session_headers
@@ -312,6 +330,9 @@ class LLMClient:
         }
         if response_format is not None:
             kwargs["response_format"] = response_format
+        merged_extra_body = self._thinking_extra_body(None)
+        if merged_extra_body:
+            kwargs["extra_body"] = merged_extra_body
         session_headers = proxy_session_headers(session_key)
         if session_headers:
             kwargs["extra_headers"] = session_headers
@@ -455,6 +476,11 @@ class LLMClient:
                 ],
                 temperature=temperature,
                 max_tokens=max_tokens,
+                **(
+                    {"extra_body": self._thinking_extra_body(None)}
+                    if self._thinking_extra_body(None)
+                    else {}
+                ),
             )
 
         try:

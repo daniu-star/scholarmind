@@ -87,6 +87,16 @@ export function ResearchTypePage({ discipline } = {}) {
 
   page.appendChild(grid);
 
+  // 步骤条第 ④ 步「开始研究」此前没有任何目标页（P1-22）。给出唯一出口：
+  // 不确定选哪个类型时，先做准备度评估，再回来。
+  const fallback = createElement('div', { className: 'step-fallback' },
+    createElement('span', { className: 'step-fallback-text' }, '不确定选哪个？'),
+    createElement('button', { className: 'step-fallback-link', type: 'button' }, '先做准备度评估 →'),
+  );
+  const fallbackBtn = fallback.querySelector('.step-fallback-link');
+  fallbackBtn.addEventListener('click', () => navigateTo('readiness'));
+  page.appendChild(fallback);
+
   // ── 底部工具栏：论文工作台 ──
   const toolbar = createElement('div', { className: 'home-bottom-toolbar' });
   const wbBtn = createElement('div', { className: 'home-toolbar-btn accent-teal' },

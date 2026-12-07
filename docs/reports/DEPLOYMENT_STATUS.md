@@ -394,6 +394,11 @@ Markdown 管道表与 CSV 块，于是数据笺对 docx 论文永远回 `NOTE_NO
 所以「零成本零绑卡」的托管路径目前不存在，要么绑卡（$0 用量）、要么付一台轻量云/香港 VPS，
 要么继续本机常驻。
 
+## 12. （补记，2026-12-04）
+
+编号缺口说明：§11 记录的是 Railway + Vercel 代理的旧拓扑，§13 记录的是 2026-12-03 切换后的
+Vercel Python 函数 + Neon。两次切换之间没有独立的 §12 正文，本节仅作占位，避免读者以为文档缺页。
+
 ## 13. 2026-12-03 方案 B：改用 Vercel Python 函数 + Neon Postgres（已上线）
 
 目标：不再依赖本机常驻进程与 ngrok 隧道，前端、后端、数据库全部托管。
@@ -442,3 +447,23 @@ Markdown 管道表与 CSV 块，于是数据笺对 docx 论文永远回 `NOTE_NO
 - 单次调用 300 s 上限：大论文需要 2–3 次续跑，用户会看到约 5–8 分钟；期间任务显示 `running`。
 - 免费档冷启动 2–5 s；Neon 空闲后首个连接约 1 s。
 - 数据库无自动备份；`send-code` 依赖 SMTP 仍建议配 Resend。
+
+## 13.7 发布链收敛（2026-12-04）
+
+本轮把「本地绿、线上挂」的三类成因收掉，改动与证据详见
+`docs/reports/product-council-2026-12-04/M5-verify.md`：
+
+1. **开放代理已删除**：`api/proxy.js` 会转发除 hop-by-hop 外的全部请求头（含 `Authorization`/
+   `Cookie`），目标路径由未校验的 `__p` 拼接，默认兜底是已停用的 ngrok 域名。它公网可达且
+   前端零调用。删除后 `/api/*` 只经 `vercel.json` 重写到 `/api/py?__p=:path`。
+2. **健康巡检不再吞失败**：`production-health.yml` 三步原本全部 `continue-on-error: true`，
+   其中一步检查的 Railway 域名早已下线。现改为真实断言：前端 200、`/api/v1/readyz` 的
+   `status` 必须为 `ok`、`/api/platform-status` 为 ok。
+3. **readyz 能区分「库能连」与「登录能用」**：新增 `schema`（`users`/`conversations`/
+   `user_quotas` 必须存在）、`auth`（JWT 密钥非占位符、≥32 字符）、`config`（托管环境必须
+   `ENVIRONMENT=production`，否则生产校验被静默跳过）三项。
+4. **旧隧道工具默认拒绝执行**：`scripts/point_backend.py` 会把 `/api/*` 重写回隧道，现已默认
+   `SystemExit`，需 `--force-legacy-tunnel`；`local_watchdog.py` 与
+   `configure-cloudflare-dns.py` 标注 deprecated。
+5. **发布产物可复现**：`npm --prefix src/frontend ci` + `npm run build:frontend` 在本机可产出
+   并通过 `scripts/build-frontend.js` 的三条断言（入口哈希、无原型标记、资源落盘）。

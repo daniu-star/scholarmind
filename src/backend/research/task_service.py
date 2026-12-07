@@ -20,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import settings
 from ..models.orm import Skill
-from . import billing_service, budget, outbox, task_repository
+from . import billing_service, budget, claim_links, evidence_service, outbox, task_repository
 from .contracts import (
     Actor,
     BillingState,
@@ -872,6 +872,18 @@ async def list_findings(db: AsyncSession, actor: Actor, task_id: str) -> List[Fi
                 ),
             )
         )
+    # 对账：诊断项里抽得到 DOI / 作者-年份 时，去项目来源里精确比对。
+    # 对不上不隐藏、不编造——source_gap 交给前端明确显示「引用了但不在项目来源」。
+    sources = await evidence_service.list_sources(db, actor, task.project_id)
+    for finding in findings:
+        link = claim_links.link_finding(
+            {"quote": finding.quote, "problem": finding.problem, "reason": finding.reason},
+            sources,
+        )
+        finding.source_links = link["source_links"]
+        finding.citation_anchors = link["citation_anchors"]
+        finding.unmatched_citations = link["unmatched_citations"]
+        finding.source_gap = link["source_gap"]
     return findings
 
 

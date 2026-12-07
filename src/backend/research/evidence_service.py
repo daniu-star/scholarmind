@@ -90,6 +90,7 @@ _BLOCKED_HOSTNAMES = {
     "instance-data",
 }
 _BLOCKED_SUFFIXES = (".localhost", ".local", ".internal", ".home.arpa")
+_SOURCE_LIST_LIMIT = 200
 _SOURCE_SEARCH_LIMIT = 50
 _MAX_CITATIONS = 50
 
@@ -704,6 +705,28 @@ async def search_sources(
         )
         .order_by(SourceRecord.retrieved_at.desc(), SourceRecord.id.asc())
         .limit(_SOURCE_SEARCH_LIMIT)
+    )
+    return [_source_payload(source) for source in result.scalars().all()]
+
+
+async def list_sources(
+    db: AsyncSession, actor: Actor, project_id: str
+) -> list[dict]:
+    """列出项目内已保存的来源（只读、按保存时间倒序）。
+
+    用途：让「发现 → 采纳 → 已保存」这条链在界面上闭合。此前只有检索与写入，
+    用户看不到自己到底存了什么，也无法判断某条结论有没有来源支撑。
+    """
+
+    project = await require_project(db, actor, project_id)
+    result = await db.execute(
+        select(SourceRecord)
+        .where(
+            SourceRecord.project_id == project.id,
+            SourceRecord.owner_id == actor.user_id,
+        )
+        .order_by(SourceRecord.retrieved_at.desc(), SourceRecord.id.asc())
+        .limit(_SOURCE_LIST_LIMIT)
     )
     return [_source_payload(source) for source in result.scalars().all()]
 

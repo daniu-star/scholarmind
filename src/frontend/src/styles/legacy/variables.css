@@ -1,0 +1,544 @@
+/* ========== CSS VARIABLES — 学术暖暗色主题 (对齐原型 interactive-prototype.html) ========== */
+
+/* ========== Primitive Token 层（原始色板，主题无关） ========== */
+:root {
+  /* 品牌绿原色阶梯 */
+  --green-300: #5FA068;
+  --green-400: #4A8C50;
+  --green-500: #3A7240;
+  --green-600: #2E7D32;
+  --green-700: #1B5E20;
+  --green-800: #117C0D;
+  /* 中性灰阶梯 */
+  --gray-50: #F6F8FA;
+  --gray-100: #E8EEF4;
+  --gray-200: #D0D7DE;
+  --gray-300: #8E98A2;
+  --gray-400: #8B939D;
+  --gray-500: #656D76;
+  --gray-700: #2A3038;
+  --gray-800: #1E242C;
+  --gray-850: #1A1F26;
+  --gray-900: #0F1419;
+  --gray-950: #0D1117;
+  /* 强调色原色 */
+  --purple-400: #9B85C8;
+  --purple-500: #7B6BA8;
+  --purple-600: #6A4C9C;
+  --purple-700: #553D7A;
+  --red-400: #D05A52;
+  --red-500: #C53030;
+  --blue-400: #4A8AD4;
+  --blue-500: #1976D2;
+  --teal-400: #52B8AE;
+  --teal-500: #00897B;
+  /* 功能色 */
+  --amber-warning: #F59E0B;
+  --status-success: #3FB950;
+  --paper-warm: #F5F4ED;
+  --paper-card: #EFEEE5;
+  --paper-hover: #E8E7DE;
+  --yellow-accent: #FAC75E;
+}
+
+/* ========== Semantic Token 层（暗色主题 — 默认） ========== */
+:root {
+  /* 背景层次 — 使用原型 gray 阶梯，暖灰色基调 */
+  --bg-base: #0D1117;
+  --bg-primary: #0F1419;
+  --bg-card: #1A1F26;
+  --bg-card-hover: #1E242C;
+  --bg-input: #0F1419;
+  --bg-elevated: #1E242C;
+  --bg-elevated-hover: #2A3038;
+  --bg-user-bubble: #1E242C;
+  /* 边框 */
+  --border: #2A3038;
+  --border-hover: #3A414A;
+  --border-subtle: #1E242C;
+  /* 品牌色（Task 3.1：深色主题品牌色为琥珀黄 #F59E0B，与浅色主题绿色区分） */
+  --accent-brand: #F59E0B;
+  --accent-brand-hover: #D97706;
+  --accent-brand-dim: rgba(245, 158, 11, 0.12);
+  --accent-brand-glow: rgba(245, 158, 11, 0.20);
+  /* 向后兼容别名 — 现在真正指向琥珀色 */
+  --accent-amber: var(--accent-brand);
+  --accent-amber-hover: var(--accent-brand-hover);
+  --accent-amber-dim: var(--accent-brand-dim);
+  --accent-amber-glow: var(--accent-brand-glow);
+  /* 独立翠绿 — 成功状态（保留，与原型一致） */
+  --accent-green: #3FB950;
+  --accent-green-dim: rgba(63, 185, 80, 0.10);
+  --accent-red: #D05A52;
+  --accent-blue: #4A8AD4;
+  --accent-purple: #9B85C8;
+  --accent-teal: #52B8AE;
+  /* 语义消费层 */
+  --color-brand: var(--accent-brand);
+  --color-brand-hover: var(--accent-brand-hover);
+  --color-success: var(--accent-green);
+  --color-warning: #F59E0B;
+  --color-danger: var(--accent-red);
+  --color-info: var(--accent-blue);
+  /* 辅助强调色 dim 背景 */
+  --accent-blue-dim: rgba(74, 138, 212, 0.10);
+  --accent-purple-dim: rgba(155, 133, 200, 0.10);
+  --accent-red-dim: rgba(208, 90, 82, 0.10);
+  /* 辅助强调色 glow 边框 */
+  --accent-green-glow: rgba(63, 185, 80, 0.35);
+  --accent-red-glow: rgba(208, 90, 82, 0.25);
+  /* 灰色辅助色 */
+  --accent-gray: #8E98A2;
+  --accent-gray-dim: rgba(142, 152, 162, 0.12);
+  /* 渐变 — 使用琥珀色系 */
+  --gradient-accent: linear-gradient(135deg, #F59E0B, #D97706);
+  --accent-blue-gradient: linear-gradient(135deg, #4A8AD4, #1976D2);
+  --accent-green-gradient: linear-gradient(135deg, #3FB950, #238636);
+  --accent-red-gradient: linear-gradient(135deg, #D05A52, #B8443C);
+  --accent-purple-gradient: linear-gradient(135deg, #9B85C8, #7B68AE);
+  --accent-teal-gradient: linear-gradient(135deg, #52B8AE, #3A9B91);
+  /* 文字 — 使用原型 gray 阶梯 */
+  --text-primary: #E8EEF4;
+  --text-secondary: #8E98A2;
+  --text-tertiary: #8B939D;
+  --text-on-accent: #0F1419;
+  /* 交互叠加层 */
+  --hover-overlay: rgba(255, 255, 255, 0.05);
+  --bg-overlay: rgba(15, 20, 28, 0.92);
+  --overlay-bg: rgba(0, 0, 0, 0.65);
+  /* 滚动条 */
+  --scrollbar-thumb: rgba(255, 255, 255, 0.08);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.14);
+  /* toggle / disabled */
+  --toggle-knob: #E8EEF4;
+  --disabled-bg: rgba(142, 152, 162, 0.25);
+  --disabled-text: rgba(142, 152, 162, 0.5);
+  --code-bg: rgba(0, 0, 0, 0.25);
+  --ring-blue: 0 0 0 2px rgba(74, 138, 212, 0.2);
+  /* 内容宽度 */
+  --content-narrow: 680px;
+  --content-normal: 880px;
+  --content-wide: 1100px;
+  /* Toast */
+  --toast-success-bg: #12261E;
+  --toast-success-border: rgba(63,185,80,0.35);
+  --toast-success-text: #3FB950;
+  --toast-error-bg: #261515;
+  --toast-error-border: rgba(248,81,73,0.35);
+  --toast-error-text: #F85149;
+  --toast-info-bg: #121E2A;
+  --toast-info-border: rgba(88,166,255,0.35);
+  --toast-info-text: #58A6FF;
+  --toast-warning-bg: #261F10;
+  --toast-warning-border: rgba(210, 153, 34, 0.35);
+  --toast-warning-text: #D29922;
+  /* 字体 */
+  --font-serif: 'Source Serif 4', 'Noto Serif SC', Georgia, serif;
+  --font-sans: 'Inter', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', 'SF Mono', 'Consolas', 'Monaco', monospace;
+  /* 字号阶梯 */
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.9375rem;
+  --text-md: 1.0625rem;
+  --text-lg: 1.25rem;
+  /* 标题阶梯 */
+  --text-h4: 1.125rem;
+  --text-h3: 1.375rem;
+  --text-h2: 1.75rem;
+  --text-h1: 2.25rem;
+  --text-display: 3rem;
+  /* 字间距 */
+  --tracking-tight: -0.015em;
+  --tracking-normal: 0;
+  --tracking-wide: 0.02em;
+  /* 行高 — 中文优化 */
+  --line-height-tight: 1.25;
+  --line-height-normal: 1.65;
+  --line-height-loose: 1.8;
+  --leading-tight: 1.2;
+  --leading-normal: 1.6;
+  --leading-relaxed: 1.8;
+  /* 字重 */
+  --weight-normal: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+  /* 图标尺寸 */
+  --icon-sm: 32px;
+  --icon-md: 48px;
+  --icon-lg: 56px;
+  --icon-xl: 64px;
+  /* 卡片层级 */
+  --card-primary-bg: var(--bg-elevated);
+  --card-primary-shadow: 0 1px 3px rgba(0,0,0,0.3), 0 4px 12px rgba(0,0,0,0.2);
+  --card-primary-border: rgba(255,255,255,0.07);
+  --card-secondary-bg: var(--bg-card);
+  --card-secondary-shadow: 0 1px 2px rgba(0,0,0,0.25);
+  --card-secondary-border: rgba(255,255,255,0.05);
+  --card-tertiary-bg: transparent;
+  --card-tertiary-shadow: none;
+  --card-tertiary-border: rgba(255,255,255,0.03);
+  /* 圆角系统 — 更柔和 */
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-full: 9999px;
+  /* 导航栏 — 玻璃效果 */
+  --nav-bg: rgba(11, 15, 20, 0.82);
+  /* 间距系统 — 严格 8pt 栅格 */
+  --space-2xs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+  --space-2xl: 48px;
+  --space-3xl: 64px;
+  --grid-gutter: 24px;
+  --grid-col-count: 12;
+  --grid-col-width: 1fr;
+  /* 阴影 — 纯色深阴影，无 inset（更自然的光影） */
+  --shadow-xs: 0 1px 2px rgba(0,0,0,0.3);
+  --shadow-sm: 0 1px 3px rgba(0,0,0,0.35), 0 2px 8px rgba(0,0,0,0.15);
+  --shadow-md: 0 2px 8px rgba(0,0,0,0.4), 0 4px 16px rgba(0,0,0,0.25);
+  --shadow-lg: 0 4px 16px rgba(0,0,0,0.5), 0 8px 32px rgba(0,0,0,0.3);
+  --shadow-xl: 0 8px 32px rgba(0,0,0,0.55), 0 16px 48px rgba(0,0,0,0.2);
+  /* 过渡 */
+  --transition-fast: 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-normal: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-slow: 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+  /* Z-index */
+  --z-sidebar: 100;
+  --z-overlay: 500;
+  --z-modal: 1000;
+  --z-toast: 2000;
+  --z-skip-link: 3000;
+  /* 响应式断点 */
+  --bp-sm: 640px;
+  --bp-md: 768px;
+  --bp-lg: 1024px;
+  --bp-xl: 1200px;
+}
+
+/* ========== 主题重构 v2 — 纸本（默认）/ 墨纸（夜间） ==========
+   依据：plan.md §3（纸本设计系统）+ docs/reports/uiux-audit-2026-12-04/r3/visual.md
+   纸 4 档（明度阶梯）：paper-0 桌 / paper-1 旧纸 / paper-2 页 / paper-3 白纸
+   墨 3 档：ink-0 标题 / ink-1 正文 / ink-2 注脚（ink-2 仅可用于 paper-3）
+   强调 4 色：朱砂（唯一主强调）/ 赭金（填充）/ 靛（链接）/ 苔（成功）
+   红线：禁止玻璃模糊、禁止多重外阴影、禁止点阵渐变、圆角只 4/6/10、中文禁负字距
+*/
+
+:root {
+  /* 字体栈：补中文字族（此前只有拉丁，中文落到系统默认） */
+  --font-serif: 'Source Serif 4', 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'STSong', Georgia, serif;
+  --font-sans: 'Inter', 'Noto Sans SC', 'Source Han Sans SC', 'PingFang SC', 'Microsoft YaHei', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', 'SF Mono', 'Consolas', 'Monaco', monospace;
+
+  /* 字阶：6 档，行高按 8 的倍数；中文正文 16px 起、最小 14px */
+  --text-xs: 14px;
+  --text-sm: 14px;
+  --text-base: 16px;
+  --text-md: 18px;
+  --text-lg: 20px;
+  --text-h4: 18px;
+  --text-h3: 22px;
+  --text-h2: 24px;
+  --text-h1: 34px;
+  --text-display: 44px;
+  --tracking-tight: 0;
+  --tracking-normal: 0;
+  --tracking-wide: 0.02em;
+  --line-height-tight: 1.30;
+  --line-height-normal: 1.60;
+  --line-height-loose: 1.80;
+  --leading-tight: 1.30;
+  --leading-normal: 1.60;
+  --leading-relaxed: 1.80;
+
+  /* 圆角：只 4 / 6 / 10 */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 10px;
+  --radius-xl: 10px;
+
+  /* 渐变退场：纸本材质靠纸纹与界线，不靠色带 */
+  /* 渐变退场：改为同色双停靠渐变，保留 background-image 槽位但无光带 */
+  --gradient-accent: linear-gradient(180deg, #8A3226, #8A3226);
+  --accent-blue-gradient: linear-gradient(180deg, #3D5A61, #3D5A61);
+  --accent-green-gradient: linear-gradient(180deg, #3F5B4C, #3F5B4C);
+  --accent-red-gradient: linear-gradient(180deg, #8A3226, #8A3226);
+  --accent-purple-gradient: linear-gradient(180deg, #5F4E6B, #5F4E6B);
+  --accent-teal-gradient: linear-gradient(180deg, #3D5A61, #3D5A61);
+
+  /* 动效四档 */
+  --transition-fast: 120ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-normal: 260ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  --transition-slow: 620ms cubic-bezier(0.22, 0.61, 0.36, 1);
+
+  /* 纸纹（一层 CSS 纤维 + 一层噪点，见 base.css） */
+  --texture-hairline: rgba(20, 17, 12, 0.045);
+  --texture-noise: rgba(20, 17, 12, 0.022);
+}
+
+:root,
+[data-theme="paper"] {
+  --accent-red-dim: rgba(158, 59, 46, 0.08);
+  --accent-red-glow: rgba(158, 59, 46, 0.24);
+  /* 纸与墨 */
+  --paper-0: #85784F;
+  --paper-1: #B3A26B;
+  --paper-2: #DCCB98;
+  --paper-3: #FDF9EE;
+  --ink-0: #241E15;
+  --ink-1: #4C4335;
+  --ink-2: #57492F;
+  --cinnabar: #9E3B2E;
+  --cinnabar-text: #8A3226;
+  --cinnabar-text: #8A3226;
+  --gold: #A67C38;
+  --gold-text: #6E4D1A;
+  --gold-text: #6E4D1A;
+  --dai: #3D5A61;
+  --jade: #54705F;
+  --jade-text: #3F5B4C;
+  --jade-text: #37523F;
+  --rule: #C0AE86;
+  --rule-strong: #8B7B55;
+
+  /* 背景层次：桌 → 页 → 白纸 */
+  --bg-base: var(--paper-2);
+  --bg-desk: var(--paper-0);
+  --bg-primary: var(--paper-2);
+  --bg-card: var(--paper-3);
+  --bg-card-hover: #F6F1E2;
+  --bg-input: #FBF7EA;
+  --bg-elevated: var(--paper-3);
+  --bg-elevated-hover: #F6F1E2;
+  --bg-user-bubble: #EEE5CE;
+  --nav-bg: var(--paper-2);
+  --chat-bubble-ai: var(--paper-3);
+
+  /* 边框：只允许界线色 */
+  --border: var(--rule);
+  --border-hover: var(--rule-strong);
+  --border-subtle: #D9CBA6;
+  --card-primary-border: var(--rule);
+  --card-secondary-border: #D9CBA6;
+  --card-tertiary-border: #D9CBA6;
+  --card-primary-bg: var(--paper-3);
+  --card-secondary-bg: var(--paper-2);
+  --card-tertiary-bg: #EEE5CE;
+
+  /* 文字 */
+  --text-primary: var(--ink-0);
+  --text-secondary: var(--ink-1);
+  --text-tertiary: var(--ink-2);
+  --text-on-accent: var(--paper-3);
+
+  /* 强调：朱砂唯一主强调，赭金只做填充，靛做链接 */
+  --accent-brand: var(--cinnabar-text);
+  --accent-brand-hover: #8A3226;
+  --accent-brand-dim: rgba(158, 59, 46, 0.10);
+  --accent-brand-glow: rgba(158, 59, 46, 0.16);
+  --color-brand: var(--cinnabar-text);
+  --color-brand-hover: #8A3226;
+  --accent-amber: var(--gold-text);
+  --accent-amber-hover: #8F6A2E;
+  --accent-amber-dim: rgba(166, 124, 56, 0.12);
+  --accent-amber-glow: rgba(166, 124, 56, 0.16);
+  --accent-green: var(--jade-text);
+  --accent-green-dim: rgba(84, 112, 95, 0.12);
+  --accent-green-glow: rgba(84, 112, 95, 0.16);
+  --accent-blue: var(--dai);
+  --accent-blue-dim: rgba(61, 90, 97, 0.12);
+  --accent-red: var(--cinnabar);
+  --accent-red-dim: rgba(158, 59, 46, 0.10);
+  --accent-red-glow: rgba(158, 59, 46, 0.16);
+  --accent-purple: #5F4E6B;
+  --accent-purple-dim: rgba(107, 90, 120, 0.12);
+  --accent-teal: var(--dai);
+  --accent-gray: var(--ink-2);
+  --accent-gray-dim: rgba(122, 108, 81, 0.12);
+
+  /* 状态色 */
+  --color-success: #37523F;
+  --color-warning: #6E4D1A;
+  --color-danger: var(--cinnabar);
+  --color-info: var(--dai);
+  --ring-blue: rgba(61, 90, 97, 0.35);
+  --focus-ring: var(--cinnabar);
+
+  /* 代码与浮层 */
+  --code-bg: #EFE6CF;
+  --disabled-bg: #DDD3B8;
+  --disabled-text: #8A7E67;
+  --hover-overlay: rgba(36, 30, 21, 0.06);
+  --bg-overlay: rgba(36, 30, 21, 0.42);
+  --overlay-bg: rgba(36, 30, 21, 0.42);
+  --scrollbar-thumb: var(--paper-1);
+  --scrollbar-thumb-hover: var(--rule-strong);
+  --toggle-knob: var(--paper-3);
+
+  /* Toast：白纸底 + 界线，不用发光 */
+  --toast-success-bg: var(--paper-3);
+  --toast-success-border: rgba(84, 112, 95, 0.45);
+  --toast-success-text: #3F5B4C;
+  --toast-error-bg: var(--paper-3);
+  --toast-error-border: rgba(158, 59, 46, 0.45);
+  --toast-error-text: var(--cinnabar);
+  --toast-info-bg: var(--paper-3);
+  --toast-info-border: rgba(61, 90, 97, 0.45);
+  --toast-info-text: var(--dai);
+  --toast-warning-bg: var(--paper-3);
+  --toast-warning-border: rgba(154, 107, 36, 0.45);
+  --toast-warning-text: #8A5F1F;
+
+  /* 阴影：两档，均含 1px 内高光 + 小半径外阴影，禁纯黑 */
+  --shadow-xs: inset 0 1px 0 rgba(255, 255, 255, 0.50);
+  --shadow-sm: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 2px 6px -2px rgba(72, 52, 28, 0.18);
+  --shadow-md: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 2px 6px -2px rgba(72, 52, 28, 0.18);
+  --shadow-lg: inset 0 1px 0 rgba(255, 255, 255, 0.62), 0 8px 24px -12px rgba(62, 44, 24, 0.35);
+  --shadow-xl: inset 0 1px 0 rgba(255, 255, 255, 0.62), 0 8px 24px -12px rgba(62, 44, 24, 0.35);
+  --card-primary-shadow: var(--shadow-sm);
+  --card-secondary-shadow: var(--shadow-xs);
+  --card-tertiary-shadow: none;
+}
+
+/* 墨纸 · 夜间（按心境切换，不是按页面） */
+[data-theme="ink"] {
+  --accent-red-dim: rgba(228, 128, 106, 0.14);
+  --accent-red-glow: rgba(228, 128, 106, 0.30);
+  /* 墨纸：渐变槽位同样保留、同色双停靠 */
+  --gradient-accent: linear-gradient(180deg, #E4806A, #E4806A);
+  --accent-blue-gradient: linear-gradient(180deg, #8FB6BE, #8FB6BE);
+  --accent-green-gradient: linear-gradient(180deg, #8FAF98, #8FAF98);
+  --accent-red-gradient: linear-gradient(180deg, #E4806A, #E4806A);
+  --accent-purple-gradient: linear-gradient(180deg, #B4A2C4, #B4A2C4);
+  --accent-teal-gradient: linear-gradient(180deg, #8FB6BE, #8FB6BE);
+
+  --paper-0: #0E0C09;
+  --paper-1: #14110C;
+  --paper-2: #1D1811;
+  --paper-3: #241E15;
+  --ink-0: #E9DFC9;
+  --ink-1: #C9BC9F;
+  --ink-2: #A79A7F;
+  --cinnabar: #E4806A;
+  --cinnabar-text: #E4806A;
+  --cinnabar-text: #E4806A;
+  --gold: #E8A33D;
+  --gold-text: #E8A33D;
+  --gold-text: #E8A33D;
+  --dai: #8FB6BE;
+  --jade: #8FAF98;
+  --jade-text: #8FAF98;
+  --jade-text: #8FAF98;
+  --rule: #4A4032;
+  --rule-strong: #6B5F4A;
+
+  --bg-base: var(--paper-2);
+  --bg-desk: var(--paper-0);
+  --bg-primary: var(--paper-2);
+  --bg-card: var(--paper-3);
+  --bg-card-hover: #2C2418;
+  --bg-input: #241E15;
+  --bg-elevated: #2C2418;
+  --bg-elevated-hover: #382E20;
+  --bg-user-bubble: #2C2418;
+  --nav-bg: var(--paper-2);
+  --chat-bubble-ai: var(--paper-3);
+
+  --border: var(--rule);
+  --border-hover: var(--rule-strong);
+  --border-subtle: #332B1F;
+  --card-primary-border: var(--rule);
+  --card-secondary-border: #332B1F;
+  --card-tertiary-border: #332B1F;
+  --card-primary-bg: var(--paper-3);
+  --card-secondary-bg: var(--paper-2);
+  --card-tertiary-bg: #2C2418;
+
+  --text-primary: var(--ink-0);
+  --text-secondary: var(--ink-1);
+  --text-tertiary: var(--ink-2);
+  --text-on-accent: #1D1811;
+
+  --accent-brand: var(--cinnabar-text);
+  --accent-brand-hover: #F09B86;
+  --accent-brand-dim: rgba(228, 128, 106, 0.14);
+  --accent-brand-glow: rgba(228, 128, 106, 0.20);
+  --color-brand: var(--cinnabar-text);
+  --color-brand-hover: #F09B86;
+  --accent-amber: var(--gold-text);
+  --accent-amber-hover: #F2B65E;
+  --accent-amber-dim: rgba(232, 163, 61, 0.14);
+  --accent-amber-glow: rgba(232, 163, 61, 0.20);
+  --accent-green: var(--jade-text);
+  --accent-green-dim: rgba(143, 175, 152, 0.14);
+  --accent-green-glow: rgba(143, 175, 152, 0.20);
+  --accent-blue: var(--dai);
+  --accent-blue-dim: rgba(143, 182, 190, 0.14);
+  --accent-red: var(--cinnabar);
+  --accent-red-dim: rgba(228, 128, 106, 0.14);
+  --accent-red-glow: rgba(228, 128, 106, 0.20);
+  --accent-purple: #B4A2C4;
+  --accent-purple-dim: rgba(180, 162, 196, 0.14);
+  --accent-teal: var(--dai);
+  --accent-gray: var(--ink-2);
+  --accent-gray-dim: rgba(155, 142, 116, 0.14);
+
+  --color-success: #8FAF98;
+  --color-warning: var(--gold);
+  --color-danger: var(--cinnabar);
+  --color-info: var(--dai);
+  --ring-blue: rgba(143, 182, 190, 0.35);
+  --focus-ring: var(--cinnabar);
+
+  --code-bg: #1A150E;
+  --disabled-bg: #2C2418;
+  --disabled-text: #6E6350;
+  --hover-overlay: rgba(233, 223, 201, 0.05);
+  --bg-overlay: rgba(8, 7, 5, 0.66);
+  --overlay-bg: rgba(8, 7, 5, 0.66);
+  --scrollbar-thumb: #3E3527;
+  --scrollbar-thumb-hover: var(--rule-strong);
+  --toggle-knob: var(--ink-0);
+
+  --toast-success-bg: #2C2418;
+  --toast-success-border: rgba(143, 175, 152, 0.45);
+  --toast-success-text: var(--jade);
+  --toast-error-bg: #2C2418;
+  --toast-error-border: rgba(228, 128, 106, 0.45);
+  --toast-error-text: var(--cinnabar);
+  --toast-info-bg: #2C2418;
+  --toast-info-border: rgba(143, 182, 190, 0.45);
+  --toast-info-text: var(--dai);
+  --toast-warning-bg: #2C2418;
+  --toast-warning-border: rgba(232, 163, 61, 0.45);
+  --toast-warning-text: var(--gold);
+
+  --shadow-xs: inset 0 1px 0 rgba(255, 241, 220, 0.06);
+  --shadow-sm: inset 0 1px 0 rgba(255, 241, 220, 0.07), 0 2px 8px -2px rgba(0, 0, 0, 0.55);
+  --shadow-md: inset 0 1px 0 rgba(255, 241, 220, 0.07), 0 2px 8px -2px rgba(0, 0, 0, 0.55);
+  --shadow-lg: inset 0 1px 0 rgba(255, 241, 220, 0.08), 0 10px 28px -14px rgba(0, 0, 0, 0.7);
+  --shadow-xl: inset 0 1px 0 rgba(255, 241, 220, 0.08), 0 10px 28px -14px rgba(0, 0, 0, 0.7);
+  --card-primary-shadow: var(--shadow-sm);
+  --card-secondary-shadow: var(--shadow-xs);
+  --card-tertiary-shadow: none;
+}
+
+/* M2：顶栏在纸底上必须可读（此前文字用 --text-on-accent，落在纸面等于隐形） */
+.top-nav .nav-brand,
+.top-nav .brand-name,
+.top-nav .nav-brand-name {
+  color: var(--text-primary);
+}
+.top-nav .nav-link,
+.top-nav .nav-item,
+.top-nav .nav-action {
+  color: var(--text-secondary);
+}

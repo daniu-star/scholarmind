@@ -12,6 +12,7 @@ from starlette.exceptions import HTTPException
 
 from ..core.exceptions import AppException
 from ..core.logging_config import get_logger
+from ..core.redaction import GENERIC_INTERNAL_MESSAGE, is_production
 from ..models.error_codes import ErrorCode
 
 logger = get_logger(__name__)
@@ -40,12 +41,39 @@ def error_response(
 
 
 def _cors_headers(request: Request) -> dict:
-    """为错误响应生成 CORS 头，确保浏览器不因跨域阻止错误信息。"""
+    """为错误响应生成 CORS 头。
+
+    P0-07 修复（M6 补完）：原实现对任意 Origin 回显
+    `Access-Control-Allow-Origin: <origin>` + `Allow-Credentials: true`，
+    等于把错误响应也做成了「任何站点都能带 cookie 读取」的跨域端点。
+    正常响应走 CORSMiddleware 的白名单，但错误响应由本模块直接构造 JSONResponse，
+    绕过了中间件的判定，所以必须在这里复用同一份策略。
+    """
     origin = request.headers.get("origin", "")
-    if origin:
-        return {"Access-Control-Allow-Origin": origin,
-                "Access-Control-Allow-Credentials": "true"}
-    return {"Access-Control-Allow-Origin": "*"}
+    if not origin:
+        # 非浏览器请求（curl / 服务端调用）不需要 CORS 头，回到旧行为以免影响健康检查脚本
+        return {"Access-Control-Allow-Origin": "*"}
+
+    from ..config import settings as _settings
+    try:
+        allowed = list(_settings.get_cors_origins())
+        allow_credentials = bool(_settings.get_cors_allow_credentials())
+    except Exception:  # 配置读取失败时按最严格处理：不回显 Origin
+        return {}
+
+    if "*" in allowed:
+        # 全放通仅可能出现在开发环境（生产由 validate_production 拦截），与中间件保持一致：
+        # 通配符 + credentials 浏览器会直接拒绝，故此时不声明 credentials。
+        return {"Access-Control-Allow-Origin": "*"}
+
+    if origin in allowed:
+        headers = {"Access-Control-Allow-Origin": origin, "Vary": "Origin"}
+        if allow_credentials:
+            headers["Access-Control-Allow-Credentials"] = "true"
+        return headers
+
+    # 不在白名单：不返回任何 CORS 头，浏览器端会阻止读取（错误信息仍写日志）
+    return {}
 
 
 def register_error_handlers(app: FastAPI) -> None:
@@ -117,6 +145,11 @@ def register_error_handlers(app: FastAPI) -> None:
                 if key not in {"code", "message"}
             } or None
 
+        if exc.status_code >= 500 and is_production():
+            # 生产环境：5xx 的 detail 可能含异常文本、文件路径或 SQL；只保留通用文案。
+            message = GENERIC_INTERNAL_MESSAGE
+            details = None
+
         return JSONResponse(
             status_code=exc.status_code,
             content=error_response(
@@ -145,16 +178,17 @@ def register_error_handlers(app: FastAPI) -> None:
         logger.exception(
             f"Unhandled exception: {exc} request_id={request_id}"
         )
-        is_dev = True
+        is_dev = not is_production()
+        # 生产环境连异常类型都不给：类型名本身会泄露实现栈（如 IntegrityError）。
         details = {
             "type": type(exc).__name__,
             "message": str(exc),
-        } if is_dev else {"type": type(exc).__name__}
+        } if is_dev else None
         return JSONResponse(
             status_code=500,
             content=error_response(
                 code=ErrorCode.INTERNAL_ERROR,
-                message=f"服务器内部错误: {exc}" if is_dev else "服务器内部错误，请稍后重试",
+                message=GENERIC_INTERNAL_MESSAGE if not is_dev else f"服务器内部错误: {exc}",
                 status_code=500,
                 details=details,
                 request_id=request_id,

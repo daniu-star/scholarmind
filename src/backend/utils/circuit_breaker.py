@@ -132,6 +132,25 @@ class CircuitBreaker:
         self._transition_state()
         return self._state != CircuitState.OPEN
 
+    def snapshot(self) -> dict:
+        """把当前状态整理成可对外展示的字典（不含任何异常文本）。
+
+        用于 ``/api/v1/health`` 与能力面板：用户需要知道「现在是被熔断了、
+        还要等多久」，而不是一句笼统的「模型不可用」。
+        """
+        self._transition_state()
+        remaining = 0
+        if self._state is CircuitState.OPEN:
+            elapsed = time.time() - self._last_failure_time
+            remaining = max(0, int(round(self.recovery_timeout - elapsed)))
+        return {
+            "name": self.name,
+            "state": self._state.value,
+            "failure_count": self._failure_count,
+            "failure_threshold": self.failure_threshold,
+            "retry_after_seconds": remaining,
+        }
+
     async def __aenter__(self):
         if not self.allow_request():
             raise CircuitBreakerOpenError(self.name)

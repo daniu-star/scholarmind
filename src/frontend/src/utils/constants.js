@@ -12,6 +12,17 @@ export const AGENTS = {
 };
 
 export const AGENT_META = {
+  asset_collector: {
+    name: '素材收集师',
+    color: 'dai',
+    role: '视觉素材采集与归档：从种子画廊、你上传的文件里挑出可用的图、纹样、视频，标注来源与许可',
+    suggestions: [
+      { icon: 'library', title: '找一张纹理', desc: '给我三张可以做章节封面的纸纹，横向' },
+      { icon: 'chart', title: '配一张图表底图', desc: '第三章要一张折线图底图，暖色，不要网格' },
+      { icon: 'pen', title: '整理已采纳素材', desc: '把这次对话里采纳过的素材列出来，标注许可' },
+    ],
+    placeholder: '描述你要的视觉素材，例如「暖色纸张纹理，横向」',
+  },
   researcher: {
     name: '研究员',
     color: 'amber',

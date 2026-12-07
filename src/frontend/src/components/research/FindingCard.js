@@ -24,6 +24,16 @@ function locatorLines(locator) {
     .map(([key, value]) => `${key}: ${typeof value === 'object' ? JSON.stringify(value) : value}`);
 }
 
+const MATERIAL_LABELS = {
+  full_text: '全文',
+  abstract: '摘要',
+  metadata: '仅元数据',
+};
+
+function materialLabel(level) {
+  return MATERIAL_LABELS[level] || '仅元数据';
+}
+
 export function FindingCard({
   finding,
   index = 0,
@@ -109,15 +119,80 @@ export function FindingCard({
     body.appendChild(recommendation);
   }
 
+  // MARKER_SOURCE_LINKS：把「文献引用」对到项目里已保存的来源。
+  if (Array.isArray(finding.source_links) && finding.source_links.length) {
+    const links = createElement('div', { className: 'rw-finding-section' });
+    links.appendChild(
+      createElement('h4', { className: 'rw-finding-title' }, `项目来源（${finding.source_links.length}）`)
+    );
+    const list = createElement('div', { className: 'rw-src-links' });
+    finding.source_links.forEach((link) => {
+      const row = createElement('div', { className: 'rw-src-link' });
+      const main = createElement('div', { className: 'rw-src-link-main' });
+      main.appendChild(
+        createElement('span', { className: 'rw-src-link-title' }, link.title || '（无标题）')
+      );
+      const meta = [link.authors, link.year ? String(link.year) : '', link.doi || ''].filter(Boolean);
+      if (meta.length) {
+        main.appendChild(createElement('span', { className: 'rw-src-link-meta' }, meta.join(' · ')));
+      }
+      row.appendChild(main);
+      const tags = createElement('div', { className: 'rw-src-link-tags' });
+      tags.appendChild(pill(materialLabel(link.material_level), link.material_level === 'full_text' ? 'green' : 'gray'));
+      if (link.match === 'doi') tags.appendChild(pill('DOI 对上', 'green'));
+      row.appendChild(tags);
+      list.appendChild(row);
+    });
+    links.appendChild(list);
+    body.appendChild(links);
+  } else if (finding.source_gap) {
+    const gap = createElement('div', { className: 'rw-finding-section' });
+    const box = createElement('div', { className: 'rw-src-gap' });
+    box.appendChild(createElement('span', { className: 'rw-src-gap-title' }, '引用的文献不在项目来源里'));
+    const misses = Array.isArray(finding.unmatched_citations) ? finding.unmatched_citations : [];
+    if (misses.length) {
+      const texts = misses.slice(0, 4).map((item) => {
+        if (item && item.kind === 'doi') return `DOI ${item.value || ''}`.trim();
+        const author = item && item.value ? item.value : '未识别作者';
+        const year = item && item.year ? ` ${item.year}` : '';
+        return `${author}${year}`;
+      });
+      box.appendChild(createElement('span', { className: 'rw-src-gap-list' }, texts.join('、')));
+    }
+    gap.appendChild(box);
+    body.appendChild(gap);
+  }
+
   if (Array.isArray(finding.evidence_refs) && finding.evidence_refs.length) {
     const evidence = createElement('div', { className: 'rw-finding-section' });
     evidence.appendChild(createElement('h4', { className: 'rw-finding-title' }, `依据（${finding.evidence_refs.length}）`));
     const chips = createElement('div', { className: 'rw-chips' });
+    // P1-03：短 ID 本身读不出内容，也不能点。改为可展开：点一下展开完整引用文本。
+    const full = createElement('div', { className: 'rw-ref-full', hidden: 'hidden' });
     finding.evidence_refs.forEach((ref) => {
       const text = typeof ref === 'string' ? ref : JSON.stringify(ref);
-      chips.appendChild(pill(shortId(text, 40), 'gray'));
+      const chip = createElement('button', {
+        className: 'rw-ref-pill',
+        type: 'button',
+        title: text,
+        'aria-expanded': 'false',
+      }, shortId(text, 40));
+      chip.addEventListener('click', () => {
+        const row = createElement('div', { className: 'rw-ref-row' },
+          createElement('span', { className: 'rw-ref-quote' }, text),
+        );
+        const opened = chip.getAttribute('aria-expanded') === 'true';
+        chip.setAttribute('aria-expanded', opened ? 'false' : 'true');
+        chip.classList.toggle('is-open', !opened);
+        if (opened) { row.remove(); return; }
+        full.hidden = false;
+        full.appendChild(row);
+      });
+      chips.appendChild(chip);
     });
+    full.hidden = true;
     evidence.appendChild(chips);
+    evidence.appendChild(full);
     body.appendChild(evidence);
   }
 

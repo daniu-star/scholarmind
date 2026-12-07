@@ -7,7 +7,7 @@
 // 诗句均为公有领域古文，落款注明出处，避免“伪古风”拼贴。
 import { createElement } from '../../utils/dom.js';
 
-/** 与研究域八步一一对应（顺序即 stepper 顺序）。 */
+/** 与研究流程一一对应（顺序即 stepper 顺序；来源步复用上一句）。 */
 export const STAGE_POEMS = [
   {
     key: 'project',

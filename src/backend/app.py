@@ -21,6 +21,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.backend.config import settings  # noqa: E402
+from src.backend.core import readiness  # noqa: E402
 
 
 def create_app() -> FastAPI:
@@ -209,6 +210,12 @@ def create_app() -> FastAPI:
     @app.get("/api/v1/health")
     @app.get("/api/v1/healthz")  # liveness: 仅检查进程存活
     async def health_check(request: Request):
+        # P0-12：把熔断器状态透出来。用户看到的「模型不可用」有三种完全不同的
+        # 处境——凭证失效（重试无用）、熔断冷却中（等 retry_after 秒）、
+        # 刚失败一次但仍可试——不给这个字段，前端只能笼统说「稍后重试」。
+        from src.backend.research.model_failures import breaker_snapshot
+
+        model_breaker = breaker_snapshot("deepseek")
         return {
             "status": "ok",
             "service": "ScholarMind API",
@@ -217,6 +224,11 @@ def create_app() -> FastAPI:
             "llm_reachable": getattr(request.app.state, "llm_reachable", False),
             "llm_failure_reason": getattr(request.app.state, "llm_failure_reason", None),
             "deepseek_key_configured": bool(settings.DEEPSEEK_API_KEY),
+            # LLM 底座可切换（deepseek 官方 / zhinao 360 网关），便于线上排障时确认打到了哪个网关
+            "llm_provider": settings.LLM_PROVIDER,
+            "llm_base_url": settings.DEEPSEEK_BASE_URL,
+            "llm_model_flash": settings.DEEPSEEK_MODEL_FLASH,
+            "model_circuit": model_breaker,
         }
 
     @app.get("/", include_in_schema=False)
@@ -245,8 +257,24 @@ def create_app() -> FastAPI:
                 db_ok = True
             except Exception:
                 pass
+
+        # P0-08 修复：readiness 不能只证明「数据库能连」，还要证明
+        # 「登录与对话依赖的表、密钥、生产配置都在」。四项均可判定。
+        auth_ok, auth_detail = readiness.check_auth()
+        config_ok, config_detail = readiness.check_deployment_config()
+        schema_ok, schema_detail = await readiness.check_schema(engine)
+        checks = [
+            {"name": "database", "ok": db_ok, "detail": "ok" if db_ok else "无法执行 SELECT 1"},
+            {"name": "schema", "ok": schema_ok, "detail": schema_detail},
+            {"name": "auth", "ok": auth_ok, "detail": auth_detail},
+            {"name": "config", "ok": config_ok, "detail": config_detail},
+        ]
+        status, failed_checks = readiness.summarize(checks)
+        readiness.log_if_degraded(status, failed_checks)
         return {
-            "status": "ok" if db_ok else "degraded",
+            "status": status,
+            "failed_checks": failed_checks,
+            "checks": checks,
             "service": "ScholarMind API",
             "version": settings.VERSION,
             "environment": settings.ENVIRONMENT,
@@ -260,10 +288,14 @@ def create_app() -> FastAPI:
     # ── 路由注册 ──────────────────────────────────────────────
     # P2-T2 死路由清理时误删了 upload 路由，但前端仍在调用 /api/v1/upload，
     # 导致 404 被前端统一报为"后端未启动"。现已恢复（routers/upload.py）。
-    from src.backend.routers import knowledge, agent, ws, paper_pipeline, paper_review, code_execution, auth, payment, export, writing, upload, skills, browser_agent
+    # FR-12：skills / browser_agent 路由已下线（前端恒传 skill_ids=[]，浏览器代理首期不开放）。
+    # 此处不再 import，否则干净 clone 下 create_app() 会抛 ImportError。
+    from src.backend.routers import agent, ws, paper_pipeline, paper_review, code_execution, auth, payment, export, writing, upload
     from src.backend.core.metrics import get_metrics, set_app_info
 
-    app.include_router(knowledge.router, prefix="/api/v1")
+    # P1-28（2026-12-05）：`knowledge` 路由已删除。它绕过了研究域的
+    # ownership/证据模型，且前端 0 调用；多源检索能力改由
+    # `POST /api/v1/research/projects/{id}/sources/discover` 暴露。
     app.include_router(agent.router, prefix="/api/v1")
     app.include_router(ws.router, prefix="/api/v1")
     app.include_router(paper_pipeline.router, prefix="/api/v1")
@@ -283,8 +315,6 @@ def create_app() -> FastAPI:
     app.include_router(export.router, prefix="/api/v1")
     app.include_router(writing.router, prefix="/api/v1")
     app.include_router(upload.router, prefix="/api/v1")
-    app.include_router(skills.router, prefix="/api/v1")
-    app.include_router(browser_agent.router, prefix="/api/v1")
 
     # ── 研究模块（PRD v1.0 R0）────────────────────────────────
     # 统一任务入口 /api/v1/research/*，能力状态、归属隔离与错误结构都由该路由负责。

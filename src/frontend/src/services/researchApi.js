@@ -281,6 +281,24 @@ export function searchSources(projectId, query, params = {}) {
   );
 }
 
+export function discoverSources(projectId, payload) {
+  return api.post(
+    `${RESEARCH}/projects/${encodeURIComponent(projectId)}/sources/discover`,
+    payload
+  );
+}
+
+export function listSources(projectId) {
+  return api.get(`${RESEARCH}/projects/${encodeURIComponent(projectId)}/sources`);
+}
+
+export function createSource(projectId, payload) {
+  return api.post(
+    `${RESEARCH}/projects/${encodeURIComponent(projectId)}/sources`,
+    payload
+  );
+}
+
 // ── 任务 ──────────────────────────────────────────────────────
 export function createTask(payload, idempotencyKey) {
   return api.post(`${RESEARCH}/tasks`, payload, {

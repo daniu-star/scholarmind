@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..services.agent_service import VALID_AGENTS
 from ..core.exceptions import AppException, AgentNotFoundError, AgentChatFailedError, ValidationError, NotFoundError
+from ..core.redaction import internal_error_message
 from ..services.interfaces import IAgentService
 from ..models.schemas.agent import (
     ChatRequest,
@@ -186,7 +187,7 @@ async def stream_chat_with_agent(
                         await fallback_db.commit()
                 except Exception:
                     pass  # 退还不应阻断错误通知
-            yield f"data: {json.dumps({'type': 'error', 'message': str(e)}, ensure_ascii=False)}\n\n"
+            yield f"data: {json.dumps({'type': 'error', 'message': internal_error_message(e)}, ensure_ascii=False)}\n\n"
 
     return StreamingResponse(
         event_generator(),

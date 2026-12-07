@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="864" height="486" viewBox="0 0 864 486" role="img" aria-label="同心圆纹样">
+  <rect width="864" height="486" fill="#F6EFDD"/>
+  <g fill="none" stroke="#9E3B2E" stroke-width="1">
+    <circle cx="432" cy="243" r="46" opacity="0.85"/>
+    <circle cx="432" cy="243" r="86" opacity="0.55"/>
+    <circle cx="432" cy="243" r="128" opacity="0.38"/>
+    <circle cx="432" cy="243" r="172" opacity="0.26"/>
+    <circle cx="432" cy="243" r="218" opacity="0.16"/>
+  </g>
+  <g fill="#A67C38" opacity="0.5">
+    <circle cx="432" cy="243" r="3"/>
+    <circle cx="140" cy="120" r="2"/><circle cx="726" cy="368" r="2"/>
+    <circle cx="700" cy="104" r="1.6"/><circle cx="168" cy="384" r="1.6"/>
+  </g>
+</svg>

@@ -614,7 +614,7 @@ class AgentService(IAgentService):
                             self.rag_service.build_context,
                             query=context["last_message"],
                             agent_id=agent_id,
-                            top_k=min(3, settings.RAG_TOP_K),
+                            top_k=min(5, settings.RAG_TOP_K),
                             filters=rag_filters,
                         ),
                         timeout=1.0,

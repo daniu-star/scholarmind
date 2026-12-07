@@ -37,6 +37,13 @@ OUTPUT_STATUS = (
 ORIGIN_RE = re.compile(r"const DEFAULT_BACKEND_ORIGIN = '[^']*';")
 
 
+LEGACY_TUNNEL_TOPOLOGY_HINT = (
+    "生产链路已是「Vercel Python 函数 + Neon」，/api/* 由 vercel.json 重写到 "
+    "/api/py?__p=:path，不经过任何隧道。本脚本会把链路退回 2026-11 的隧道形态，"
+    "默认拒绝执行；确需退回请加 --force-legacy-tunnel。"
+)
+
+
 def normalize(url: str) -> str:
     value = url.strip().rstrip("/")
     if not value.startswith(("http://", "https://")):
@@ -111,11 +118,18 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="把 Vercel 前端的 API 指向新的后端地址")
     parser.add_argument("backend", help="后端基地址，例如 https://xxx.trycloudflare.com")
     parser.add_argument(
+        "--force-legacy-tunnel",
+        action="store_true",
+        help="确需退回 2026-11 隧道拓扑时才加（默认拒绝）",
+    )
+    parser.add_argument(
         "--prebuilt",
         action="store_true",
         help="同时改写 .vercel/output，使它可直接 deploy --prebuilt（跳过重新构建）",
     )
     args = parser.parse_args(argv)
+    if not getattr(args, "force_legacy_tunnel", False):
+        raise SystemExit(LEGACY_TUNNEL_TOPOLOGY_HINT)
 
     backend = normalize(args.backend)
     rewrite = patch_vercel(VERCEL_JSON, backend)
