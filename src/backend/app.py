@@ -292,6 +292,7 @@ def create_app() -> FastAPI:
     # 此处不再 import，否则干净 clone 下 create_app() 会抛 ImportError。
     from src.backend.routers import (
         admin_llm_config,
+        assets,
         agent,
         auth,
         code_execution,
@@ -330,6 +331,7 @@ def create_app() -> FastAPI:
     # 服务凭证：管理员在设置页在线维护 LLM 底座 / Key（无需改环境变量重新部署）。
     # 端点自身强制 require_admin，未登录调用一律 401/403。
     app.include_router(admin_llm_config.router, prefix="/api/v1")
+    app.include_router(assets.router, prefix="/api/v1")
 
     # ── 研究模块（PRD v1.0 R0）────────────────────────────────
     # 统一任务入口 /api/v1/research/*，能力状态、归属隔离与错误结构都由该路由负责。

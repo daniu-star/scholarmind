@@ -1,9 +1,12 @@
 import { createElement } from '../../utils/dom.js';
 import { showToast } from '../ConfirmDialog.js';
+import { api } from '../../services/api.js';
 
 // 素材收集师：两级素材源。
-// 一级 = 联网三路并行检索（Openverse 图片 / Wikimedia Commons 图片 / Wikimedia Commons 影像），
-//        均为开放许可、浏览器直连，不需要后端代理；
+// 一级 = 服务端检索（/api/v1/assets/search）：Openverse 图片 + Wikimedia Commons 图片与影像。
+//        放在服务端是因为浏览器直连在真实网络里会撞 CORS（评审会实测线上 Failed to fetch），
+//        而且许可过滤必须是硬约束，不能交给前端判断。
+//        服务端不可用时才回落到浏览器直连，再不行才用本地种子。
 // 二级 = 本地种子（自有 / CC0），断网或检索失败时兜底，不出现空面板。
 const SEED = [
   { id: 'paper-fiber-real', title: '帘纹纸 · 真纤维', tag: '纹理', file: '/seed-assets/paper-fiber-real.webp', w: 1024, h: 1024, license: 'Public domain' },
@@ -202,6 +205,16 @@ export function AssetGallery({ onAdopt } = {}) {
     showToast('已采纳「' + item.title + '」', 'success');
   };
 
+  // 缩略图失效会整卡移除，计数必须跟着实际卡片走 ——
+  // 否则会留下「11 项」却只剩 5 张的错账（本轮实测踩到）。
+  const syncCount = (query) => {
+    const cards = grid.querySelectorAll('.asset-card');
+    const videos = grid.querySelectorAll('.asset-card[data-kind="video"]').length;
+    if (!cards.length) return;
+    const label = query ? ' 项 · 网络' : ' 张 · 网络';
+    count.textContent = cards.length + label + (videos ? '（' + videos + ' 影像）' : '');
+  };
+
   let broken = 0;
   const addCard = (item) => {
     const card = createElement('article', { className: 'asset-card' });
@@ -218,6 +231,8 @@ export function AssetGallery({ onAdopt } = {}) {
       if (!grid.firstChild) {
         renderSeeds();
         setState('网络返回的缩略图不可用，已回到本地种子。', 'error');
+      } else {
+        syncCount(true);
       }
     }, { once: true });
     const cell = createElement('div', { className: 'asset-cell' });
@@ -295,12 +310,45 @@ export function AssetGallery({ onAdopt } = {}) {
     if (!q) { renderSeeds(); setState('', ''); return; }
     const shown = q !== typed ? typed + '（' + q + '）' : q;
     const mySeq = ++seq;
+    let cached = false;
+    let serverErrors = [];
     clearGrid();
     count.textContent = '检索中';
     setState('正在并行检索「' + shown + '」…', 'loading');
     submit.disabled = true;
 
     const wants = chipKind === 'video' ? ['video'] : ['image', 'video'];
+    // 先走服务端：一次请求拿到归一好的结果，许可与作者字段由后端统一给出。
+    let serverItems = null;
+    try {
+      const payload = await api.post('/api/v1/assets/search', {
+        query: q,
+        kind: chipKind === 'video' ? 'video' : 'image',
+        // 契约上限 8（PRD 3.3）。这里不能按本地画廊的 3 倍去要，否则 422。
+        limit: Math.min(8, PER_SOURCE * 3),
+      });
+      if (mySeq !== seq) return;
+      serverItems = (payload && payload.items) || [];
+      cached = Boolean(payload && payload.cached);
+      serverErrors = (payload && payload.errors) || [];
+    } catch (err) {
+      // 服务端不可用（本地没起后端 / 未登录）→ 回落浏览器直连，不打断用户。
+      serverItems = null;
+    }
+    if (serverItems && serverItems.length) {
+      renderResults(serverItems, q);
+      setState(cachedHasNote(serverItems, cached), '');
+      if (mySeq === seq) submit.disabled = false;
+      return;
+    }
+    // 服务端通了但一条都没拿到：说明外部素材站本身不可达（超时）。
+    // 这时再去浏览器直连只会重复等一轮超时，直接回种子并说清原因。
+    if (serverItems && Array.isArray(serverItems) && serverErrors.length) {
+      renderSeeds();
+      setState('外部素材站暂时不可达，已回到本地种子。' + serverErrors[0], 'error');
+      if (mySeq === seq) submit.disabled = false;
+      return;
+    }
     const tasks = [];
     if (wants.includes('image')) tasks.push(searchOpenverse(q), searchWikimedia(q, 'image'));
     tasks.push(searchWikimedia(q, 'video'));
@@ -328,6 +376,23 @@ export function AssetGallery({ onAdopt } = {}) {
       if (mySeq === seq) submit.disabled = false;
     }
   };
+
+  // 服务端结果里若有「许可待核」，必须在面板上说出来 —— 不能静默使用。
+  // cached / pending 都要由调用方传入：这个函数定义在组件作用域，
+  // 拿不到 runSearch 内部的局部变量（否则就是 ReferenceError）。
+  function cachedHasNote(items, fromCache) {
+    const pending = items.filter((i) => i.license === '许可待核').length;
+    if (pending) {
+      setState(`其中 ${pending} 项许可待核，使用前请打开来源页确认并署名。`, 'error');
+      return `其中 ${pending} 项许可待核，使用前请打开来源页确认并署名。`;
+    }
+    return fromCache ? '来自缓存（24 小时内）' : '';
+  }
+
+  function pinnedNote(text, tone) {
+    setState(text, tone);
+    return text;
+  }
 
   search.addEventListener('submit', (e) => { e.preventDefault(); chipKind = ''; runSearch(); });
   input.addEventListener('search', () => { if (!input.value.trim()) { renderSeeds(); setState('', ''); } });

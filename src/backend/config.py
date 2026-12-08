@@ -79,6 +79,11 @@ class Settings(BaseSettings):
     ZHINAO_MODEL: str = "deepseek/deepseek-v4.1-flash"
     ZHINAO_MODEL_FLASH: str = "deepseek/deepseek-v4.1-flash"
     ZHINAO_MODEL_PRO: str = "deepseek/deepseek-v4-pro"
+    # 素材生成通道（Seedream / 火山方舟）。留空即「生成能力不可用」，
+    # 不报错、不影响检索通道 —— 评审会 3.2 的降级要求。
+    SEEDREAM_API_KEY: str = ""
+    ARK_API_KEY: str = ""
+
     # 360 网关的 deepseek 系列默认开思维链：不关的话流式只吐 reasoning_content
     # （llm_client 不读该字段），且短 max_tokens 下 content 为空、finish_reason=length。
     LLM_DISABLE_THINKING: bool = False
