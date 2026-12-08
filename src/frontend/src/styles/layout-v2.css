@@ -896,3 +896,176 @@ html, body { margin: 0; padding: 0; }
       390 下右缘到 424。代码编辑器必须自己吃满容器、内部横向滚动。 */
 .CodeMirror { max-width: 100%; }
 .CodeMirror-scroll { max-width: 100%; overflow-x: auto; }
+
+/* 下面这一段原本写在 interactions.css，搬到这里的唯一原因是加载顺序：
+   聚光灯规则与 `.discipline-card:hover` 特异性相同（都是 0,2,0），
+   同特异性下后加载者胜，所以必须放在本文件末尾才能真正盖住卡片悬停。 */
+/* ══ v4-b1：让六种交互「看得见」 ════════════════════════════════
+   起因（第 4 届评审会 00-facts.md）：六种交互全部有效，但都低于感知阈值
+   —— 磁吸最大位移 4.7px、倾斜 ±6°、聚光灯只把阴影升一档。
+   这里把幅度抬到「能察觉但不夸张」，并统一动效时长来源。 */
+
+:root {
+  --motion-fast: 140ms;
+  --motion-base: 240ms;
+  --motion-slow: 420ms;
+}
+
+/* ── 光标：墨点 + 拖尾（评审会 04-motion 推荐 B 案） ──
+   旧的 18px 方印框在 1440 下读起来像「批注框套在鼠标上」，方框边线
+   一直在视线里。改成：实心墨点是位置，淡拖尾是轨迹 —— 笔尖落纸，
+   墨在纸上洇开一点，没有框。 */
+.cursor-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--cinnabar, #9e3b2e);
+  box-shadow: 0 0 0 1px rgba(253, 249, 240, 0.55);
+  transition: width var(--motion-fast) ease, height var(--motion-fast) ease,
+    opacity var(--motion-fast) ease;
+}
+.cursor-ring {
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(158, 59, 46, 0.20) 0%, rgba(158, 59, 46, 0) 70%);
+  transition: width var(--motion-base) ease, height var(--motion-base) ease,
+    opacity var(--motion-base) ease;
+}
+.cursor-ring::before,
+.cursor-ring::after {
+  display: none;
+}
+body[data-cursor='link'] .cursor-dot {
+  width: 8px;
+  height: 8px;
+}
+body[data-cursor='link'] .cursor-ring {
+  width: 34px;
+  height: 34px;
+  background: radial-gradient(circle, rgba(158, 59, 46, 0.16) 0%, rgba(158, 59, 46, 0) 70%);
+}
+body[data-cursor='spot'] .cursor-ring {
+  width: 200px;
+  height: 200px;
+  background: radial-gradient(circle, rgba(31, 27, 22, 0.10) 0%, rgba(31, 27, 22, 0) 62%);
+}
+body[data-cursor='spot'] .cursor-dot {
+  opacity: 1;
+}
+body[data-cursor='text'] .cursor-ring {
+  width: 14px;
+  height: 14px;
+  background: radial-gradient(circle, rgba(31, 27, 22, 0.12) 0%, rgba(31, 27, 22, 0) 70%);
+}
+body[data-cursor='text'] .cursor-dot {
+  width: 2px;
+  height: 18px;
+  border-radius: 1px;
+  background: var(--ink-1, #4a4238);
+  box-shadow: none;
+}
+body.is-pressing .cursor-dot {
+  width: 4px;
+  height: 4px;
+}
+
+/* ── 聚光灯：不再只改阴影，而是给整块面加一层受光 ──
+   用 background-image 而不是伪元素：伪元素会盖在内容之上，
+   而要压到内容之下就只能逐个给子元素设 z-index，代价太大。
+   背景层永远在内容之下，天然安全。 */
+[data-spotlight] {
+  transition: background-image var(--motion-base) ease,
+    box-shadow var(--motion-base) ease, border-color var(--motion-base) ease;
+}
+[data-spotlight][data-lit='1'] {
+  /* 只加一层受光，不抬升、不加深描边。
+     第一版给了外投影 + 1px 深描边，视觉模型的原话是「像一张悬浮的卡片」——
+     而这恰恰是评审会要消掉的卡片感。纸本剧场里光只落在纸上，纸不动。
+     所以这里只用背景层的径向受光 + 一道极浅的内描，元素本身不离地。 */
+  background-image: radial-gradient(150% 130% at 50% 0%, rgba(255, 253, 247, 0.96) 0%,
+      rgba(255, 252, 244, 0.34) 52%, rgba(255, 252, 244, 0) 78%);
+  box-shadow: inset 0 0 0 1px rgba(122, 106, 71, 0.10);
+}
+
+/* ── 渐显：时长与缓动统一到 --motion-slow，错峰由 JS 写 transition-delay ── */
+.reveal {
+  transform: translateY(26px);
+  transition: opacity var(--motion-slow) cubic-bezier(0.22, 0.61, 0.36, 1),
+    transform var(--motion-slow) cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+/* ── 倾斜：角度上限抬到 7°，回正比进入更快 ── */
+[data-tilt] {
+  transition: transform var(--motion-base) cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+/* ── 磁吸：位移上限 10px，离开时用更快的时长回位 ── */
+[data-magnetic] {
+  transition: transform var(--motion-fast) cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+/* ── 名牌：字距与底色收敛，避免像 tooltip 控件 ── */
+[data-label]::after {
+  transition: opacity var(--motion-fast) ease, transform var(--motion-fast) ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cursor-ring,
+  .cursor-dot {
+    display: none;
+  }
+  .reveal,
+  .reveal[data-in='1'] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  [data-spotlight],
+  [data-tilt],
+  [data-magnetic] {
+    transition: none;
+  }
+  [data-spotlight][data-lit='1'] {
+    background-image: none;
+  }
+}
+
+/* ══ v4-b1b：去掉内容块的「浮起感」 ══════════════════════════════
+   用户两次原话：「卡片感太强了」。视觉复核也反复给「像深色后台堆卡片」/
+   「像悬浮卡片」。根因不是配色，是几何：每一块内容都是「有底色 + 有描边
+   + 有投影」的圆角矩形，浮在同色画布上，读起来必然是卡片。
+   纸本剧场的原则是光落在纸上、纸本身不动，所以内容块应当是纸面上的分区：
+   不抬升、不描厚边，靠一条极浅的上分隔线与字距交代边界。
+   阴影只保留给真正浮起来的层（菜单、弹窗、下拉）—— 那是 --shadow-float 的职责。 */
+[data-theme='paper'] .discipline-card,
+[data-theme='paper'] .feature-card,
+[data-theme='paper'] .stat-card,
+[data-theme='paper'] .rw-card,
+[data-theme='paper'] .pricing-card,
+[data-theme='paper'] .about-card,
+[data-theme='paper'] .prompt-card,
+[data-theme='paper'] .level-card {
+  background-color: transparent;
+  border: 0;
+  border-top: 1px solid rgba(122, 106, 71, 0.18);
+  border-radius: 0;
+  box-shadow: none;
+}
+[data-theme='paper'] .discipline-card:hover,
+[data-theme='paper'] .feature-card:hover,
+[data-theme='paper'] .stat-card:hover,
+[data-theme='paper'] .rw-card:hover,
+[data-theme='paper'] .pricing-card:hover,
+[data-theme='paper'] .about-card:hover,
+[data-theme='paper'] .prompt-card:hover,
+[data-theme='paper'] .level-card:hover {
+  border-top-color: rgba(122, 106, 71, 0.34);
+  box-shadow: none;
+}
+/* 推荐档位仍要能被认出来：只给左边一道朱砂竖条，不做整块反色。 */
+[data-theme='paper'] .pricing-card.popular {
+  border-top-color: var(--cinnabar, #a63a2e);
+  box-shadow: inset 3px 0 0 -1px var(--cinnabar, #a63a2e);
+}

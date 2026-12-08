@@ -12,7 +12,7 @@
 const REDUCE = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const COARSE = () => window.matchMedia('(pointer: coarse)').matches;
 
-const MAG_R = 96; // 磁吸半径 px
+const MAG_R = 110; // 磁吸半径 px：96 时最大位移只有 4.7px，看着像没吸住
 const MAG_K = 0.28; // 位移系数
 const MAG_MAX = 8; // 位移上限 px
 const TILT_MAX = 6; // 倾斜角上限 deg
@@ -62,8 +62,8 @@ function initCursor() {
   let raf = 0;
 
   const loop = () => {
-    rx += (mx - rx) * 0.16;
-    ry += (my - ry) * 0.16;
+    rx += (mx - rx) * 0.09;
+    ry += (my - ry) * 0.09;
     ring.style.transform = `translate3d(${rx}px, ${ry}px, 0) translate(-50%, -50%)`;
     if (Math.abs(mx - rx) > 0.2 || Math.abs(my - ry) > 0.2) {
       raf = requestAnimationFrame(loop);
@@ -454,6 +454,7 @@ function decorateReveal(root) {
     if (el.hasAttribute('data-in')) return;
     if (el.classList.contains('reveal')) return;
     el.classList.add('reveal');
+    el.style.transitionDelay = String(Math.min(added, 6) * 55) + 'ms';
     added += 1;
   });
   return added;
