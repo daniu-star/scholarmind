@@ -50,6 +50,10 @@ function initCursor() {
   document.body.appendChild(ring);
   document.body.appendChild(dot);
   document.body.setAttribute('data-cursor', 'default');
+  // 有自定义光标就藏掉系统箭头，否则两个指针并排走、锚点错位。
+  // 触屏与 reduced-motion 在上面的早退分支已经返回，不会走到这里。
+  document.documentElement.setAttribute('data-cursor-on', '');
+  cleanups.push(() => document.documentElement.removeAttribute('data-cursor-on'));
 
   let mx = window.innerWidth / 2;
   let my = window.innerHeight / 2;

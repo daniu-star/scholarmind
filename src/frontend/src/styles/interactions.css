@@ -235,3 +235,11 @@ body.is-pressing .cursor-ring {
   from { opacity: 0; transform: translateY(-8px); }
   to   { opacity: 1; transform: translateY(0); }
 }
+/* ═══ 只剩一个指针（UX 席 P0-1） ═══
+   自定义光标只叠加不替换时，18px 方框跟在系统箭头后面走，两个锚点错位，
+   读起来像误触。加 data-cursor-on 后统一藏掉系统箭头；触屏与
+   reduced-motion 分支不会加这个类，所以那条路径不受影响。 */
+html[data-cursor-on],
+html[data-cursor-on] * {
+  cursor: none !important;
+}

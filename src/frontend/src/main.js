@@ -7,6 +7,14 @@ document.addEventListener('DOMContentLoaded', () => {
   const root = document.getElementById('app');
   root.appendChild(App());
 
+  // 墨纸主题的实拍水墨底：夏圭《溪山清远图》(公有领域)。
+  // 做成独立 fixed 层而不是塞进 body::before，因为要和 body 的墨云分开控制
+  // 混合模式——墨云是 overlay，这张画要用 screen，暗部才会彻底隐进底色。
+  const inkScene = document.createElement('div');
+  inkScene.className = 'ink-scene';
+  inkScene.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(inkScene);
+
   // 交互层：光标、名牌、下拉、聚光、渐显、倾斜、磁吸。
   // 触屏与 prefers-reduced-motion 下自动降级（见 utils/interactions.js）。
   initInteractions();

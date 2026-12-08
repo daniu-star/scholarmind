@@ -134,13 +134,13 @@
   --paper-3: #1d1812; /* 卡片（对画布 1.14，靠 1px 亮边补足） */
 
   /* ── 墨色四级：对卡片 14.75 / 10.31 / 6.28 ─────────────── */
-  --ink-0: #f0e9da;
-  --ink-1: #cec4b0;
-  --ink-2: #a2988a;
+  --ink-0: #faf3e6;
+  --ink-1: #b5aa96;
+  --ink-2: #968c7e;
   --ink-3: #7d7468;
 
-  --cinnabar: #e08a72; /* 暗底上的朱砂要提亮，否则发黑（对卡片 6.83） */
-  --cinnabar-text: #e89b86;
+  --cinnabar: #d85b41; /* 暗底上的朱砂要提亮，否则发黑（对卡片 6.83） */
+  --cinnabar-text: #e2684c;
   --cinnabar-hover: #eba995;
   --jade: #8fb79b;
   --jade-text: #9cc4a8;
@@ -218,8 +218,8 @@
   --shadow-float: 0 0 0 1px rgba(255, 240, 220, 0.12), 0 2px 6px rgba(0, 0, 0, 0.4),
     0 16px 32px -12px rgba(0, 0, 0, 0.6);
 
-  --gradient-accent: linear-gradient(135deg, #eba995 0%, #d47e66 100%);
-  --gradient-brand: linear-gradient(135deg, #eba995 0%, #d47e66 100%);
+  --gradient-accent: linear-gradient(155deg, #e2684c 0%, #c8452e 52%, #a83726 100%);
+  --gradient-brand: linear-gradient(155deg, #e2684c 0%, #c8452e 52%, #a83726 100%);
 
   color-scheme: dark;
 }
@@ -414,7 +414,7 @@ body::after {
   background-size: 700px 700px, auto, auto, auto;
   background-repeat: repeat, no-repeat, no-repeat, no-repeat;
   background-blend-mode: overlay, normal, normal, normal;
-  opacity: 0.85;
+  opacity: 0.34;
 }
 
 /* ═══ 墨夜 v3-ink3：卡片靠「边 + 影」浮起来 ═══
@@ -446,17 +446,29 @@ body::after {
   position: relative;
 }
 [data-theme='ink'] .hero-section::after {
-  content: '';
+  /* 空方框会被读成「占位没放内容」，所以印里放一个字：据。
+     与标题「每一句，都能追到出处」同义，印章本来就是署名与凭信。 */
+  content: '据';
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-serif);
+  font-size: 46px;
+  font-weight: 600;
+  line-height: 1;
+  color: rgba(224, 110, 84, 0.5);
+  letter-spacing: 0;
   position: absolute;
   right: 72px;
   top: 50%;
-  width: 176px;
-  height: 176px;
+  width: 128px;
+  height: 128px;
   transform: translateY(-50%) rotate(-3deg);
-  border: 1.5px solid rgba(224, 138, 114, 0.16);
-  box-shadow: inset 0 0 0 6px rgba(224, 138, 114, 0.045),
-              inset 0 0 60px rgba(224, 138, 114, 0.07);
-  border-radius: 3px;
+  background: rgba(200, 69, 46, 0.12);
+  border: 1px solid rgba(224, 110, 84, 0.55);
+  box-shadow: inset 0 0 0 5px rgba(224, 110, 84, 0.10),
+              0 0 48px rgba(200, 69, 46, 0.16);
+  border-radius: 0;
   pointer-events: none;
 }
 [data-theme='ink'] .hero-section::before {
@@ -473,4 +485,57 @@ body::after {
 @media (max-width: 900px) {
   [data-theme='ink'] .hero-section::after,
   [data-theme='ink'] .hero-section::before { display: none; }
+}
+
+/* ═══ 墨夜 v3-ink5：实拍水墨做底 ═══
+   上一版背景是 feTurbulence 程序噪声，远看是一层均匀的灰，读不出「画」。
+   换成夏圭《溪山清远图》（公有领域，1280px，39KB WEBP）：
+   - grayscale 去色，避免古画的赭石底和朱砂色系打架
+   - screen 混合：暗部（墨的淡处）在近黑底上几乎消失，只剩亮处的山脊线条浮出来
+   - 再盖一层自上而下加深的遮罩，保证正文区的背景永远压到最暗
+   位置 top center + cover，1440 下取画的中段，正好是一条山脊横过首屏。 */
+[data-theme='ink'] .ink-scene {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(180deg, rgba(7, 6, 5, 0.10) 0%, rgba(7, 6, 5, 0.62) 46%, rgba(7, 6, 5, 0.92) 100%),
+    url('/curated/streams-mountains.webp');
+  background-size: cover, cover;
+  background-position: center top, center 26%;
+  background-repeat: no-repeat, no-repeat;
+  background-blend-mode: normal, luminosity;
+  opacity: 0.62;
+  filter: grayscale(1) contrast(1.08);
+}
+/* 亮处别过曝：叠一层极淡的墨色把高光压回去，否则山脊会变成一条白线。 */
+[data-theme='ink'] .ink-scene::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(120% 80% at 50% 0%, rgba(7, 6, 5, 0) 0%, rgba(7, 6, 5, 0.55) 100%);
+}
+@media (max-width: 900px) {
+  [data-theme='ink'] .ink-scene { opacity: 0.44; background-position: center top, 62% 18%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-theme='ink'] .ink-scene { opacity: 0.5; }
+}
+/* ═══ 墨夜 v3-ink6：收口（美术席 / UX 席 P0） ═══
+   1. 聚光灯的抬升原来写在 transform 上，而倾斜每帧写内联 transform，
+      两者互相覆盖，抬升从未出现过。改为只用阴影与边，不碰 transform。
+   2. 倾斜保留 transition 会在每帧写入之上再叠一层低通，把 6° 滤成 3°。
+      过渡只在指针离开、要求归位时需要，所以只挂在 [data-tilt-leaving]。 */
+[data-theme='ink'] [data-spotlight] {
+  transition: box-shadow 200ms var(--ease-out, cubic-bezier(.22,.61,.36,1)),
+              border-color 200ms var(--ease-out, cubic-bezier(.22,.61,.36,1));
+}
+[data-theme='ink'] [data-spotlight][data-lit='1'] {
+  box-shadow: 0 0 0 1px rgba(224, 110, 84, 0.34), 0 18px 40px -22px rgba(0, 0, 0, 0.95);
+  border-color: rgba(255, 240, 220, 0.2);
+}
+[data-theme='ink'] [data-tilt] { transition: none; }
+[data-theme='ink'] [data-tilt][data-tilt-leaving] {
+  transition: transform 260ms var(--ease-out, cubic-bezier(.22,.61,.36,1));
 }
