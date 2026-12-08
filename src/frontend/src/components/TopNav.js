@@ -164,6 +164,10 @@ export function TopNav() {
   });
   actions.appendChild(taskBtn);
 
+  // 四个图标按钮单独成组：与「新建 / 任务」之间靠一条细分隔线断开，
+  // 否则右侧会连成一条 150px 宽的图标带，读起来是一团噪声。
+  const iconGroup = createElement('div', { className: 'nav-icon-group' });
+
   // P1-5: 全局搜索按钮 (⌘K 风格入口)
   const searchBtn = createElement('button', {
     className: 'nav-icon-btn nav-search-btn',
@@ -174,7 +178,7 @@ export function TopNav() {
   searchBtn.addEventListener('click', () => {
     showToast('全局搜索功能即将上线', 'info');
   });
-  actions.appendChild(searchBtn);
+  iconGroup.appendChild(searchBtn);
 
   // 主题切换 — 只有两套：纸本（默认）/ 墨纸夜间
   const THEME_OPTIONS = [
@@ -234,7 +238,7 @@ export function TopNav() {
       item.classList.toggle('theme-dropdown-item-active', THEME_OPTIONS[i].id === currentTheme);
     });
   });
-  actions.appendChild(themeMenuWrap);
+  iconGroup.appendChild(themeMenuWrap);
 
   // 帮助按钮
   const helpBtn = createElement('button', {
@@ -246,7 +250,7 @@ export function TopNav() {
   helpBtn.addEventListener('click', () => {
     showToast('选择学科 → 研究类型 → 准备度 → AI助手，开始你的学术研究之旅', 'info');
   });
-  actions.appendChild(helpBtn);
+  iconGroup.appendChild(helpBtn);
 
   // 设置按钮
   const settingsBtn = createElement('button', {
@@ -256,7 +260,9 @@ export function TopNav() {
   });
   settingsBtn.innerHTML = iconSettings(18);
   settingsBtn.addEventListener('click', () => navigateTo('settings'));
-  actions.appendChild(settingsBtn);
+  iconGroup.appendChild(settingsBtn);
+
+  actions.appendChild(iconGroup);
 
   // ── 用户认证按钮 ──
   function getStoredUser() {
@@ -313,20 +319,17 @@ export function TopNav() {
       });
       authWrap.appendChild(logoutBtn);
     } else {
+      // 导航里只能有一个实心主按钮（「新建」）。登录再实心就变成两个红块并排，
+      // 观感上是「两个都在喊我点」，实际只有一个该被优先点。
+      // 「登录」与「注册」都跳 auth 页，并排放是没有信息增量的两个按钮。
+      // 只留一个描边入口，注册在 auth 页内切换。
       const loginBtn = createElement('button', {
-        className: 'btn btn-primary btn-sm nav-login-btn',
-        'aria-label': '登录',
+        className: 'btn btn-outline btn-sm nav-login-btn',
+        'aria-label': '登录或注册',
       });
       loginBtn.innerHTML = iconLogIn(14) + '<span>登录</span>';
       loginBtn.addEventListener('click', () => navigateTo('auth'));
       authWrap.appendChild(loginBtn);
-
-      const registerBtn = createElement('button', {
-        className: 'btn btn-outline btn-sm nav-register-btn',
-        'aria-label': '注册',
-      }, '注册');
-      registerBtn.addEventListener('click', () => navigateTo('auth'));
-      authWrap.appendChild(registerBtn);
     }
   }
   renderAuthButtons();

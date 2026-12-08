@@ -1,0 +1,263 @@
+/* ==========================================================================
+   主题层 · 双主题 token
+   --------------------------------------------------------------------------
+   这一层替代 components.css 里散落的配色声明。引入顺序必须是：
+     components.css → variables.css → layout-v2.css → interactions.css
+   后加载者胜出，所以这里的值会覆盖旧声明，而旧的 175KB 规则继续用它认识的
+   同名变量工作——不需要改任何一条存量规则。
+
+   两套主题共用一套变量名，切换靠 <html data-theme="paper|ink">：
+
+   纸本（paper） 未漂白的暖白纸，靠墨色建立层次，不靠黄。
+   墨纸（ink）   暖黑不是纯黑，层次靠 1px 亮边 + 阴影，不靠亮度比。
+
+   三条硬规则（两套都适用）：
+     1. 面靠亮度分，线只做分隔：--rule 永远 <3:1，不承担边界；
+        控件边界用 --border（对卡片 ≥3:1）。
+     2. 浮层必须有界：--bg-elevated 配 1px 高光边 + 第四档阴影，
+        禁止只靠 1.1 左右的亮度差冒充浮层。
+     3. 朱砂面积 ≤3%：只给主按钮、当前项、错误态；其余用墨色。
+   ========================================================================== */
+
+:root,
+[data-theme='paper'] {
+  /* ── 纸面三层 ─────────────────────────────────────────────
+     画布 → 卡片 1.35:1，卡片 → 浮层 1.11:1 + 高光边。
+     旧值 画布 #DCCB98 / 卡片 #FDF9EE / 浮层 #FFFDF7 的问题：
+     卡片与浮层只差 1.03:1，等于没有浮层，整页糊成一片。 */
+  --paper-0: #c9bda4; /* 桌面（纸张之外的台面） */
+  --paper-1: #e6dcc8; /* 次级纸面 */
+  --paper-2: #ddd2bc; /* 画布：去掉了原来 #DCCB98 的黄噪 */
+  --paper-3: #f8f3e9; /* 卡片 */
+
+  /* ── 墨色四级 ─────────────────────────────────────────────
+     对卡片：15.88 / 9.16 / 6.07 / 6.43；对画布全部 ≥4.3。 */
+  --ink-0: #1f1b16; /* 标题、正文 */
+  --ink-1: #4a4238; /* 次要文字 */
+  --ink-2: #6b6153; /* 注文、标签（对画布 4.34，过 4.5 需 ≥14px） */
+  --ink-3: #8a8072; /* 仅用于装饰性文字，不承载信息 */
+
+  /* ── 强调色：朱砂为主，其余三个各守一处 ───────────────── */
+  --cinnabar: #a63a2e; /* 主按钮底（对卡片 6.43） */
+  --cinnabar-text: #8f3227; /* 朱砂作文字时的加深版（对卡片 8.1） */
+  --cinnabar-hover: #8d3026;
+  --jade: #41584a; /* 成功、已完成 */
+  --jade-text: #35503f;
+  --dai: #3b5459; /* 信息、引用 */
+  --dai-text: #2f474c;
+  --gold: #8a6a2f; /* 警示、额度 */
+  --gold-text: #6d5220;
+
+  /* ── 线与边 ─────────────────────────────────────────────── */
+  --rule: #c9bda6; /* 分隔线，对画布 1.33（只做分隔，不做边界） */
+  --rule-strong: #a99a7e;
+  --border: #7c6e52; /* 控件边界：对卡片 4.51，对画布 3.33 */
+  --border-hover: #64573e;
+  --border-subtle: #d8cdb9;
+
+  /* ── 语义面 ─────────────────────────────────────────────── */
+  --bg-base: var(--paper-2);
+  --bg-desk: var(--paper-0);
+  --bg-primary: var(--paper-2);
+  --bg-card: var(--paper-3);
+  --bg-card-hover: #fdfaf3;
+  --bg-input: #fffdf8;
+  --bg-elevated: #ffffff; /* 浮层：纯白 + 高光边，与卡片拉开 */
+  --bg-elevated-hover: #fdfbf5;
+  --bg-user-bubble: #ece2cc;
+  --bg-code: #efe8d8;
+  --nav-bg: rgba(221, 210, 188, 0.86);
+  --chat-bubble-ai: var(--paper-3);
+
+  /* ── 文字语义 ───────────────────────────────────────────── */
+  --text-primary: var(--ink-0);
+  --text-secondary: var(--ink-1);
+  --text-tertiary: var(--ink-2);
+  --text-on-accent: #fdf9f0;
+  --text-disabled: #9a9082;
+
+  /* ── 品牌与状态 ─────────────────────────────────────────── */
+  --accent-brand: var(--cinnabar-text);
+  --accent-brand-hover: var(--cinnabar-hover);
+  --accent-brand-dim: rgba(166, 58, 46, 0.08);
+  --accent-brand-glow: rgba(166, 58, 46, 0.16);
+  --color-brand: var(--cinnabar-text);
+  --color-brand-hover: var(--cinnabar-hover);
+  --accent-amber: var(--gold-text);
+  --accent-amber-dim: rgba(138, 106, 47, 0.1);
+  --accent-green: var(--jade-text);
+  --accent-green-dim: rgba(65, 88, 74, 0.1);
+  --accent-blue: var(--dai-text);
+  --accent-blue-dim: rgba(59, 84, 89, 0.1);
+  --accent-red: var(--cinnabar);
+  --accent-red-dim: rgba(166, 58, 46, 0.08);
+  --accent-purple: #5a4a68;
+  --accent-gray: var(--ink-2);
+  --color-success: var(--jade-text);
+  --color-warning: var(--gold-text);
+  --color-danger: var(--cinnabar-text);
+  --color-info: var(--dai-text);
+  --focus-ring: var(--cinnabar);
+
+  /* ── 交互与浮层 ─────────────────────────────────────────── */
+  --hover-overlay: rgba(31, 27, 22, 0.045);
+  --active-overlay: rgba(31, 27, 22, 0.08);
+  --bg-overlay: rgba(24, 20, 15, 0.44);
+  --overlay-bg: var(--bg-overlay);
+  --disabled-bg: #e2d9c7;
+  --disabled-text: #9a9082;
+  --scrollbar-thumb: #beae92;
+  --scrollbar-thumb-hover: #9c8b6e;
+  --toggle-knob: #ffffff;
+
+  /* ── 四档阴影：必须真递进，纸本用暖影 ───────────────────── */
+  --shadow-xs: 0 1px 2px rgba(60, 45, 25, 0.06);
+  --shadow-sm: 0 1px 2px rgba(60, 45, 25, 0.07), 0 2px 6px -2px rgba(60, 45, 25, 0.08);
+  --shadow-md: 0 2px 4px rgba(60, 45, 25, 0.06), 0 8px 18px -6px rgba(60, 45, 25, 0.14);
+  --shadow-lg: 0 4px 8px rgba(60, 45, 25, 0.06), 0 20px 40px -16px rgba(52, 38, 20, 0.2);
+  --shadow-xl: 0 8px 16px rgba(60, 45, 25, 0.07), 0 40px 72px -24px rgba(52, 38, 20, 0.26);
+  /* 浮层专用：外阴影 + 内侧 1px 高光边，让白色浮层在白卡上仍有边界 */
+  --shadow-float: 0 0 0 1px rgba(124, 110, 82, 0.16), 0 2px 4px rgba(60, 45, 25, 0.05),
+    0 16px 32px -12px rgba(52, 38, 20, 0.2);
+
+  --gradient-accent: linear-gradient(135deg, #b5473a 0%, #8d3026 100%);
+  --gradient-brand: linear-gradient(135deg, #b5473a 0%, #8d3026 100%);
+
+  color-scheme: light;
+}
+
+[data-theme='ink'] {
+  /* ── 纸面三层：纯黑会让 OLED 发闷，用暖黑 ───────────────── */
+  --paper-0: #050403; /* 台面 */
+  --paper-1: #14100c; /* 次级纸面 */
+  --paper-2: #090806; /* 画布 */
+  --paper-3: #1d1812; /* 卡片（对画布 1.14，靠 1px 亮边补足） */
+
+  /* ── 墨色四级：对卡片 14.75 / 10.31 / 6.28 ─────────────── */
+  --ink-0: #f0e9da;
+  --ink-1: #cec4b0;
+  --ink-2: #a2988a;
+  --ink-3: #7d7468;
+
+  --cinnabar: #e08a72; /* 暗底上的朱砂要提亮，否则发黑（对卡片 6.83） */
+  --cinnabar-text: #e89b86;
+  --cinnabar-hover: #eba995;
+  --jade: #8fb79b;
+  --jade-text: #9cc4a8;
+  --dai: #8fafbb;
+  --dai-text: #9dbcc8;
+  --gold: #d2b071;
+  --gold-text: #dcc088;
+
+  --rule: #3a332a; /* 对画布 1.62 */
+  --rule-strong: #4e4538;
+  --border: #736450; /* 对卡片 3.08，对画布 3.5 */
+  --border-hover: #8b7a62;
+  --border-subtle: #2b241c;
+
+  --bg-base: var(--paper-2);
+  --bg-desk: var(--paper-0);
+  --bg-primary: var(--paper-2);
+  --bg-card: var(--paper-3);
+  --bg-card-hover: #241e17;
+  --bg-input: #151119;
+  --bg-elevated: #2e261b; /* 浮层比卡片亮 1.18 档，再加高光边 */
+  --bg-elevated-hover: #372d20;
+  --bg-user-bubble: #262019;
+  --bg-code: #171310;
+  --nav-bg: rgba(9, 8, 6, 0.82);
+  --chat-bubble-ai: var(--paper-3);
+
+  --text-primary: var(--ink-0);
+  --text-secondary: var(--ink-1);
+  --text-tertiary: var(--ink-2);
+  --text-on-accent: #1a120c;
+  --text-disabled: #6b6257;
+
+  --accent-brand: var(--cinnabar-text);
+  --accent-brand-hover: var(--cinnabar-hover);
+  --accent-brand-dim: rgba(224, 138, 114, 0.12);
+  --accent-brand-glow: rgba(224, 138, 114, 0.24);
+  --color-brand: var(--cinnabar-text);
+  --color-brand-hover: var(--cinnabar-hover);
+  --accent-amber: var(--gold-text);
+  --accent-amber-dim: rgba(210, 176, 113, 0.14);
+  --accent-green: var(--jade-text);
+  --accent-green-dim: rgba(143, 183, 155, 0.14);
+  --accent-blue: var(--dai-text);
+  --accent-blue-dim: rgba(143, 175, 187, 0.14);
+  --accent-red: var(--cinnabar);
+  --accent-red-dim: rgba(224, 138, 114, 0.12);
+  --accent-purple: #b9a3cc;
+  --accent-gray: var(--ink-2);
+  --color-success: var(--jade-text);
+  --color-warning: var(--gold-text);
+  --color-danger: var(--cinnabar-text);
+  --color-info: var(--dai-text);
+  --focus-ring: var(--cinnabar);
+
+  --hover-overlay: rgba(240, 233, 218, 0.055);
+  --active-overlay: rgba(240, 233, 218, 0.09);
+  --bg-overlay: rgba(3, 2, 1, 0.66);
+  --overlay-bg: var(--bg-overlay);
+  --disabled-bg: #221c15;
+  --disabled-text: #6b6257;
+  --scrollbar-thumb: #3f362b;
+  --scrollbar-thumb-hover: #584c3c;
+  --toggle-knob: #f0e9da;
+
+  /* 暗底上的阴影要更深才看得出，且浮层靠亮边而非投影 */
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 240, 220, 0.04);
+  --shadow-md: 0 2px 4px rgba(0, 0, 0, 0.4), 0 8px 18px -6px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 240, 220, 0.05);
+  --shadow-lg: 0 4px 8px rgba(0, 0, 0, 0.4), 0 20px 40px -16px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 240, 220, 0.06);
+  --shadow-xl: 0 8px 16px rgba(0, 0, 0, 0.45), 0 40px 72px -24px rgba(0, 0, 0, 0.7),
+    inset 0 1px 0 rgba(255, 240, 220, 0.07);
+  --shadow-float: 0 0 0 1px rgba(255, 240, 220, 0.12), 0 2px 6px rgba(0, 0, 0, 0.4),
+    0 16px 32px -12px rgba(0, 0, 0, 0.6);
+
+  --gradient-accent: linear-gradient(135deg, #eba995 0%, #d47e66 100%);
+  --gradient-brand: linear-gradient(135deg, #eba995 0%, #d47e66 100%);
+
+  color-scheme: dark;
+}
+
+/* ── 主题切换时的过渡：只过渡颜色，不过渡布局 ─────────────── */
+html {
+  transition: background-color 260ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    transition: none;
+  }
+}
+
+/* ── 纸纤维：两套主题共用同一张真实扫描件 ──────────────────
+   旧实现是 1px/3px + 1px/96px 两条 repeating-linear-gradient，
+   1440×900 会画出 300 条横线 + 15 条竖线，像屏幕没擦干净。
+   这里用 82,976 B 的实拍帘纹纸，512px 平铺，multiply 叠在底色上。
+   墨纸下调低透明度，免得暗底出现可见的方框接缝。 */
+body::after {
+  background-image: url('/seed-assets/paper-fiber-real.webp') !important;
+  background-size: 512px 512px !important;
+  background-repeat: repeat !important;
+  mix-blend-mode: multiply !important;
+  opacity: 0.1 !important;
+}
+
+[data-theme='ink'] body::after {
+  mix-blend-mode: screen !important;
+  opacity: 0.035 !important;
+}
+
+/* 浮层统一加界：任何用 --shadow-* 的浮层都能被看见 */
+.modal-card,
+.dialog-card,
+.theme-dropdown-menu,
+.popover,
+.dropdown-menu {
+  box-shadow: var(--shadow-float) !important;
+}

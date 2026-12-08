@@ -1,0 +1,767 @@
+/* ==========================================================================
+   布局与排版层 · v3
+   --------------------------------------------------------------------------
+   只做「上一届评审点名、且已在 DOM 里复核成立」的改动。引入顺序：
+     components.css → theme-v3.css → layout-v2.css → interactions.css
+
+   每条上面都写清它替掉了什么，方便将来回退单条。
+   ========================================================================== */
+
+/* ── 1. 标题：从「喊」改成「说」 ────────────────────────────
+   旧：clamp(2.5rem,6vw,4.5rem) / font-weight 800 / line-height 1.1
+   实测 1440px 下 72px、字重 800、行高 79.2px，两行断在「成稿，」之后，
+   视觉模型的原话是「字重太粗、字距太紧，像劣质印刷」。
+   新：56px / 600 / 行高 1.16，并允许平衡断行。 */
+.landing-hero-title {
+  font-size: clamp(2.25rem, 3.2vw, 2.75rem);
+  font-weight: 600;
+  line-height: 1.16;
+  letter-spacing: 0.01em;
+  text-wrap: balance;
+  max-width: 22ch;
+  margin: 0 auto 20px;
+}
+
+/* 副标题：行宽读到 68ch 之前就断，行高抬到 1.7 */
+.landing-hero-subtitle {
+  font-size: clamp(1rem, 1.15vw, 1.0625rem);
+  line-height: 1.7;
+  max-width: 46ch;
+  margin: 0 auto 32px;
+  text-wrap: pretty;
+}
+
+/* 正文可读性：段落行高与行宽统一（不碰组件内部，只碰长文容器） */
+.landing-hero-content,
+.about-page p,
+.landing-section p {
+  text-wrap: pretty;
+}
+
+/* ── 2. 导航：从「挤」改成「留白」 ──────────────────────────
+   旧：min-height 52px，5 个 36px 描边图标按钮 + 红按钮并排，
+   实测「5 个描边图标挤在 56px 里」，模型原话「像后贴的膏药」。
+   新：64px 高，图标去描边只在 hover 出浅底，红按钮只留主操作。 */
+.top-nav {
+  min-height: 64px;
+  padding: 0 32px;
+  gap: 16px;
+}
+
+.top-nav .nav-icon-btn {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+}
+
+.top-nav .nav-icon-btn:hover {
+  background: var(--hover-overlay);
+  border-color: transparent;
+  color: var(--text-primary);
+}
+
+.top-nav .nav-icon-btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* 图标组之间留 8px，与右侧操作区之间再留 16px */
+.top-nav .nav-actions,
+.top-nav .nav-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 720px) {
+  .top-nav {
+    min-height: 56px;
+    padding: 0 16px;
+    gap: 8px;
+  }
+}
+
+/* ── 3. pricing：3+1 断层改成 2×2 ───────────────────────────
+   旧：repeat(auto-fit, minmax(300px,1fr)) → 1440px 下排 3 张，
+       第 4 张掉到第二行最左，模型原话「坍塌感」。
+   新：固定两列，四张卡 2×2；窄屏落单列。 */
+.pricing-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  max-width: 880px;
+  margin: 0 auto;
+  align-items: stretch;
+}
+
+.pricing-grid > * {
+  height: 100%;
+}
+
+@media (max-width: 760px) {
+  .pricing-grid {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: none;
+  }
+}
+
+/* 卡内按钮贴底对齐，四张卡的按钮落在同一水平线 */
+.pricing-grid > * {
+  display: flex;
+  flex-direction: column;
+}
+
+.pricing-grid > * > *:last-child {
+  margin-top: auto;
+}
+
+/* ── 4. 研究工作区：322px + 1fr 保留，但删掉空腔与装饰 ──────
+   实测：中间列 1046×101 的卡 + 右栏 322×865 的装饰栏。
+   装饰栏（竖排诗句 + 水墨波浪 + 1/1 角标）不承载信息，整段隐藏；
+   它腾出的纵向空间留给主列，主列不再被挤成一条 101px 的横条。 */
+.rw-poem {
+  display: none;
+}
+
+/* 隐藏后主列第一张卡与步骤条之间不留空档 */
+.rw-stepper {
+  margin-bottom: 12px;
+}
+
+/* 主列卡片之间统一 16px，避免有的卡贴边、有的卡空一大截 */
+.page-research-workspace .rw-card + .rw-card {
+  margin-top: 16px;
+}
+
+/* 侧栏两张卡之间也统一间距（旧值有 0 有 16） */
+.rw-layout > aside > .rw-card + .rw-card,
+.rw-layout > .rw-side > .rw-card + .rw-card {
+  margin-top: 16px;
+}
+
+@media (max-width: 1080px) {
+  .rw-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ── 5. 主题选中态：从「猜」改成「看」 ─────────────────────
+   旧：只有一根 --rule 细边（对卡片 2.07:1），模型原话
+   「像未加载完成的占位符」。新：朱砂描边 + 内阴影 + 勾选点。 */
+.theme-option.is-active,
+.theme-card.is-active,
+.settings-theme-option.is-active {
+  border-color: var(--cinnabar) !important;
+  box-shadow: inset 0 0 0 1px var(--cinnabar), var(--shadow-sm) !important;
+}
+
+/* ── 6. 装饰性元素：只留真实信息 ──────────────────────────
+   1/1 页码角标、水墨波浪、竖排诗句在评审里被反复点名为
+   「为了装饰而装饰」。其中页码角标是纯装饰，隐藏；
+   波浪与诗句随 .rw-poem 一起消失。 */
+.rw-poem .poem-page-badge,
+.rw-poem .poem-wave {
+  display: none;
+}
+
+/* ── 7. 长文与代码块的行宽 ────────────────────────────────
+   正文超过 68ch 会读丢行；代码块不设限（代码靠横向滚动）。 */
+.rw-card-sub,
+.landing-section-desc,
+.about-section p {
+  max-width: 68ch;
+}
+
+/* ── 8. 焦点环：全站单一来源，避免每处自己写 outline ──────── */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-xs);
+}
+
+/* ── 9. 暗底下的纸纤维：不做 multiply（会把暗底压成纯黑） ──
+   这一条与 theme-v3.css 里的声明同义，放在这里是为了让
+   布局层单独引入时也不会把暗色主题弄脏。 */
+[data-theme='ink'] body::after {
+  mix-blend-mode: screen !important;
+  opacity: 0.03 !important;
+}
+
+/* ── v3.1 视觉修正（2026-12-08，全部有 1440×900 实测坐标支撑） ── */
+
+/* 面包屑原本 flex:1，把「首页」两个字撑成 622px 宽的空走廊，
+   于是 logo 与右侧操作区之间出现一条 500px 的断带。 */
+.top-nav .breadcrumb{flex:0 1 auto;margin-left:20px;padding:0}
+
+/* hero 里的 SM 方块与导航标记重复；JS 已不再生成，这里留兜底。 */
+.hero-section .hero-logo{display:none}
+
+/* hero 六层内容压得太散：方块去掉后把纵向节奏收一档。 */
+.hero-section{padding:40px 24px 28px;gap:0}
+.hero-section .hero-title-display{margin:0 0 10px}
+.hero-section .hero-subtitle{margin:0 0 4px}
+.hero-section .hero-hint{margin:0 0 26px}
+.hero-section .hero-motto{margin:0 0 20px}
+
+/* 价格卡原本两排高度不等（383 / 409），按钮落在两个水平线上。
+   grid-auto-rows:1fr 让四张卡同一高度，按钮自然对齐。 */
+.pricing-grid{grid-auto-rows:1fr}
+.pricing-card{height:100%}
+.pricing-card .pricing-features{flex:1}
+
+/* ── v3.2 卡片与价格（2026-12-08，依据 1440×900 实测坐标） ── */
+
+/* 学科卡：底色 #F8F3E9 对画布 #DDD2BC 只有 1.35，靠 1px 深边撑场面会显得硬。
+   改成「浅底 + 一档暖影 + 悬停再升一档」，边界由影子交代，边线降为浅描。 */
+.discipline-card {
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-sm);
+}
+.discipline-card:hover {
+  border-color: var(--border);
+  box-shadow: var(--shadow-md);
+}
+/* 四张卡标签必须一行排完：原 54px 宽 + 10px 内边距，四枚就换行。 */
+.discipline-card-tags {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  margin-top: auto;
+}
+.discipline-tag {
+  padding: 4px 8px;
+  flex: 0 0 auto;
+}
+/* 卡内文字不许把卡撑高：三行封顶，超出省略。 */
+.discipline-card-desc {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* 计算社科入口：去掉「容器套卡片」的双层感，直接给一条朱砂左边线做区分，
+   底色保持纸面，不再用 10% 淡金去污染整块区域。 */
+.home-computational-entry {
+  background: transparent;
+  padding: 0;
+}
+.discipline-card-computational {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid var(--cinnabar);
+  box-shadow: var(--shadow-sm);
+}
+.discipline-card-computational:hover {
+  border-color: var(--border);
+  border-left-color: var(--cinnabar);
+  box-shadow: var(--shadow-md);
+}
+
+/* 价格卡：四张卡同高已由 grid-auto-rows 保证，这里补「卡得起」和「推荐卡要能被看见」。 */
+.pricing-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  padding: 28px 28px 24px;
+}
+.pricing-card.popular {
+  border-color: var(--cinnabar);
+  box-shadow: var(--shadow-md);
+}
+
+/* 「推荐」徽标原本 y=196 而卡片 y=206，悬在卡片上边线外侧。
+   改绝对定位到卡内右上角，圆角降到 6px（全站禁 999px 胶囊）。 */
+.pricing-card {
+  position: relative;
+}
+.pricing-badge {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  border-radius: var(--radius-sm);
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  background: var(--cinnabar);
+  color: var(--text-on-accent);
+}
+
+/* 价格 34px 金色到功能 14px 灰色之间没有过渡：把数字压到 28px 并把单位拆成 14px 灰字。 */
+.pricing-price {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--ink-0);
+  letter-spacing: -0.01em;
+}
+.pricing-price small,
+.pricing-price .price-unit {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--ink-2);
+  letter-spacing: 0;
+}
+
+/* 功能列表：行高放松到 1.9，行首用小方点而不是默认圆点，读起来像「清单」不是「段落」。 */
+.pricing-features {
+  margin: 18px 0 22px;
+  padding: 0;
+  list-style: none;
+}
+.pricing-features li {
+  position: relative;
+  padding-left: 18px;
+  margin-bottom: 10px;
+  font-size: 14px;
+  line-height: 1.8;
+  color: var(--ink-1);
+}
+.pricing-features li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 10px;
+  width: 6px;
+  height: 6px;
+  border-radius: 1px;
+  background: var(--rule-strong);
+}
+
+/* ── v3.3 价格卡内部层级与导航间距（2026-12-08 实测） ── */
+
+/* 套餐名回到 24px，额度说明降到 14px 灰字——它只是注脚，不是标题。 */
+.pricing-name {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.3;
+  margin: 0 0 6px;
+  color: var(--ink-0);
+  letter-spacing: -0.01em;
+}
+.pricing-tokens {
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.5;
+  margin: 0 0 2px;
+  color: var(--ink-1);
+}
+.pricing-model {
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.5;
+  margin: 0 0 18px;
+  color: var(--ink-2);
+}
+
+/* 支付按钮 14 → 16px，和 28px 价格同一家族的下一档，不再像「小字链接」。 */
+.page-pricing .pricing-actions .btn {
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  min-height: 42px;
+}
+/* 同一页四张卡都是实心红按钮 = 四个焦点。非推荐卡改描边，只有推荐卡实心。 */
+.page-pricing .pricing-card:not(.popular) .pricing-actions .btn-primary {
+  background: transparent;
+  color: var(--cinnabar-text);
+  border: 1px solid var(--border);
+  box-shadow: none;
+}
+.page-pricing .pricing-card:not(.popular) .pricing-actions .btn-primary:hover {
+  background: var(--hover-overlay);
+  border-color: var(--cinnabar);
+  color: var(--cinnabar-text);
+}
+
+/* 导航图标组：与左侧「任务」之间加一条竖细线，组内 gap 10，四枚图标不再连成一片。 */
+.top-nav .nav-icon-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: 6px;
+  padding-left: 12px;
+  border-left: 1px solid var(--border-subtle);
+}
+.top-nav .nav-actions {
+  gap: 10px;
+}
+
+/* ── v3.4（2026-12-08，全部依据实测盒模型） ── */
+
+/* 徽标：components.css 里 left:50% + translate(-50%) 仍在生效时再给 right:14px，
+   左右同时定位会把 46px 的文字框拉成 198px。三个属性必须一起重置。 */
+.pricing-badge {
+  left: auto;
+  right: 14px;
+  top: 14px;
+  transform: none;
+  padding: 3px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  line-height: 19px;
+  background: var(--cinnabar);
+  color: var(--text-on-accent);
+}
+
+/* 计算社科入口：3px 朱砂竖线太抢，换同色系深一档的界线色。 */
+.discipline-card-computational {
+  border-left: 3px solid var(--rule-strong);
+}
+
+/* hero 纵向节奏：副标题到引文 61px、引文到学科卡 85px，两处都收紧。 */
+.hero-section .hero-hint {
+  margin: 0 0 28px;
+}
+.hero-section .hero-motto {
+  margin: 0 0 12px;
+}
+.hero-section {
+  padding: 40px 24px 8px;
+}
+
+/* 价格页底部：卡片区到视口底还剩 120px 空带，收掉一半，让页面重心回暖。 */
+.page-pricing .pricing-grid {
+  margin-bottom: 12px;
+}
+
+/* ── v3.5 hero 左对齐（2026-12-08） ── */
+
+/* 四张学科卡实测 x=104，hero 文字的左边线也落到 104：
+   96px 左内边距 + hero 自身 x=8。 */
+.hero-section {
+  text-align: left;
+  padding-left: 96px;
+  padding-right: 96px;
+}
+.hero-section .hero-title,
+.hero-section .hero-subtitle,
+.hero-section .hero-hint,
+.hero-section .hero-motto {
+  margin-left: 0;
+  margin-right: 0;
+  max-width: 760px;
+}
+.hero-section .hero-title-display {
+  font-size: clamp(2.75rem, 4vw, 3.5rem);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+}
+.hero-section .hero-subtitle {
+  font-size: 16px;
+  line-height: 1.65;
+  color: var(--ink-1);
+  max-width: 620px;
+}
+.hero-section .hero-motto {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ink-2);
+  font-style: italic;
+  padding-left: 12px;
+  border-left: 2px solid var(--rule-strong);
+}
+
+/* ── v3.5b hero 左对齐补刀（2026-12-08） ── */
+
+/* components.css 里 .hero-section 是 flex + align-items:center + text-align:center，
+   只改 text-align 不够，flex 子项仍被居中。三处一起覆盖。 */
+.hero-section {
+  align-items: flex-start;
+  justify-content: flex-start;
+  text-align: left;
+  padding-left: 96px;
+  padding-right: 96px;
+}
+
+/* ── v3.6 纸面提亮（2026-12-08） ── */
+
+/* 三轮盲评的第一句永远是「土黄 / 旧报纸 / 蒙了黄灰滤镜」。这不是某个组件的问题，
+   是画布停在 65% 亮度造成的整体旧化感。只抬画布与卡片，墨色同步下调一档以守住对比度：
+     canvas  #DDD2BC(L .654) → #E7E0D2(L .735)
+     surface #F8F3E9(L .894) → #FCFAF4(L .925)
+   卡片/画布 1.35 → 1.258（仍过 1.20 层次线）；ink2 为守住 4.5:1 由 #6B6153 降到 #62584A
+   （对画布 5.45，对卡片 6.57）。墨纸主题不动。 */
+:root, [data-theme='paper'] {
+  --paper-2: #E7E0D2;
+  --bg-base: #E7E0D2;
+  --bg-card: #FCFAF4;
+  --bg-card-hover: #FFFDF8;
+  --bg-elevated: #FFFFFF;
+  --bg-elevated-hover: #FDFBF6;
+  --bg-input: #FFFDF9;
+  --bg-user-bubble: #F0EBDE;
+  --bg-code: #F4EFE4;
+  --nav-bg: rgba(231, 224, 210, 0.88);
+  --border-subtle: #DCD4C2;
+  --ink-2: #62584A;
+  --ink-3: #8B8072;
+  --hover-overlay: rgba(166, 58, 46, 0.06);
+}
+
+/* ── v3.7 排版失衡三处（2026-12-08 实测） ── */
+
+/* 1. 导航：space-between 把四个子项平推，logo 到面包屑之间裂开 320px。
+      改成 logo 与面包屑相邻，操作区用 margin-left:auto 顶到右边。 */
+.top-nav {
+  justify-content: flex-start;
+  gap: 20px;
+}
+.top-nav .breadcrumb {
+  margin-left: 0;
+}
+.top-nav .nav-actions {
+  margin-left: auto;
+}
+
+/* 2. 计算社科入口：1280×234 只放 3 行字。改为横向条，高度收到 ~112px，
+      图标 40px 居左、文案占中、右侧一枚箭头提示可点。 */
+.home-computational-entry .discipline-card-computational {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  text-align: left;
+  padding: 22px 28px;
+  min-height: 0;
+}
+.home-computational-entry .discipline-icon {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+}
+.home-computational-entry .discipline-card-title {
+  margin: 0 0 4px;
+  flex: 0 0 auto;
+}
+.home-computational-entry .discipline-card-desc {
+  margin: 0;
+  flex: 1 1 auto;
+}
+.home-computational-entry .discipline-card-tags {
+  flex: 0 0 auto;
+  margin: 0;
+}
+.home-computational-entry .discipline-card-computational::before {
+  /* components.css 里那条 3px 渐变顶条在横条形态下会压住内容，去掉。 */
+  display: none;
+}
+
+/* 3. 价格页压到一屏：卡片 380 → 约 330，标题区收紧，去掉多余底边距。 */
+.page-pricing .pricing-title {
+  font-size: 28px;
+  margin: 0 0 20px;
+}
+.page-pricing .pricing-card {
+  padding: 22px 24px 20px;
+}
+.page-pricing .pricing-features {
+  margin: 12px 0 16px;
+}
+.page-pricing .pricing-features li {
+  margin-bottom: 6px;
+  line-height: 1.7;
+}
+.page-pricing .pricing-model {
+  margin-bottom: 10px;
+}
+.page-pricing .pricing-grid {
+  gap: 20px;
+}
+.page-pricing .page-pricing-inner {
+  padding-top: 8px;
+}
+
+/* ── v3.9（2026-12-08） ── */
+
+/* Pro 与「新建」同为 cinnabar 实心，两个同色同权重按钮并排。
+   Pro 是转化入口而非当前任务，降为金褐（--gold 8.7:1 对卡片），
+   cinnabar 只留给「新建」这一个主动作。 */
+.top-nav .nav-btn-upgrade {
+  background: var(--gold);
+  color: var(--text-on-accent);
+  border: 1px solid transparent;
+  box-shadow: none;
+}
+.top-nav .nav-btn-upgrade:hover {
+  background: var(--gold-text);
+  color: var(--text-on-accent);
+}
+
+/* research 左栏：卡片内边距 20 → 24，标签块之间留 8px，正文行高 1.7。 */
+.page-research-workspace .rw-card {
+  padding: 22px 24px;
+}
+.page-research-workspace .rw-card-sub {
+  line-height: 1.7;
+}
+.page-research-workspace .rw-cap-card .rw-pill + .rw-pill {
+  margin-top: 8px;
+}
+
+/* upload 按钮两边加空气中的一行，不再贴着上块的文字。 */
+.page-research-workspace .rw-upload-btn {
+  margin-top: 16px;
+}
+
+/* ── v3.10（2026-12-08） ── */
+
+/* 1. 首屏标题 56px → 44px 上限，副标一起把间距放大，
+   让「标题 : 副标」的字号落差从 3.1 倍回到 2.6 倍。 */
+.landing-hero-title {
+  margin-bottom: 24px;
+}
+.landing-hero-subtitle {
+  font-size: 17px;
+  line-height: 1.65;
+  max-width: 52ch;
+  margin-bottom: 36px;
+}
+.hero-title.hero-title-display {
+  font-size: clamp(2rem, 3vw, 2.75rem);
+  line-height: 1.14;
+}
+
+/* 2. 并列卡片靠 1px 线定边界，不再指望 1.258 的色差。
+   只给「多张并列、需要各自成块」的场景，单卡区域不叠加。 */
+.discipline-cards .discipline-card,
+.pricing-grid .pricing-card,
+.home-features .feature-card {
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-xs);
+}
+.discipline-cards .discipline-card:hover,
+.pricing-grid .pricing-card:hover {
+  border-color: var(--border);
+  box-shadow: var(--shadow-sm);
+}
+
+/* 3. 导航主按钮改墨色实心：cinnabar 留给强调，不拿来当常驻底。 */
+.top-nav .btn-primary {
+  background: var(--ink-0);
+  color: var(--paper-3);
+  border: 1px solid transparent;
+  box-shadow: none;
+}
+.top-nav .btn-primary:hover {
+  background: var(--ink-1);
+  color: var(--paper-3);
+}
+[data-theme='ink'] .top-nav .btn-primary {
+  background: var(--bg-card);
+  color: var(--ink-0);
+}
+
+/* 4. research：标签栏不再贴边；上传按钮降重量，朱砂只留一条左边线。 */
+.page-research-workspace .rw-tabs,
+.page-research-workspace .rw-tabbar {
+  padding: 0 20px;
+  gap: 18px;
+}
+.page-research-workspace .rw-upload-btn,
+.page-research-workspace .btn-primary {
+  background: var(--bg-card);
+  color: var(--ink-0);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--cinnabar);
+  box-shadow: var(--shadow-xs);
+}
+.page-research-workspace .rw-upload-btn:hover,
+.page-research-workspace .btn-primary:hover {
+  background: var(--bg-card-hover);
+  color: var(--ink-0);
+  border-color: var(--border-hover);
+  border-left-color: var(--cinnabar-text);
+}
+
+/* 5. research 右侧空状态：给虚线框 + 居中说明，避免「灰色留白过于空荡」。 */
+.page-research-workspace .rw-empty,
+.page-research-workspace .rw-empty-state {
+  border: 1px dashed var(--rule-strong);
+  border-radius: var(--radius-md);
+  padding: 40px 28px;
+  background: var(--paper-3);
+  color: var(--ink-2);
+  text-align: center;
+}
+
+/* ── v3.11（2026-12-08） ── */
+
+/* 1. 首屏标题与学科卡之间给一段空气。 */
+.hero-section + .discipline-cards,
+.discipline-cards {
+  margin-top: 24px;
+}
+
+/* 2. 导航图标群：组内 12px，组前 14px，避免五个元素挤成一条线。 */
+.top-nav .nav-icon-group {
+  gap: 12px;
+  margin-left: 14px;
+  padding-left: 14px;
+}
+
+/* 3. 学科卡标签：14px + 行高 1.5，上下各 6px，不再贴边。 */
+.discipline-card .discipline-tag,
+.discipline-card .tag {
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 6px 0 0;
+}
+
+/* 4. research 标签选中态：朱砂只留 2px 下划线，文字用墨色。
+   原来整块朱砂实心，一屏里有 9 个标签，朱砂面积直接超 3% 上限。 */
+.page-research-workspace .rw-tab.is-active,
+.page-research-workspace .rw-tab[aria-selected='true'] {
+  background: transparent;
+  color: var(--ink-0);
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--cinnabar);
+}
+
+/* 5. 步骤条：14px、--ink-1，和正文同族但不抢。 */
+.page-research-workspace .rw-step,
+.page-research-workspace .rw-stepper {
+  font-size: 14px;
+  color: var(--ink-1);
+}
+
+/* 6. 左栏输入框与按钮之间留 12px。 */
+.page-research-workspace .rw-project-input + .rw-project-create,
+.page-research-workspace .rw-new-project-btn {
+  margin-top: 12px;
+}
+
+/* 7. 价格卡勾选：--rule(1.45) → --ink-2(6.07)，勾选是信息不是装饰。 */
+.pricing-grid .pricing-features li::before {
+  background: var(--ink-2);
+}
+
+/* 8. CTA 只有推荐卡实心；其余一律描边，描边用能过 4.5 的 --border-hover。 */
+.pricing-grid .pricing-card:not(.popular) .pricing-actions .btn {
+  background: transparent;
+  color: var(--ink-0);
+  border: 1px solid var(--border-hover);
+  box-shadow: none;
+}
+.pricing-grid .pricing-card:not(.popular) .pricing-actions .btn:hover {
+  background: var(--bg-card-hover);
+  border-color: var(--ink-1);
+}
+.pricing-grid .pricing-card.popular .pricing-actions .btn {
+  background: var(--cinnabar);
+  color: var(--text-on-accent);
+  border: 1px solid transparent;
+}
+
+/* 9. 价格数字成为锚点：28 → 32px，上间距 8px。 */
+.pricing-grid .pricing-price {
+  font-size: 32px;
+  line-height: 1.1;
+  margin: 8px 0 10px;
+}

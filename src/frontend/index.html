@@ -12,6 +12,10 @@
   <!-- P2-08：preconnect 只对跨域源有意义；API 与页面同源，之前这条等于空转。 -->
   <link rel="stylesheet" href="/src/styles/components.css">
   <link rel="stylesheet" href="/src/styles/interactions.css">
+  <!-- v3 主题层：双主题 token，覆盖 components.css 里的同名变量。
+       必须排在 components.css 之后，否则旧值会押回来。 -->
+  <link rel="stylesheet" href="/src/styles/theme-v3.css">
+  <link rel="stylesheet" href="/src/styles/layout-v2.css">
 </head>
 <body>
   <div id="app"></div>

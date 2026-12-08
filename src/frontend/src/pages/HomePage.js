@@ -8,9 +8,11 @@ import { DISCIPLINE_ICONS, iconMicroscope, iconLibrary, iconLink, iconPen, iconC
 export function HomePage() {
   const page = createElement('div', { className: 'page active page-home' });
 
+  // 品牌标记只在导航里出现一次。hero 里再放一个 SM 方块是重复信息，
+  // 而且会把整块内容往下压 96px，首屏留白被挤到学科卡上。
   const hero = createElement('div', { className: 'hero-section' },
-    createElement('div', { className: 'hero-logo' }, 'SM'),
-    createElement('h1', { className: 'hero-title hero-title-display' }, 'ScholarMind'),
+    // 品牌名已经在左上角标住，首屏标题再说一遍是重复；这里给它一句主张。
+    createElement('h1', { className: 'hero-title hero-title-display' }, '每一句，都能追到出处'),
     createElement('p', { className: 'hero-subtitle' }, '上传文献，检索证据，核对来源，导出成稿'),
     createElement('p', { className: 'hero-hint' }, '先选学科，再进研究工作区'),
     createElement('p', { className: 'hero-motto' }, '"学问之道，无他，求其放心而已" ——《孟子·告子上》'),

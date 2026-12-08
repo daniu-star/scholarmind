@@ -21,6 +21,8 @@ const MENU_DELAY = 1000; // 下拉移开后的收起延迟 ms
 let inited = false;
 /** @type {Set<Function>} */
 const cleanups = [];
+/** initReveal() 建立的「重新观测 + 几何补扫」，decorate() 加完 .reveal 后调用。 */
+let syncReveal = null;
 
 /* ── 1. 自定义光标 ─────────────────────────────────────────────── */
 function initCursor() {
@@ -238,18 +240,28 @@ function initReveal() {
     requestAnimationFrame(sweep);
   };
 
-  observeAll();
-  sweep();
+  // 给 decorate() 用：新加的 .reveal 必须重新 observe 并立刻做一次几何判定，
+  // 否则首屏内的元素会一直停在 opacity:0（IO 不会对未观测节点回调）。
+  syncReveal = () => {
+    observeAll();
+    sweep();
+  };
+
+  syncReveal();
   window.addEventListener('scroll', onScroll, { passive: true });
 
   // 路由切换后新页面才有 .reveal 节点
-  const mo = new MutationObserver(() => observeAll());
+  const mo = new MutationObserver(() => {
+    observeAll();
+    sweep();
+  });
   mo.observe(document.body, { childList: true, subtree: true });
 
   cleanups.push(() => {
     io.disconnect();
     mo.disconnect();
     window.removeEventListener('scroll', onScroll);
+    syncReveal = null;
   });
 }
 
@@ -357,10 +369,13 @@ export function initInteractions() {
   initCursor();
   initMenus();
   initSpotlight();
-  initReveal();
   initTilt();
   initMagnetic();
+  // 顺序要紧：先给首屏打 .reveal，再建 IntersectionObserver，
+  // 否则 observeAll() 扫不到任何节点，首屏内容会一直透明。
   decorate();
+  initReveal();
+  if (typeof syncReveal === 'function') syncReveal();
 
   // 懒加载出来的卡片（素材面板、右键菜单之后展开的列表）也需要标记。
   // 用 rAF 合并，避免流式渲染时每帧都扫一遍 DOM。
@@ -416,12 +431,16 @@ const REVEAL_SKIP = ['site-header', 'site-footer', 'version-footer', 'page-loadi
 
 function decorateReveal(root) {
   const page = root.querySelector ? root.querySelector('.page.active') : null;
-  if (!page) return;
+  if (!page) return 0;
+  let added = 0;
   Array.from(page.children).forEach((el) => {
     if (REVEAL_SKIP.some((cls) => el.classList.contains(cls))) return;
     if (el.hasAttribute('data-in')) return;
+    if (el.classList.contains('reveal')) return;
     el.classList.add('reveal');
+    added += 1;
   });
+  return added;
 }
 
 /**
@@ -450,7 +469,9 @@ export function decorate(root = document) {
       }
     });
   });
-  decorateReveal(root);
+  const added = decorateReveal(root);
+  // 新加的 .reveal 若已在视口内，立刻置 data-in，不等滚动。
+  if (added > 0 && typeof syncReveal === 'function') syncReveal();
   decorateLabels(root);
 }
 
