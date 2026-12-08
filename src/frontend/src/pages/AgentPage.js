@@ -932,6 +932,17 @@ export function AgentPage({ agentId } = {}) {
             const time = createElement('div', { className: 'chat-bubble-time' }, formatTime());
             aiBubble.appendChild(time);
           }
+          // B3-2：命中 max_tokens 时后端置 truncated，这里必须显式说出来。
+          // 否则用户拿到的是一份看起来完整的半截回答，会当成结论用。
+          if (meta2 && meta2.truncated && aiBubble) {
+            aiBubble.appendChild(
+              createElement(
+                'div',
+                { className: 'chat-truncated' },
+                '回答超出单次输出上限，已在此截断。可以让我「继续写」接着补完。'
+              )
+            );
+          }
           chatMessages.push({ role: 'assistant', content: aiContent, meta: meta2 });
           updateTaskProgress('已完成', taskStepsDef.length);
           removeUndoBar();

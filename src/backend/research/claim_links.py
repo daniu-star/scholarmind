@@ -174,8 +174,20 @@ def link_finding(finding: Dict[str, Any], sources: List[Dict[str, Any]]) -> Dict
     }
 
 
-def summarize(findings: List[Dict[str, Any]]) -> Dict[str, int]:
-    """报告级覆盖率：只统计「抽到引用锚点」的诊断项，避免分母虚高。"""
+def summarize(findings: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """报告级覆盖：三种分母分开给，不允许任何一方被省略而显得更高。
+
+    旧版只统计「抽到引用锚点」的诊断项，理由是「避免分母虚高」——但那让
+    10 条诊断里 2 条谈引用、2 条对上时显示成 100%，读者看不出另外 8 条
+    根本没谈文献。现在 findings 永远是全部分母，另给两个分项：
+
+    - ``findings``：全部诊断条数，唯一分母
+    - ``with_citations``：其中抽到引用锚点的条数（有多少条在谈文献）
+    - ``with_source_link``：对上项目来源的条数
+    - ``source_gap``：引用了文献但一条都没对上的条数
+    - ``citation_coverage``：在「谈文献的那部分」里的对上比例，0~1
+    - ``overall_coverage``：在全部诊断里的对上比例，0~1
+    """
     with_anchor = 0
     with_link = 0
     gap = 0
@@ -186,9 +198,12 @@ def summarize(findings: List[Dict[str, Any]]) -> Dict[str, int]:
                 with_link += 1
             elif finding.get("source_gap"):
                 gap += 1
+    total = len(findings)
     return {
-        "findings": len(findings),
+        "findings": total,
         "with_citations": with_anchor,
         "with_source_link": with_link,
         "source_gap": gap,
+        "citation_coverage": (with_link / with_anchor) if with_anchor else 0.0,
+        "overall_coverage": (with_link / total) if total else 0.0,
     }

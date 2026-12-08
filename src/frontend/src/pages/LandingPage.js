@@ -24,7 +24,7 @@ export function LandingPage() {
       createElement('div', { className: 'global-nav-logo-icon' }, 'S'),
       createElement('span', { className: 'global-nav-brand-text' }, 'ScholarMind'),
     ),
-    createElement('button', { className: 'global-nav-cta' }, '产品使用',
+    createElement('button', { className: 'global-nav-cta' }, '进入工作区',
       // Inline arrow SVG
       createElement('span', { innerHTML: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>' }),
     ),
@@ -47,16 +47,18 @@ export function LandingPage() {
   });
   nav.appendChild(themeToggle);
   nav.querySelector('.global-nav-brand').addEventListener('click', () => navigateTo('landing'));
-  nav.querySelector('.global-nav-cta').addEventListener('click', () => navigateTo('homepage'));
+  // B3-1：按钮写「进入工作区」就必须进工作区，不能落到学科选择页。
+  nav.querySelector('.global-nav-cta').addEventListener('click', () => navigateTo('research'));
   page.appendChild(nav);
 
   // ── Hero ──
   const hero = createElement('section', { className: 'landing-hero' },
     createElement('div', { className: 'landing-hero-aura' }),
     createElement('div', { className: 'landing-hero-content' },
-      createElement('h1', { className: 'landing-hero-title' }, '从选题到成稿，每处引用都能点回原文'),
+      // B3-1：只在这里保留主张，其余位置改述机制（文案席要求全站该承诺只剩 1 处）。
+      createElement('h1', { className: 'landing-hero-title' }, '从选题到成稿，引用有据可查'),
       createElement('p', { className: 'landing-hero-subtitle' },
-        '上传文献，检索证据，核对来源，导出符合期刊要求的 Word。写下的每一句，都能追到具体页码。'),
+        '上传文献，检索证据，核对来源，导出 Word。DOI 引用去 Crossref 取元数据并标出来源；自由文本不做猜测匹配。'),
       createElement('div', { className: 'landing-hero-cta' },
         createElement('button', { className: 'landing-btn-primary' }, '开始使用'),
         createElement('button', { className: 'landing-btn-secondary' }, '了解更多'),
@@ -116,7 +118,7 @@ export function LandingPage() {
     createElement('div', { className: 'landing-feature-block reveal' },
       createElement('div', { className: 'landing-feature-text' },
         createElement('div', { className: 'landing-feature-tag' }, '知识增强'),
-        createElement('h2', { className: 'landing-feature-title' }, 'RAG 知识检索，让每一句话都有据可依'),
+        createElement('h2', { className: 'landing-feature-title' }, 'RAG 知识检索，每条结论都标出来源'),
         createElement('p', { className: 'landing-feature-desc' },
           '接入 CNKI、WoS、Scopus、PubMed 等学术数据库的元数据，按主题检索相关文献，结果附来源。'),
       ),
@@ -262,13 +264,13 @@ export function LandingPage() {
             'ScholarMind',
           ),
           createElement('p', { className: 'landing-footer-tagline' },
-            '选题、取证、写作、外审，一条能回到原文的研究流程。'),
+            '选题、取证、写作、外审，四个工作台连成一条流程。'),
         ),
         createElement('div', { className: 'landing-footer-col' },
           createElement('h4', {}, '产品'),
           createElement('ul', {},
             footerItem('Agent 对话', 'homepage'),
-            footerItem('论文工作台', 'writing'),
+            footerItem('写作工作台', 'writing'),
             footerItem('计算社会科学', 'computational'),
             footerItem('研究工作区', 'research'),
           ),

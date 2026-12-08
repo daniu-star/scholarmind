@@ -42,12 +42,17 @@ def _make_response(status_code: int = 429) -> httpx.Response:
     return httpx.Response(status_code=status_code, request=_make_request())
 
 
-def _make_completion(content: str = "hello"):
-    """构造一个模拟的 chat completion 响应"""
+def _make_completion(content: str = "hello", finish_reason: str = "stop"):
+    """构造一个模拟的 chat completion 响应
+
+    finish_reason 显式给 "stop"：MagicMock 的任意属性都不等于字符串，
+    不显式设置就无法测试 truncated 的判定分支。
+    """
     msg = MagicMock()
     msg.content = content
     choice = MagicMock()
     choice.message = msg
+    choice.finish_reason = finish_reason
     resp = MagicMock()
     resp.choices = [choice]
     return resp

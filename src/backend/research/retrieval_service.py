@@ -225,17 +225,80 @@ def _query_terms(query: str) -> list[str]:
     return unique
 
 
-def _lexical_score(text: str, terms: Sequence[str]) -> float:
+_BM25_K1 = 1.2
+_BM25_B = 0.75
+
+
+def _document_frequency(
+    texts: Sequence[str], terms: Sequence[str]
+) -> dict[str, int]:
+    """按子串计数的文档频率。
+
+    中文两字切分后不是空格分隔的词，用分词库数文档频率成本与失真都更大，
+    这里直接数「有多少块包含该子串」——与 ``_lexical_score`` 的 ``count()``
+    口径一致，不存在两套统计互相打架。
+    """
+    counts = {term: 0 for term in terms}
+    for text in texts:
+        haystack = text.casefold()
+        for term in terms:
+            if term in haystack:
+                counts[term] += 1
+    return counts
+
+
+def _idf_map(df: dict[str, int], corpus_size: int) -> dict[str, float]:
+    """BM25 的 IDF；``ln(1 + ...)`` 保证恒正。
+
+    恒正是必要的：若允许负 IDF，一个只在长尾块出现的词会把该块分数拉成负数，
+    排序里反而排到全零的块后面，等于惩罚正确答案。
+    """
+    size = max(corpus_size, 1)
+    return {
+        term: math.log(1.0 + (size - freq + 0.5) / (freq + 0.5))
+        for term, freq in df.items()
+    }
+
+
+def _lexical_score(
+    text: str,
+    terms: Sequence[str],
+    *,
+    idf: Optional[dict[str, float]] = None,
+    avg_len: float = 0.0,
+    k1: float = _BM25_K1,
+    b: float = _BM25_B,
+) -> float:
+    """BM25-lite 打分。
+
+    ``idf`` 为 None 时保留「词频 × 词长」的旧口径，仅用于对照实验与单测；
+    生产路径（``search``）一定传 idf。
+    """
     haystack = text.casefold()
+    if not terms:
+        return 0.0
+
+    if idf is None:
+        legacy = 0.0
+        for term in terms:
+            hits = haystack.count(term)
+            if hits:
+                legacy += hits * (1.0 + math.log2(1.0 + len(term)))
+        if legacy <= 0:
+            return 0.0
+        return legacy / math.sqrt(1.0 + len(text) / 400.0)
+
+    norm_len = (len(text) / avg_len) if avg_len > 0 else 1.0
     score = 0.0
     for term in terms:
         hits = haystack.count(term)
-        if hits:
-            score += hits * (1.0 + math.log2(1.0 + len(term)))
-    if score <= 0:
-        return 0.0
-    # 长度归一化：避免超长块因词频堆积霸榜
-    return score / math.sqrt(1.0 + len(text) / 400.0)
+        if not hits:
+            continue
+        weight = idf.get(term, 0.0)
+        if weight <= 0:
+            continue
+        score += weight * hits * (k1 + 1.0) / (hits + k1 * (1.0 - b + b * norm_len))
+    return score
 
 
 def _cosine(a: Sequence[float], b: Sequence[float]) -> float:
@@ -372,8 +435,14 @@ async def search(
     terms = _query_terms(query)
     if not terms:
         return []
+    # B3-4：IDF 来自本次候选块，高频通用词（"研究""方法"）自动降权，
+    # 长尾词（"平台化""可供性"）权重上来。
+    texts = [chunk.text for chunk in chunks]
+    idf = _idf_map(_document_frequency(texts, terms), len(texts))
+    avg_len = (sum(len(item) for item in texts) / len(texts)) if texts else 0.0
     lexical_scored = [
-        (chunk, _lexical_score(chunk.text, terms)) for chunk in chunks
+        (chunk, _lexical_score(chunk.text, terms, idf=idf, avg_len=avg_len))
+        for chunk in chunks
     ]
     return _rank(
         lexical_scored,

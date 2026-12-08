@@ -109,7 +109,9 @@ async def test_diagnosis_section_appends_source_reference(db):
     assert "引言第三段的因果论断没有来源支撑。" in body
     assert "依据：Platformization and youth sociability" in body
     assert "［摘要］" in body
-    assert "来源对账：1 条诊断中 1 条对上了项目来源" in body
+    # B3-3：分母固定为全部诊断，并交代其中多少条含文献引用。
+    assert "来源对账：共 1 条诊断，其中 1 条含文献引用，1 条对上了项目来源" in body
+    assert meta["report_source_quoted_count"] == 1
     assert meta["report_source_linked_count"] == 1
     assert meta["report_source_gap_count"] == 0
 
@@ -193,3 +195,94 @@ def test_format_helpers_are_readable():
     assert export_service._format_citation_miss({"kind": "doi", "value": "10.1/abc"}).startswith("DOI ")
     miss = export_service._format_citation_miss({"kind": "author_year", "value": "王强", "year": "2021"})
     assert miss == "王强 2021"
+
+
+@pytest.mark.asyncio
+async def test_diagnosis_section_separates_quoted_from_plain(db):
+    """没有文献引用的诊断项不能被从分母里悄悄拿掉。
+
+    旧版口径是「只统计抽到引用锚点的诊断项，避免分母虚高」，两条诊断里若只有
+    一条谈文献、且它恰好对上了来源，读数会是 100% —— 读者看不出另一条根本没谈
+    文献。这里锁住：分母恒为全部分数，并显式说明其余条目的依据来源。
+    """
+    db.add(Project(id="proj_mix", owner_id=1, title="混合项目"))
+    await db.flush()
+    db.add(
+        Document(
+            id="doc_mix",
+            project_id="proj_mix",
+            owner_id=1,
+            filename="论文.md",
+            mime="text/markdown",
+            size_bytes=10,
+            content_hash="hash-doc-mix",
+            current_version_id=None,
+        )
+    )
+    await db.flush()
+    db.add(
+        DocumentVersion(
+            id="ver_mix",
+            document_id="doc_mix",
+            version_no=1,
+            content_hash="hash-ver-mix",
+            text="引言（Li, 2020）。方法与结果缺失。",
+            codepoints=20,
+            parse_status="complete",
+            source="upload",
+        )
+    )
+    await db.flush()
+    db.add(
+        SourceRecord(
+            id="src_mix",
+            owner_id=1,
+            project_id="proj_mix",
+            title="Platformization and youth sociability",
+            authors="Li Wei",
+            year=2020,
+            doi="10.1177/0163443720916402",
+            provider="crossref",
+            metadata_status="resolved",
+            material_level="abstract",
+        )
+    )
+    await db.flush()
+    db.add(
+        ResearchTask(
+            id="rtask_mix",
+            owner_id=1,
+            project_id="proj_mix",
+            kind="review",
+            objective="诊断",
+            state_revision=1,
+            attempt_no=1,
+            billing_group_id="bg_mix",
+        )
+    )
+    await db.flush()
+    # 第 1 条谈文献（能对上来源），第 2 条谈结构（完全不涉及文献）。
+    db.add(_finding_row(id="find_mix_a", task_id="rtask_mix", version_id="ver_mix"))
+    db.add(
+        _finding_row(
+            id="find_mix_b",
+            task_id="rtask_mix",
+            version_id="ver_mix",
+            category="structure",
+            problem="缺少方法一节。",
+            reason="全文没有交代数据来源与分析步骤。",
+            recommendation="补方法一节。",
+            quote="",
+        )
+    )
+    await db.flush()
+
+    version = await db.get(DocumentVersion, "ver_mix")
+    lines, meta = await export_service._diagnosis_section(db, 1, version)
+    body = "\n".join(lines)
+
+    assert meta["report_finding_count"] == 2
+    assert meta["report_source_quoted_count"] == 1
+    assert meta["report_source_linked_count"] == 1
+    assert "共 2 条诊断" in body
+    assert "其余 1 条依据是原文引用块" in body

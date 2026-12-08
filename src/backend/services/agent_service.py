@@ -232,6 +232,7 @@ class AgentService(IAgentService):
         _llm = llm_client
         agent_cfg = _get_agent_llm_config(agent_id)
         llm_start = time.monotonic()
+        truncated = False
         try:
             response = await _llm.chat_messages(
                 messages=messages,
@@ -243,6 +244,11 @@ class AgentService(IAgentService):
                 session_key=f"chat:{user_id}:{session_id}",
             )
             reply = response.content
+            truncated = bool(getattr(response, "truncated", False))
+            if truncated:
+                logger.warning(
+                    f"chat_truncated session={session_id} agent={agent_id} reply_len={len(reply)}"
+                )
             latency_ms = int((time.monotonic() - llm_start) * 1000)
             # P1: 记录 LLM 调用成功日志
             await self._log_agent_execution(
@@ -326,6 +332,9 @@ class AgentService(IAgentService):
             "chart_info": None,
             "cnki_results": cnki_results,
             "skill_hint": skill_hint,
+            # 命中 max_tokens 时为 True：前端据此提示「回答被截断」，
+            # 而不是把半截答案当完整结果展示。
+            "truncated": truncated,
         }
 
     # ── Stream chat method (WebSocket) ───────────────────
@@ -377,6 +386,7 @@ class AgentService(IAgentService):
         _llm = llm_client
         full_reply = ""
         degraded = False
+        truncated = False
         llm_start = time.monotonic()
         try:
             # 使用 per-agent 配置的 temperature/max_tokens
@@ -396,6 +406,8 @@ class AgentService(IAgentService):
                     yield {"type": "token", "content": token}
         except LLMTruncatedError:
             # P0 修复: 流式因 max_tokens 截断时优雅结束（不抛 TypeError，已收到的部分回复有效）
+            # B3-2: 但必须让用户知道这是半截答案 —— 置 truncated 标记，随 done 事件下发。
+            truncated = True
             logger.info(f"stream_truncated session={session_id} agent={agent_id} reply_len={len(full_reply)}")
         except Exception as e:
             latency_ms = int((time.monotonic() - llm_start) * 1000)
@@ -464,6 +476,7 @@ class AgentService(IAgentService):
             "chart_info": None,
             "cnki_results": None,
             "skill_hint": self._detect_skill_hint(full_reply, message, skills_used),
+            "truncated": truncated,
         }
 
         # ── 仅延迟慢操作（CNKI 需要额外 LLM 调用）到后台 ──

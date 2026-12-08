@@ -78,13 +78,38 @@ def proxy_session_headers(session_key: Optional[str]) -> Optional[dict]:
     return {header: str(session_key)}
 
 
+def _finish_reason(completion) -> Optional[str]:
+    """取 finish_reason，取不到时返回 None。
+
+    上游兼容网关偶尔不回 choices[0].finish_reason，这里全部按「未知」处理，
+    不能因为读不到就当成正常结束 —— 调用方需要的是「已知未截断」。
+    """
+    try:
+        reason = completion.choices[0].finish_reason
+    except (AttributeError, IndexError, TypeError):
+        return None
+    # 只认字符串。兼容网关或 mock 可能给回非字符串对象，这时按「未知」处理，
+    # 绝不能让它意外等于 "length" 或意外不等于。
+    return reason if isinstance(reason, str) else None
+
+
 class LLMResponse:
     """LLM 响应包装"""
 
-    def __init__(self, content: str, *, raw=None, thought: Optional[str] = None):
+    def __init__(
+        self,
+        content: str,
+        *,
+        raw=None,
+        thought: Optional[str] = None,
+        truncated: bool = False,
+    ):
         self.content = content
         self.raw = raw
         self.thought = thought  # CoT 思考过程（如有）
+        # True 表示命中 max_tokens 被切断，content 只是半截答案。
+        # 非流式路径以前完全不看 finish_reason，断尾回答会被当成成功返回。
+        self.truncated = truncated
 
     def __str__(self) -> str:
         return self.content
@@ -225,7 +250,11 @@ class LLMClient:
             completion = await _call()
             deepseek_circuit_breaker.record_success()
             content = completion.choices[0].message.content or ""
-            return LLMResponse(content=content, raw=completion)
+            return LLMResponse(
+                content=content,
+                raw=completion,
+                truncated=_finish_reason(completion) == "length",
+            )
         except _RETRYABLE_EXCEPTIONS as e:
             deepseek_circuit_breaker.record_failure()
             logger.error(f"llm_call_failed error={e} error_type={type(e).__name__}")
@@ -366,7 +395,11 @@ class LLMClient:
             completion = await _call()
             deepseek_circuit_breaker.record_success()
             content = completion.choices[0].message.content or ""
-            return LLMResponse(content=content, raw=completion)
+            return LLMResponse(
+                content=content,
+                raw=completion,
+                truncated=_finish_reason(completion) == "length",
+            )
         except _RETRYABLE_EXCEPTIONS as e:
             deepseek_circuit_breaker.record_failure()
             logger.error(f"llm_chat_messages_failed error={e} error_type={type(e).__name__}")
@@ -487,7 +520,11 @@ class LLMClient:
             completion = await _call()
             deepseek_circuit_breaker.record_success()
             content = completion.choices[0].message.content or ""
-            return LLMResponse(content=content, raw=completion)
+            return LLMResponse(
+                content=content,
+                raw=completion,
+                truncated=_finish_reason(completion) == "length",
+            )
         except _RETRYABLE_EXCEPTIONS as e:
             deepseek_circuit_breaker.record_failure()
             logger.error(f"llm_vision_failed error={e}")

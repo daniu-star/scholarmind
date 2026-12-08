@@ -60,6 +60,9 @@ async function streamChat(params, { onToken, onThought, onOptions, onDone, onErr
                 chart_info: data.chart_info || null,
                 cnki_results: data.cnki_results || null,
                 skill_hint: data.skill_hint || null,
+                // B3-2：命中 max_tokens 时后端置位，前端必须显示出来，
+                // 否则半截答案看起来和完整答案一样。
+                truncated: !!data.truncated,
               });
               break;
             case 'error': if (onError) onError(new Error(data.message || '未知错误')); break;

@@ -133,19 +133,24 @@ class TestLinkFinding:
         link = claim_links.link_finding(finding, sources)
         assert len(link["source_links"]) <= claim_links.MAX_LINKS_PER_FINDING
 
-    def test_summarize_counts_only_findings_with_anchors(self):
+    def test_summarize_counts_citations_but_keeps_full_denominator(self):
+        """with_citations 只数真正抽到锚点的条目，但分母必须是全部诊断。
+
+        B3-3 之前这里是精确相等断言，把「分母只算谈引用的那部分」锁成了契约；
+        现在 findings 恒为全部分数，另给两个覆盖率，两者不能互相顶替。
+        """
         findings = [
             {"citation_anchors": 1, "source_links": [{"source_id": "a"}], "source_gap": False},
             {"citation_anchors": 1, "source_links": [], "source_gap": True},
             {"citation_anchors": 0, "source_links": [], "source_gap": False},
         ]
         stats = claim_links.summarize(findings)
-        assert stats == {
-            "findings": 3,
-            "with_citations": 2,
-            "with_source_link": 1,
-            "source_gap": 1,
-        }
+        assert stats["findings"] == 3  # 全部分母
+        assert stats["with_citations"] == 2  # 只有 2 条真的在谈文献
+        assert stats["with_source_link"] == 1
+        assert stats["source_gap"] == 1
+        assert stats["citation_coverage"] == pytest.approx(0.5)
+        assert stats["overall_coverage"] == pytest.approx(1 / 3)
 
 
 
@@ -302,3 +307,29 @@ class TestFindingsWiring:
         # 别人项目里同名同 DOI 的来源不能算进来。
         assert findings[0].source_links == []
         assert findings[0].source_gap is True
+
+
+def test_summarize_keeps_all_findings_in_denominator():
+    """分母恒为全部诊断；谈文献的那部分单独给覆盖率。"""
+    findings = [
+        {"citation_anchors": 2, "source_links": [{"title": "a"}], "source_gap": False},
+        {"citation_anchors": 1, "source_links": [], "source_gap": True},
+        {"citation_anchors": 0, "source_links": [], "source_gap": False},
+        {"citation_anchors": 0, "source_links": [], "source_gap": False},
+    ]
+    summary = claim_links.summarize(findings)
+
+    assert summary["findings"] == 4
+    assert summary["with_citations"] == 2
+    assert summary["with_source_link"] == 1
+    assert summary["source_gap"] == 1
+    # 两种覆盖率都必须给，且不能互相顶替
+    assert summary["citation_coverage"] == pytest.approx(0.5)
+    assert summary["overall_coverage"] == pytest.approx(0.25)
+
+
+def test_summarize_empty_list_does_not_divide_by_zero():
+    summary = claim_links.summarize([])
+    assert summary["findings"] == 0
+    assert summary["citation_coverage"] == 0.0
+    assert summary["overall_coverage"] == 0.0

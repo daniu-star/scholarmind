@@ -12,8 +12,9 @@ export function HomePage() {
   // 而且会把整块内容往下压 96px，首屏留白被挤到学科卡上。
   const hero = createElement('div', { className: 'hero-section' },
     // 品牌名已经在左上角标住，首屏标题再说一遍是重复；这里给它一句主张。
-    createElement('h1', { className: 'hero-title hero-title-display' }, '每一句，都能追到出处'),
-    createElement('p', { className: 'hero-subtitle' }, '上传文献，检索证据，核对来源，导出成稿'),
+    // B3-1：同一句主张只在落地页出现一次，首页只描述这套动作。
+    createElement('h1', { className: 'hero-title hero-title-display' }, '从上传文献到导出成稿'),
+    createElement('p', { className: 'hero-subtitle' }, '检索证据、核对来源、按刊排版，每一步都留下记录'),
     createElement('p', { className: 'hero-hint' }, '先选学科，再进研究工作区'),
     createElement('p', { className: 'hero-motto' }, '"学问之道，无他，求其放心而已" ——《孟子·告子上》'),
   );

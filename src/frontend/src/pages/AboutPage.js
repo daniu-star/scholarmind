@@ -35,9 +35,9 @@ export function AboutPage() {
     createElement('p', { className: 'about-section-subtitle' }, '四大引擎驱动学术研究的全流程智能化'),
     createElement('div', { className: 'about-cards-grid' },
       ...[
-        { title: '多 Agent 协作', desc: '五大 Agent 各司其职，从选题、检索、写作到审稿，智能分工、协同推进。' },
+        { title: '多 Agent 协作', desc: '多位 Agent 各司其职，从选题、检索、写作到审稿，分工推进。' },
         { title: 'RAG 知识增强', desc: '对接学术数据库元数据与向量检索；引用可回溯到已保存的来源记录。' },
-        { title: '学科化流程', desc: '五大学科专属研究范式，依据学科特性定制研究路径与写作规范。' },
+        { title: '学科化流程', desc: '工科、理科、人文社科、交叉学科四条研究范式，按学科特性定研究路径与写作规范。' },
         { title: '循环审稿', desc: '生成、外审、修改多轮迭代打磨，每一稿都有专家级反馈。' },
       ].map(c =>
         createElement('div', { className: 'about-card' },
@@ -87,8 +87,8 @@ export function AboutPage() {
     createElement('p', { className: 'about-section-subtitle' }, '为学术研究深度定制的差异化能力'),
     ...[
       { title: 'Flash / Pro 双模型', desc: 'Flash 模型快速应答，秒级响应研究提问；Pro 模型深度推理，逐层剖析复杂论证。一快一深，按需切换。' },
-      { title: '学科化定制', desc: '五大学科专属研究范式，依据学科特性定制研究路径、方法选择与写作规范，让方法与内容深度契合。' },
-      { title: '论文排版', desc: '内置期刊通用格式模板，自动整理参考文献与图表，导出 Word 供投稿前核对。' },
+      { title: '学科化定制', desc: '工科、理科、人文社科、交叉学科四条研究范式，按学科特性定研究路径、方法选择与写作规范。' },
+      { title: '论文排版', desc: '按通用学术格式导出 Word：字号、行距、首行缩进、三线表、页边距。期刊专项排版尚未完成。' },
     ].map(f =>
       createElement('div', { className: 'about-feature-block' },
         createElement('div', { className: 'about-feature-content' },
@@ -105,12 +105,14 @@ export function AboutPage() {
   // 这里只写可核对的事实，不写承诺。
   const privacy = createElement('section', { className: 'about-section', id: 'about-privacy' },
     createElement('h2', { className: 'about-section-title' }, '数据与隐私'),
-    createElement('p', { className: 'about-section-subtitle' }, '你的文稿存在哪里、发给谁、能不能删掉'),
+    createElement('p', { className: 'about-section-subtitle' }, '文稿的存储位置、模型调用范围与删除方式'),
     createElement('div', { className: 'about-privacy-list' },
       ...[
         { k: '存储位置', v: '项目、文档与诊断记录保存在服务端数据库，按账号隔离；同一账号换设备可继续。' },
-        { k: '模型调用', v: '生成与诊断时，相关正文片段会发送给模型服务商用于本次推理；不用于训练，也不转发给第三方。' },
+        { k: '模型调用', v: '生成与诊断时，相关正文片段会发送给第三方模型服务商用于本次推理；不用于训练，也不转售。' },
+        { k: '模型服务商', v: '当前接入第三方大模型 API（OpenAI 兼容协议）；每次请求只包含本次推理所需的正文片段。' },
         { k: '引用核对', v: '只有你自己填写的 DOI 会去 Crossref 查询元数据；自由文本引用不会被猜测匹配。' },
+        { k: '本页更新', v: '2026-12-09' },
         { k: '删除', v: '删除文档后，其正文立即从检索范围移除；已生成的导出文件不受影响。' },
         { k: '本地部署', v: '企业版支持私有化部署，数据不出内网；个人版为云端服务，不自带离线模式。' },
       ].map(item =>

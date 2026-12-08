@@ -305,6 +305,7 @@ async def _diagnosis_section(
         lines.append("本次全文诊断未发现需要修改的问题（覆盖范围以对应任务报告为准）。")
     linked_count = 0
     gap_count = 0
+    quoted_count = 0
     for row in findings:
         method = "结构性检查" if row.verification_method == "structural" else "模型阅读推断"
         line = f"- [{row.severity}/{row.category}] {row.problem}（检查方式：{method}）"
@@ -314,6 +315,8 @@ async def _diagnosis_section(
             {"quote": row.quote, "problem": row.problem, "reason": row.reason},
             project_sources,
         )
+        if link["citation_anchors"]:
+            quoted_count += 1
         if link["source_links"]:
             linked_count += 1
             refs = "；".join(
@@ -328,14 +331,21 @@ async def _diagnosis_section(
             line += f" 依据：引用的文献不在项目来源里（{misses}）"
         lines.append(line)
     if findings:
-        summary = f"来源对账：{len(findings)} 条诊断中 {linked_count} 条对上了项目来源"
+        # B3-3：分母写死在「全部诊断」，再逐个交代其余各类，避免读者把
+        # 「对上了几条」误读成覆盖率。其余诊断的依据是原文引用块，不是文献。
+        summary = f"来源对账：共 {len(findings)} 条诊断，其中 {quoted_count} 条含文献引用"
+        summary += f"，{linked_count} 条对上了项目来源"
         if gap_count:
             summary += f"，{gap_count} 条引用的文献不在项目来源里"
+        rest = len(findings) - quoted_count
+        if rest:
+            summary += f"；其余 {rest} 条依据是原文引用块，不涉及文献对账"
         lines.extend(["", summary + "。资料口径：该摘要只索引元数据与摘要级材料，不表示已读全文。"])
     lines.extend(["", f"说明：{_EXPORT_DIAGNOSIS_DISCLAIMER}"])
     return lines, {
         "report_finding_count": len(findings),
         "report_task_count": len(review_tasks),
+        "report_source_quoted_count": quoted_count,
         "report_source_linked_count": linked_count,
         "report_source_gap_count": gap_count,
         "report_disclaimer": _EXPORT_DIAGNOSIS_DISCLAIMER,
