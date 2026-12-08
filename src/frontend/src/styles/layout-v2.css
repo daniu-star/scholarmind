@@ -488,7 +488,11 @@
      surface #F8F3E9(L .894) → #FCFAF4(L .925)
    卡片/画布 1.35 → 1.258（仍过 1.20 层次线）；ink2 为守住 4.5:1 由 #6B6153 降到 #62584A
    （对画布 5.45，对卡片 6.57）。墨纸主题不动。 */
-:root, [data-theme='paper'] {
+:root:not([data-theme='ink']), [data-theme='paper'] {
+  /* 这一块原本写的是 `:root, [data-theme='paper']`。`:root` 对 <html> 永远成立，
+     而本文件在 theme-v3.css 之后加载、特异性同为 (0,1,0) → 后加载者胜出，
+     于是墨纸主题也被灌了纸本底色：浅字压浅底，实测 #homepage 主标题只有 1.09:1。
+     排除 [data-theme='ink'] 之后两套主题才各归各。 */
   --paper-2: #E7E0D2;
   --bg-base: #E7E0D2;
   --bg-card: #FCFAF4;

@@ -33,6 +33,18 @@ function initCursor() {
   ring.className = 'cursor-ring';
   ring.setAttribute('aria-hidden', 'true');
   const dot = document.createElement('div');
+  // 按下时方框收小（CSS 在 body.is-pressing 上），抬手立即恢复。
+  // 用 body 上的类而不是 :active，因为光标元素自身不接收指针事件。
+  const pressOn = () => document.body.classList.add('is-pressing');
+  const pressOff = () => document.body.classList.remove('is-pressing');
+  document.addEventListener('pointerdown', pressOn, { passive: true });
+  document.addEventListener('pointerup', pressOff, { passive: true });
+  document.addEventListener('pointercancel', pressOff, { passive: true });
+  cleanups.push(() => {
+    document.removeEventListener('pointerdown', pressOn);
+    document.removeEventListener('pointerup', pressOff);
+    document.removeEventListener('pointercancel', pressOff);
+  });
   dot.className = 'cursor-dot';
   dot.setAttribute('aria-hidden', 'true');
   document.body.appendChild(ring);

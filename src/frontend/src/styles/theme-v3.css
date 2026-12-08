@@ -261,3 +261,216 @@ body::after {
 .dropdown-menu {
   box-shadow: var(--shadow-float) !important;
 }
+
+/* ════════════════════════════════════════════════════════════════════
+   墨夜 · Ink Night（2026-12-08）
+   --------------------------------------------------------------------
+   墨纸主题此前只有一个纯色底 #090806，页面上唯一的纹理是 opacity .035 的
+   纤维层——等于没有。它被评价「背景太单调、文字很淡」，其中「文字淡」是
+   token 覆盖 bug（已修，见 layout-v2.css），「单调」是这层的事。
+
+   层次从下到上：
+     1. 底色           #0A0906，比纯黑暖一度，避免发蓝
+     2. 墨晕 mesh      三层 radial（朱砂 / 青灰 / 苔绿），24 秒极慢漂移
+     3. 纸纤维         body::after screen .035（已有，此处不再重复）
+     4. 颗粒           96px 噪点平铺，opacity .045
+     5. 卡片 sheen     135° 同向高光，让卡片有纸的厚度
+
+   三条约束：
+     · 墨晕 alpha 总和不超过 .26，超过就会「抢」正文对比度。
+     · 漂移只改 background-position，不改 scale（scale 会触发布局层重绘）。
+     · prefers-reduced-motion 下漂移停止，但层次保留——静止的水墨也是水墨。
+   ════════════════════════════════════════════════════════════════════ */
+
+[data-theme='ink'] {
+  --ink-wash-1: rgba(158, 59, 46, 0.10);
+  --ink-wash-2: rgba(80, 110, 120, 0.09);
+  --ink-wash-3: rgba(70, 95, 80, 0.07);
+  --sheen: rgba(255, 240, 220, 0.045);
+  --glass-bg: rgba(20, 17, 12, 0.62);
+  --glass-edge: rgba(255, 240, 220, 0.14);
+}
+
+/* 2. 墨晕：三层 radial 叠在底色上。用伪元素而不是 body 背景，
+   这样它可以单独做动画而不影响 body 的 background-color 过渡。 */
+[data-theme='ink'] body::before {
+  content: '';
+  position: fixed;
+  inset: -12% -12% -12% -12%;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(46% 38% at 18% 12%, var(--ink-wash-1) 0%, transparent 62%),
+    radial-gradient(42% 40% at 84% 26%, var(--ink-wash-2) 0%, transparent 64%),
+    radial-gradient(54% 44% at 58% 88%, var(--ink-wash-3) 0%, transparent 66%);
+  background-repeat: no-repeat;
+  animation: ink-drift 24s ease-in-out infinite alternate;
+  will-change: background-position;
+}
+
+@keyframes ink-drift {
+  from { background-position: 0% 0%, 0% 0%, 0% 0%; }
+  to   { background-position: 3.5% -2.5%, -3% 2%, 2% -3%; }
+}
+
+/* 4. 颗粒：用同一套噪点，但 screen 叠在暗底上才是「胶片」，multiply 会变黑斑。 */
+[data-theme='ink'] body::after {
+  mix-blend-mode: screen !important;
+  opacity: 0.045 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-theme='ink'] body::before { animation: none; }
+}
+
+/* 5. 卡片 sheen：135° 与主光同向，只在卡片顶部 40% 有一层几乎看不见的高光。
+   用 inset 阴影而不是渐变背景，避免盖住卡片自己的底色。 */
+[data-theme='ink'] .card,
+[data-theme='ink'] .rw-card,
+[data-theme='ink'] .discipline-card,
+[data-theme='ink'] .pricing-card,
+[data-theme='ink'] .feature-card,
+[data-theme='ink'] .task-card {
+  background-image: linear-gradient(135deg, var(--sheen) 0%, transparent 42%);
+  box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255, 240, 220, 0.06);
+}
+
+/* 3. 玻璃：只给「浮起来的东西」。内容区一律不加，否则整页毛玻璃最廉价。
+   每处都是 1px 顶边高光 + 圆角，让玻璃有厚度而不是一片模糊。 */
+[data-theme='ink'] .top-nav {
+  background: var(--glass-bg);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  border-bottom: 1px solid var(--glass-edge);
+  box-shadow: 0 1px 0 rgba(255, 240, 220, 0.04), 0 8px 24px -12px rgba(0, 0, 0, 0.5);
+}
+
+[data-theme='ink'] .theme-dropdown-menu,
+[data-theme='ink'] .popover,
+[data-theme='ink'] .dropdown-menu,
+[data-theme='ink'] .modal-card,
+[data-theme='ink'] .dialog-card {
+  background: rgba(30, 25, 19, 0.72);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--shadow-float);
+}
+
+[data-theme='ink'] .agent-insight-panel {
+  background: rgba(26, 22, 16, 0.78);
+  backdrop-filter: blur(16px) saturate(135%);
+  -webkit-backdrop-filter: blur(16px) saturate(135%);
+  border-left: 1px solid var(--glass-edge);
+}
+
+[data-theme='ink'] .chat-input-row,
+[data-theme='ink'] .chat-composer {
+  background: rgba(30, 25, 19, 0.7);
+  backdrop-filter: blur(12px) saturate(130%);
+  -webkit-backdrop-filter: blur(12px) saturate(130%);
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--radius-md);
+}
+
+/* 页面主体要压在新加的 ::before 之上，否则墨晕会盖住内容。 */
+[data-theme='ink'] #app,
+[data-theme='ink'] .app-shell,
+[data-theme='ink'] .page {
+  position: relative;
+  z-index: 1;
+}
+
+/* ═══ 墨夜 v3-ink2：卡片浮起来，背景有墨云 ═══
+   上一版卡片 #1D1812 对画布 #090806 只有 1.14，屏幕上一片糊（盲评原话
+   「深灰卡片与黑色背景几乎融为一体」）。自己定的层次线是 1.20，这条没过。
+   把画布压到 #070605、卡片提到 #221C15，比值回到 1.21，同时保留 1px 亮边。
+   ------------------------------------------------------------------ */
+[data-theme='ink'] {
+  --paper-0: #040303;
+  --paper-1: #0D0A08;
+  --paper-2: #070605;   /* 画布 */
+  --paper-3: #221C15;   /* 卡片 */
+  --bg-elevated: #2C241A;
+  --bg-elevated-hover: #352C20;
+  --bg-card-hover: #29221A;
+  --border-subtle: #342C22;
+  --border: #7A6A55;
+  --rule: #443B2F;
+  --ink-wash-1: rgba(166, 74, 58, 0.14);
+  --ink-wash-2: rgba(86, 118, 128, 0.12);
+  --ink-wash-3: rgba(74, 100, 84, 0.10);
+}
+
+/* 墨云：feTurbulence 生成的静态噪声图，作为 data URI 内联。
+   与 radial 叠加时用 overlay，暗处加深、亮处提亮，得到「墨在宣纸上洇开」
+   的不规则边缘——CSS 渐变做不出这种不规则。alpha 很低，只提供质感。 */
+[data-theme='ink'] body::before {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='700' height='700'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.006 0.011' numOctaves='4' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 0.42 0 0 0 0 0.33 0 0 0 0 0.26 0 0 0 0.55 0'/%3E%3C/filter%3E%3Crect width='700' height='700' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(46% 38% at 18% 12%, var(--ink-wash-1) 0%, transparent 62%),
+    radial-gradient(42% 40% at 84% 26%, var(--ink-wash-2) 0%, transparent 64%),
+    radial-gradient(54% 44% at 58% 88%, var(--ink-wash-3) 0%, transparent 66%);
+  background-size: 700px 700px, auto, auto, auto;
+  background-repeat: repeat, no-repeat, no-repeat, no-repeat;
+  background-blend-mode: overlay, normal, normal, normal;
+  opacity: 0.85;
+}
+
+/* ═══ 墨夜 v3-ink3：卡片靠「边 + 影」浮起来 ═══
+   纯靠亮度差在暗色下永远只有 1.2 上下，肉眼几乎读不出层次。
+   暗色界面判断层次的是**边界**：1px 亮边（模拟纸的裁切边）+ 向下投影。
+   亮度差保留 1.21 兜底，真正的分隔交给这两条。 */
+[data-theme='ink'] .card,
+[data-theme='ink'] .rw-card,
+[data-theme='ink'] .discipline-card,
+[data-theme='ink'] .pricing-card,
+[data-theme='ink'] .feature-card,
+[data-theme='ink'] .task-card,
+[data-theme='ink'] .home-computational-entry {
+  border: 1px solid rgba(255, 240, 220, 0.11);
+  box-shadow: 0 1px 0 rgba(255, 240, 220, 0.05), 0 12px 28px -18px rgba(0, 0, 0, 0.9);
+}
+
+/* hero 与首屏之间：暗色下大面积留白会读成「没做完」，
+   用一条极细的分隔光把区域交代清楚。 */
+[data-theme='ink'] .hero-section {
+  border-bottom: 1px solid rgba(255, 240, 220, 0.06);
+}
+
+/* ═══ 墨夜 v3-ink4：右侧留黑给一方「印章」 ═══
+   hero 左对齐后右侧约 700px 是空的，暗色下读成「没做完」。
+   放一枚极淡的朱砂方印（双线框 + 旋转 3°），不写具体字——写死的字在不同
+   学科页面都出现会变味，方框本身已经足够表达「题跋落在纸的右下」。 */
+[data-theme='ink'] .hero-section {
+  position: relative;
+}
+[data-theme='ink'] .hero-section::after {
+  content: '';
+  position: absolute;
+  right: 72px;
+  top: 50%;
+  width: 176px;
+  height: 176px;
+  transform: translateY(-50%) rotate(-3deg);
+  border: 1.5px solid rgba(224, 138, 114, 0.16);
+  box-shadow: inset 0 0 0 6px rgba(224, 138, 114, 0.045),
+              inset 0 0 60px rgba(224, 138, 114, 0.07);
+  border-radius: 3px;
+  pointer-events: none;
+}
+[data-theme='ink'] .hero-section::before {
+  content: '';
+  position: absolute;
+  right: 152px;
+  top: 50%;
+  width: 1px;
+  height: 128px;
+  transform: translateY(-50%);
+  background: linear-gradient(180deg, transparent, rgba(224, 138, 114, 0.22), transparent);
+  pointer-events: none;
+}
+@media (max-width: 900px) {
+  [data-theme='ink'] .hero-section::after,
+  [data-theme='ink'] .hero-section::before { display: none; }
+}

@@ -1,7 +1,11 @@
 /* 交互层的样式：光标、名牌、下拉、聚光灯、渐显、倾斜、磁吸。
    只做「可见性」与「微位移」，不引入新的光源或彩色光晕。 */
 
-/* ── 自定义光标 ── */
+/* ── 自定义光标：方印框 + 落点 ──
+   设计会议三案对比后取 A（方印框）为主、B 的「点」为落点。
+   圆环被否掉的理由：1440 下 34px 圆环比系统指针还显眼，读起来像准星，
+   而且圆环在任何背景上都像「加载中」，与纸本/墨纸的气质都不合。
+   方框给边界（这是印章、是批注框），点给位置（这是笔尖落纸）。 */
 .cursor-ring,
 .cursor-dot {
   position: fixed;
@@ -12,30 +16,51 @@
   will-change: transform;
 }
 .cursor-ring {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  border: 1px solid rgba(122, 106, 71, 0.55);
-  transition: width 180ms var(--ease-out, ease), height 180ms var(--ease-out, ease),
-    border-color 180ms ease, background-color 180ms ease, opacity 200ms ease;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-xs, 4px);
+  border: 1px solid rgba(158, 59, 46, 0.55);
+  transition: width 160ms var(--ease-out, ease), height 160ms var(--ease-out, ease),
+    border-radius 160ms ease, border-color 160ms ease, background-color 160ms ease,
+    opacity 160ms ease;
 }
+/* 四个角各一小段，方框因此更像「批注框」而不是普通描边。 */
+.cursor-ring::before,
+.cursor-ring::after {
+  content: '';
+  position: absolute;
+  width: 4px;
+  height: 1px;
+  background: rgba(158, 59, 46, 0.9);
+}
+.cursor-ring::before { left: -1px; top: -1px; }
+.cursor-ring::after { right: -1px; bottom: -1px; }
 .cursor-dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
+  width: 3px;
+  height: 3px;
+  border-radius: 1px;
   background: var(--cinnabar, #9e3b2e);
-  transition: opacity 160ms ease;
+  transition: opacity 140ms ease;
 }
 body[data-cursor='link'] .cursor-ring {
-  width: 52px;
-  height: 52px;
+  width: 26px;
+  height: 26px;
   border-color: var(--cinnabar, #9e3b2e);
+}
+body[data-cursor='link'] .cursor-dot {
+  width: 5px;
+  height: 5px;
 }
 body[data-cursor='spot'] .cursor-ring {
   width: 220px;
   height: 220px;
   border-color: transparent;
-  background: radial-gradient(circle, rgba(253, 249, 238, 0.22) 0%, rgba(253, 249, 238, 0) 68%);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(253, 249, 238, 0.18) 0%, rgba(253, 249, 238, 0) 68%);
+}
+body[data-cursor='spot'] .cursor-ring::before,
+body[data-cursor='spot'] .cursor-ring::after {
+  display: none;
 }
 body[data-cursor='spot'] .cursor-dot {
   opacity: 0;
@@ -47,8 +72,18 @@ body[data-cursor='text'] .cursor-ring {
   border-color: transparent;
   background: var(--ink-1, #4c4335);
 }
+body[data-cursor='text'] .cursor-ring::before,
+body[data-cursor='text'] .cursor-ring::after {
+  display: none;
+}
 body[data-cursor='text'] .cursor-dot {
   opacity: 0;
+}
+/* 按下：方框收到 12px，像盖章前压一下。 */
+body.is-pressing .cursor-ring {
+  width: 12px;
+  height: 12px;
+  border-color: var(--cinnabar, #9e3b2e);
 }
 @media (pointer: coarse) {
   .cursor-ring,
