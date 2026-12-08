@@ -50,7 +50,7 @@ export const { state, watch } = createStore({
   skills: storage.get('sm_skills', []),
   messages: storage.get('sm_messages', {}),
   settings: {
-    theme: storage.get('sm_theme', 'paper'),
+    theme: storage.get('sm_theme_v6', 'ink'),
     apiBase: storage.get('sm_apiBase', ''),
   },
   auth: {
@@ -69,7 +69,7 @@ watch('discipline', v => setDebounced('sm_discipline', v));
 watch('researchType', v => setDebounced('sm_researchType', v));
 watch('readiness', v => setDebounced('sm_readiness', v));
 watch('currentSessionId', v => setDebounced('sm_sessionId', v));
-watch('settings', v => { setDebounced('sm_theme', v?.theme || 'paper'); setDebounced('sm_apiBase', v?.apiBase || ''); });
+watch('settings', v => { setDebounced('sm_theme_v6', v?.theme || 'ink'); setDebounced('sm_apiBase', v?.apiBase || ''); });
 watch('messages', v => setDebounced('sm_messages', v));
 watch('uploadedFiles', v => setDebounced('sm_uploads', v));
 watch('lastProjectId', v => setDebounced('sm_lastProjectId', v));
