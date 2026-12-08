@@ -765,3 +765,67 @@
   line-height: 1.1;
   margin: 8px 0 10px;
 }
+
+/* ── v3.13（2026-12-08） ── */
+
+/* 1. Pro：实心块 → 描边小签。常驻入口不参与「谁更该点」的竞争。 */
+.top-nav .nav-btn-upgrade {
+  background: transparent;
+  color: var(--gold-text);
+  border: 1px solid var(--gold);
+  box-shadow: none;
+  font-weight: 500;
+}
+.top-nav .nav-btn-upgrade:hover {
+  background: var(--gold);
+  color: var(--text-on-accent);
+  border-color: var(--gold);
+}
+[data-theme='ink'] .top-nav .nav-btn-upgrade {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+[data-theme='ink'] .top-nav .nav-btn-upgrade:hover {
+  background: var(--gold);
+  color: var(--text-on-accent);
+}
+
+/* 2. 推荐角标：压在边框线上的朱砂实心块 → 卡内描边小签。
+   `top:-12px` 与 `left:50%` 的组合会越出卡片，视觉上像贴错了位置。 */
+.pricing-grid .pricing-badge {
+  position: static;
+  display: inline-block;
+  margin: 0 0 10px;
+  padding: 2px 8px;
+  background: transparent;
+  color: var(--cinnabar-text);
+  border: 1px solid var(--cinnabar);
+  border-radius: var(--radius-xs);
+  font-size: 12px;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+}
+
+/* ── v3.14（2026-12-08） ── */
+
+/* 定价页在 1440×900 下实测 pageH 881、下方两张卡下缘 901 —— 比视口多 2px，
+   截图里就是「卡片底边被截断」。压 16px 让两排都落在视口内。 */
+.pricing-grid {
+  gap: 16px;
+}
+.pricing-grid .pricing-card {
+  padding: 20px 24px 22px;
+}
+.pricing-grid .pricing-price {
+  margin: 6px 0 8px;
+}
+
+/* 首屏标题 44 → 40px，与 17px 副标落差从 2.6 倍收到 2.35 倍，
+   补一层「中间调」：副标下的引导句 15px。 */
+.hero-title.hero-title-display {
+  font-size: clamp(1.9rem, 2.8vw, 2.5rem);
+}
+.hero-sub, .hero-hint {
+  font-size: 15px;
+  line-height: 1.7;
+}

@@ -2,7 +2,7 @@ import { createElement } from '../utils/dom.js';
 import { state, watch } from '../app/store.js';
 import { navigateTo } from '../app/router.js';
 import { showToast } from '../components/ConfirmDialog.js';
-import { iconChevronRight, iconSun, iconMoon, iconHelp, iconSettings, iconLogOut, iconLogIn, iconUser, iconCrown, iconClock, iconEdit, iconSearch } from '../utils/icons.js';
+import { iconChevronRight, iconSun, iconMoon, iconSettings, iconLogOut, iconLogIn, iconUser, iconCrown, iconClock, iconEdit } from '../utils/icons.js';
 
 const AGENT_NAMES = {
   researcher: '研究员', reviewer: '审查员', architect: '架构师',
@@ -164,21 +164,11 @@ export function TopNav() {
   });
   actions.appendChild(taskBtn);
 
-  // 四个图标按钮单独成组：与「新建 / 任务」之间靠一条细分隔线断开，
-  // 否则右侧会连成一条 150px 宽的图标带，读起来是一团噪声。
+  // 图标按钮单独成组：与「新建 / 任务」之间靠一条细分隔线断开。
+  // 组内只留「主题 / 设置」两个有真实去向的入口。
   const iconGroup = createElement('div', { className: 'nav-icon-group' });
 
-  // P1-5: 全局搜索按钮 (⌘K 风格入口)
-  const searchBtn = createElement('button', {
-    className: 'nav-icon-btn nav-search-btn',
-    'aria-label': '搜索研究、Agent、功能',
-    title: '搜索 (Ctrl+K)',
-  });
-  searchBtn.innerHTML = iconSearch(18);
-  searchBtn.addEventListener('click', () => {
-    showToast('全局搜索功能即将上线', 'info');
-  });
-  iconGroup.appendChild(searchBtn);
+  // 原「全局搜索」按钮已删除：它只弹一句「即将上线」，是承诺未兑现的入口。
 
   // 主题切换 — 只有两套：纸本（默认）/ 墨纸夜间
   const THEME_OPTIONS = [
@@ -240,17 +230,7 @@ export function TopNav() {
   });
   iconGroup.appendChild(themeMenuWrap);
 
-  // 帮助按钮
-  const helpBtn = createElement('button', {
-    className: 'nav-icon-btn nav-help-btn',
-    'aria-label': '使用帮助',
-    'title': '使用帮助',
-  });
-  helpBtn.innerHTML = iconHelp(18);
-  helpBtn.addEventListener('click', () => {
-    showToast('选择学科 → 研究类型 → 准备度 → AI助手，开始你的学术研究之旅', 'info');
-  });
-  iconGroup.appendChild(helpBtn);
+  // 原「帮助」按钮已删除：只弹一句流程提示，与「关于」页重复。
 
   // 设置按钮
   const settingsBtn = createElement('button', {
