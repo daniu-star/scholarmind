@@ -539,3 +539,340 @@ body::after {
 [data-theme='ink'] [data-tilt][data-tilt-leaving] {
   transition: transform 260ms var(--ease-out, cubic-bezier(.22,.61,.36,1));
 }
+
+/* ═══ 墨夜 v3-ink7：整页一张纸，取消卡片 ═══
+   上一版的问题不是配色，是**结构语言**：内容块全是有底色 + 有描边 + 有投影的
+   矩形，堆在近黑底上，读起来只能是「深色后台」，永远读不出「纸」。
+   纸的感觉来自三件事：一页有边的纸、纸上的字、纸外面的桌面。
+   所以：页面本身变成那张纸（有边、有厚度、有投影），纸上的块只留
+   一条极细的分隔线，不再各自包框。 */
+
+[data-theme='ink'] .page.active {
+  /* 纸 —— 不是纯黑，是吸了墨的深褐纸 */
+  background:
+    linear-gradient(180deg, rgba(255, 240, 220, 0.020) 0%, rgba(255, 240, 220, 0) 320px),
+    #100d0a;
+  width: min(1280px, calc(100% - 72px));
+  margin: 22px auto 56px;
+  padding-left: 0;
+  padding-right: 0;
+  border-radius: 2px;
+  border: 1px solid rgba(255, 240, 220, 0.085);
+  /* 两层影：一层贴边（纸的厚度），一层远投（离开桌面） */
+  box-shadow:
+    0 1px 0 rgba(255, 240, 220, 0.05) inset,
+    0 2px 6px rgba(0, 0, 0, 0.55),
+    0 56px 120px -48px rgba(0, 0, 0, 0.95);
+}
+
+/* 纸面上不要第二张纸：卡片全部退成「一段文字」 */
+[data-theme='ink'] .page.active .discipline-card,
+[data-theme='ink'] .page.active .feature-card,
+[data-theme='ink'] .page.active .rw-card,
+[data-theme='ink'] .page.active .card,
+[data-theme='ink'] .page.active .stat-card,
+[data-theme='ink'] .page.active .about-card,
+[data-theme='ink'] .page.active .prompt-card,
+[data-theme='ink'] .page.active .level-card,
+[data-theme='ink'] .page.active .insight-card,
+[data-theme='ink'] .page.active .task-card,
+[data-theme='ink'] .page.active .asset-card,
+[data-theme='ink'] .page.active .landing-card,
+[data-theme='ink'] .page.active .feature-card,
+[data-theme='ink'] .page.active .home-computational-entry,
+[data-theme='ink'] .page.active .pricing-card {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+/* 学科卡靠「一条竖线 + 留白」分组，而不是四个框 */
+[data-theme='ink'] .page.active .discipline-card {
+  border-left: 1px solid rgba(255, 240, 220, 0.10) !important;
+  padding-left: 18px !important;
+}
+[data-theme='ink'] .page.active .discipline-card:hover {
+  border-left-color: rgba(216, 91, 65, 0.55) !important;
+  background: transparent !important;
+}
+
+/* 特征区之间只有一条横线 */
+[data-theme='ink'] .page.active .feature-card {
+  border-top: 1px solid rgba(255, 240, 220, 0.07) !important;
+  padding-top: 22px !important;
+}
+
+/* 定价卡要有边界（要比价），但用极淡的纸面差，不用框 */
+[data-theme='ink'] .page.active .pricing-card {
+  background: rgba(255, 240, 220, 0.018) !important;
+  border-top: 1px solid rgba(255, 240, 220, 0.16) !important;
+}
+[data-theme='ink'] .page.active .pricing-card.popular {
+  background: rgba(216, 91, 65, 0.055) !important;
+  border-top-color: rgba(216, 91, 65, 0.7) !important;
+}
+
+/* 页面内的输入框/工具栏仍然需要边界，保留但收细 */
+[data-theme='ink'] .page.active .home-toolbar-btn {
+  background: transparent !important;
+  border: 1px solid rgba(255, 240, 220, 0.09) !important;
+  border-radius: 3px !important;
+  box-shadow: none !important;
+}
+
+/* ═══ 墨夜 v3-ink8：把水墨放进纸里，把卡片改成行 ═══
+   v3-ink7 把页面做成不透明的纸，结果把 body::before 的墨云和 .ink-scene
+   整个盖掉了 —— 纸有了，画没了，读起来还是「深色后台」。
+   纸的正确做法是：画在纸上。所以给页面加一层低透明度水墨，
+   顶部浓、往下渐隐，像画在宣纸的额头；文字的对比度靠墨色本身保证。
+
+   同时把「四宫格学科卡」改成竖排行：纸上是段落，不是四个盒子。 */
+
+[data-theme='ink'] .page.active {
+  position: relative;
+  overflow: hidden;
+}
+
+/* 纸上的画：只在上半张，蒙版渐隐，screen 叠加避免压暗文字 */
+[data-theme='ink'] .page.active::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: url('/curated/streams-mountains.webp');
+  background-size: 132% auto;
+  background-position: 50% -8%;
+  background-repeat: no-repeat;
+  opacity: .46;
+  filter: grayscale(1) contrast(1.12) brightness(.92);
+  mix-blend-mode: screen;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, rgba(0,0,0,.72) 34%, transparent 68%);
+  mask-image: linear-gradient(180deg, #000 0%, rgba(0,0,0,.72) 34%, transparent 68%);
+}
+
+/* 内容压在画上面 */
+[data-theme='ink'] .page.active > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* 学科：竖排行，靠一条细线分隔，不再四宫格 */
+[data-theme='ink'] .page.active .discipline-cards {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 0 !important;
+  margin-top: 8px !important;
+}
+[data-theme='ink'] .page.active .discipline-card {
+  display: grid !important;
+  grid-template-columns: 44px minmax(0, 1fr) !important;
+  align-items: start !important;
+  gap: 20px !important;
+  width: auto !important;
+  height: auto !important;
+  padding: 24px 4px !important;
+  border: 0 !important;
+  border-top: 1px solid rgba(255, 240, 220, 0.08) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+[data-theme='ink'] .page.active .discipline-card:last-child {
+  border-bottom: 1px solid rgba(255, 240, 220, 0.08) !important;
+}
+[data-theme='ink'] .page.active .discipline-card:hover {
+  background: linear-gradient(90deg, rgba(216, 91, 65, 0.06), transparent 62%) !important;
+  border-top-color: rgba(216, 91, 65, 0.42) !important;
+}
+[data-theme='ink'] .page.active .discipline-icon {
+  width: 44px !important;
+  height: 44px !important;
+  border-radius: 2px !important;
+  background: rgba(255, 240, 220, 0.045) !important;
+  border: 1px solid rgba(255, 240, 220, 0.10) !important;
+  color: var(--cinnabar) !important;
+}
+
+/* 计算社科入口：也是一行，不是一块卡 */
+[data-theme='ink'] .page.active .home-computational-entry {
+  margin-top: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+[data-theme='ink'] .page.active .home-computational-entry .discipline-card {
+  border-top: 0 !important;
+  border-bottom: 1px solid rgba(255, 240, 220, 0.08) !important;
+}
+
+/* 特征区：竖排 + 细线，图标退成小标记 */
+[data-theme='ink'] .page.active .home-features {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 0 !important;
+}
+[data-theme='ink'] .page.active .feature-card {
+  display: grid !important;
+  grid-template-columns: 32px minmax(0, 1fr) !important;
+  gap: 18px !important;
+  align-items: start !important;
+  padding: 20px 4px !important;
+  border-top: 1px solid rgba(255, 240, 220, 0.07) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+[data-theme='ink'] .page.active .feature-card-icon {
+  width: 32px !important;
+  height: 32px !important;
+  background: transparent !important;
+  border: 0 !important;
+  color: var(--cinnabar) !important;
+}
+
+/* ═══ 墨夜 v3-ink9：去掉「行」的盒子味 ═══
+   行本身已经没有底板，但 hover 时铺一层渐变 + 第一条行有上边框，
+   在缩略图里仍被读成「卡片」。纸上的段落不该有 hover 底板，
+   只让文字与图标响应：颜色变暖、左侧出现一道 2px 朱砂短线。 */
+
+[data-theme='ink'] .page.active .discipline-card:hover,
+[data-theme='ink'] .page.active .feature-card:hover {
+  background: transparent !important;
+}
+[data-theme='ink'] .page.active .discipline-card:hover .discipline-icon,
+[data-theme='ink'] .page.active .feature-card:hover .feature-card-icon {
+  color: var(--cinnabar-text) !important;
+}
+[data-theme='ink'] .page.active .discipline-card:hover::before {
+  content: '';
+  position: absolute;
+  left: -18px;
+  top: 26px;
+  width: 2px;
+  height: 26px;
+  background: var(--cinnabar);
+}
+[data-theme='ink'] .page.active .discipline-card {
+  position: relative !important;
+}
+
+/* 第一行不画顶线：让它和首屏连成一段，而不是从一条线开始 */
+[data-theme='ink'] .page.active .discipline-cards .discipline-card:first-child {
+  border-top: 0 !important;
+}
+
+/* 分隔线再淡一档，靠近「纸上的一道压痕」 */
+[data-theme='ink'] .page.active .discipline-card,
+[data-theme='ink'] .page.active .feature-card {
+  border-top-color: rgba(255, 240, 220, 0.055) !important;
+}
+[data-theme='ink'] .page.active .discipline-card:last-child,
+[data-theme='ink'] .page.active .home-computational-entry .discipline-card {
+  border-bottom-color: rgba(255, 240, 220, 0.055) !important;
+}
+
+/* 水墨带收得更早，避免被读成「一张横幅」 */
+[data-theme='ink'] .page.active::before {
+  opacity: .40;
+  background-position: 50% -14%;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, rgba(0,0,0,.55) 26%, transparent 54%);
+  mask-image: linear-gradient(180deg, #000 0%, rgba(0,0,0,.55) 26%, transparent 54%);
+}
+
+/* ═══ 墨夜 v3-ink10：定价表改成「价目表」，学科图标去掉底框 ═══
+   四宫格是 SaaS 的语言。纸上的比价是价目表：一行一个方案，
+   名字在左、包含项在中、价格与动作在右，横线分栏。 */
+
+[data-theme='ink'] .page.active .discipline-icon {
+  background: transparent !important;
+  border: 0 !important;
+  width: 28px !important;
+  height: 28px !important;
+}
+
+[data-theme='ink'] .page.active .pricing-grid {
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 0 !important;
+  max-width: none !important;
+  margin: 4px 0 0 !important;
+}
+[data-theme='ink'] .page.active .pricing-card {
+  display: grid !important;
+  grid-template-columns: 188px minmax(0, 1fr) 168px !important;
+  grid-template-areas:
+    'name  feats price'
+    'token feats cta'
+    'model feats cta' !important;
+  grid-auto-rows: min-content !important;
+  row-gap: 3px !important;
+  column-gap: 34px !important;
+  align-items: start !important;
+  height: auto !important;
+  padding: 26px 6px !important;
+  border: 0 !important;
+  border-top: 1px solid rgba(255, 240, 220, 0.075) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+[data-theme='ink'] .page.active .pricing-card:first-child {
+  border-top: 0 !important;
+}
+[data-theme='ink'] .page.active .pricing-card.popular {
+  background: linear-gradient(90deg, rgba(216, 91, 65, 0.07), transparent 58%) !important;
+  border-top-color: rgba(216, 91, 65, 0.5) !important;
+}
+[data-theme='ink'] .page.active .pricing-name {
+  grid-area: name;
+  font-size: 20px !important;
+  margin: 0 !important;
+  letter-spacing: 0.02em;
+}
+[data-theme='ink'] .page.active .pricing-tokens { grid-area: token; font-size: 13px !important; margin: 0 !important; opacity: .78; }
+[data-theme='ink'] .page.active .pricing-model { grid-area: model; font-size: 13px !important; margin: 0 !important; opacity: .62; }
+[data-theme='ink'] .page.active .pricing-price {
+  grid-area: price;
+  font-size: 30px !important;
+  line-height: 1.05 !important;
+  margin: 0 !important;
+  text-align: right;
+  color: var(--ink-0) !important;
+  letter-spacing: -0.01em;
+}
+[data-theme='ink'] .page.active .pricing-features {
+  grid-area: feats;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 6px 26px !important;
+  margin: 2px 0 0 !important;
+  padding: 0 !important;
+  list-style: none !important;
+}
+[data-theme='ink'] .page.active .pricing-features li {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  width: auto !important;
+  margin: 0 !important;
+  font-size: 13.5px !important;
+  line-height: 1.6 !important;
+  color: var(--ink-1) !important;
+}
+[data-theme='ink'] .page.active .pricing-features li svg { flex: 0 0 auto; opacity: .55; }
+[data-theme='ink'] .page.active .pricing-actions {
+  grid-area: cta;
+  margin: 10px 0 0 !important;
+  display: flex !important;
+  justify-content: flex-end !important;
+}
+[data-theme='ink'] .page.active .pricing-actions .btn {
+  width: 100% !important;
+  min-height: 40px !important;
+}
+[data-theme='ink'] .page.active .pricing-card.popular .btn-primary {
+  background: var(--cinnabar) !important;
+  border-color: var(--cinnabar) !important;
+  color: #170f0b !important;
+}
