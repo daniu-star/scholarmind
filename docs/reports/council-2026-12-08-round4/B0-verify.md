@@ -126,6 +126,24 @@ TOTAL fail=0  cjkSmall=0
 > 1) 空态里有引导用户去找素材的按钮，即「去素材收集师找图」。
 > 2) 能让人知道下一步做什么：明确提示「先选择一个研究项目」，并提供新建输入框与操作指引。
 
-## 六、回滚
+## 六、生产验收（Vercel 自动构建）
+
+已推送 `4fc36ef` 到 main，Vercel 自动部署，入口 bundle 换为 `assets/index-D3vV6L-G.js`。用 `node tmp/b0/prod-verify.mjs` 打生产站 `https://www.quannengyanjiu.cn`：
+
+```
+freshVisitor   theme=paper  bodyBg=rgb(231,224,210)  --paper-2=#E7E0D2  --bg-card=#FCFAF4  console errors=0
+legacyVisitor(预置 sm_theme_v6="ink")  theme=paper  bg=rgb(231,224,210)   ← 迁移生效
+```
+
+390 视口，登录态，十页：
+
+| 页面 | pageW | scrollW / clientW | 越界元素 |
+|---|---|---|---|
+| landing / homepage / research / researcher / writing | 358 | 390 / 390 | 0 |
+| pricing / about / settings / asset-collector / computational | 358 | 390 / 390 | 0 |
+
+空态（新注册账号，无项目）：按钮 `["去素材收集师找图", "查看准备度"]`，点第一个 → `hash=#asset-collector`、`.asset-gallery` 存在。
+
+## 七、回滚
 
 `git reset --hard pre-v3-20261208`（B1 前）或上一个部署 `vercel promote`。B0 改动集中在 6 个文件，可单独 revert。
