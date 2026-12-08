@@ -876,3 +876,46 @@ body::after {
   border-color: var(--cinnabar) !important;
   color: #170f0b !important;
 }
+
+/* ═══ 墨夜 v3-ink11：水墨不落在矩形里，行不再有横线 ═══
+   上一版水墨被切成一条横幅（mask 到 54% 就断），四边形成硬边，
+   读起来是「一张画贴在墙上」。宣纸上的墨是往四周洇开的，
+   所以改成椭圆蒙版——中心浓、四边自然消失，没有矩形边界。
+   学科行去掉分隔线，靠留白和编号分组。 */
+
+[data-theme='ink'] .page.active::before {
+  /* 比纸更大：左右各溢出 18%，避免出现两侧竖边 */
+  left: -18% !important;
+  right: -18% !important;
+  top: -12% !important;
+  bottom: 18% !important;
+  background-size: 118% auto !important;
+  background-position: 50% 0% !important;
+  opacity: .5 !important;
+  -webkit-mask-image: radial-gradient(120% 78% at 50% 6%, #000 0%, rgba(0,0,0,.7) 42%, transparent 76%) !important;
+  mask-image: radial-gradient(120% 78% at 50% 6%, #000 0%, rgba(0,0,0,.7) 42%, transparent 76%) !important;
+}
+
+/* 纸面自身带一点纤维，让「纸」不只靠画 */
+[data-theme='ink'] .page.active {
+  background-image:
+    linear-gradient(180deg, rgba(255, 240, 220, 0.022) 0%, rgba(255, 240, 220, 0) 300px),
+    url('/seed-assets/paper-fiber-real.webp') !important;
+  background-size: auto, 512px 512px !important;
+  background-repeat: no-repeat, repeat !important;
+  background-blend-mode: normal, soft-light !important;
+  background-color: #100d0a !important;
+}
+
+/* 行：不要横线，靠间距与编号 */
+[data-theme='ink'] .page.active .discipline-card,
+[data-theme='ink'] .page.active .feature-card,
+[data-theme='ink'] .page.active .home-computational-entry .discipline-card {
+  border-top: 0 !important;
+  border-bottom: 0 !important;
+  padding-top: 30px !important;
+  padding-bottom: 30px !important;
+}
+[data-theme='ink'] .page.active .discipline-card + .discipline-card {
+  margin-top: 2px !important;
+}
