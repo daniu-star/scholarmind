@@ -49,6 +49,17 @@ Word」在研究工作区只支持通用学术格式（`contracts.SUPPORTED_JOUR
 `_finish_reason` 三种容错、默认不标截断、三个入口都标、`stop` 不误标、
 服务层返回值与流式 `done` 都带标记。
 
+**一个上线后才发现的断点（已补）**：非流式接口的响应模型
+`src/backend/models/schemas/agent.py` 的 `ChatResponse` 里没有 `truncated` 字段，
+而 `src/backend/routers/agent.py:97` 是 `ChatResponse(**result)` —— Pydantic 默认
+`extra="ignore"`，构造时把这个键**静默丢掉**。于是服务层明明标了截断，生产响应里
+根本看不到，前端提示永远不会触发。这是「功能做了、但没接上」的典型形态：
+单测打在服务层，schema 层没有断言，联调时又只看了一眼 200。
+
+补法：`ChatResponse` 增加 `truncated: bool = Field(default=False, …)`，并在
+`test_llm_truncation.py` 加 `test_chat_response_schema_keeps_truncated_flag`
+（断言构造后为真、`model_dump()` 里有该键、缺省为假）。现在同类断点会在测试里红。
+
 ## 三、B3-3：证据链三种分母
 
 `claim_links.summarize()` 的 docstring 原本写着「只统计抽到引用锚点的诊断项，避免
@@ -173,3 +184,27 @@ git reset --hard c7ce65a          # 本轮全部改动之前
 ```
 
 B3-5 的样式层另有独立备份：`tmp/b3/css-backup/`，`python tmp/b3/layerize.py --restore`。
+
+## 九、上线与生产验收
+
+两次提交：`aab2215`（B3 五项）→ `4bdedac`（ChatResponse 补 `truncated`）。
+推送用 `git -c http.version=HTTP/1.1 -c http.postBuffer=524288000 push origin HEAD:main`
+——这台机器上 GitHub 的 HTTP/2 over schannel 会随机 `Connection was reset`。
+
+生产（`https://www.quannengyanjiu.cn`，脚本 `tmp/b3/prod-b3.mjs`，新注册账号）：
+
+| 检查 | 结果 |
+|---|---|
+| 落地页 h1 | 从选题到成稿，引用有据可查 |
+| 落地页副文案 | 含「DOI 引用去 Crossref 取元数据并标出来源；自由文本不做猜测匹配」 |
+| 导航 CTA | 进入工作区（点击落 `#research`） |
+| 首页 h1 / 副标题 | 从上传文献到导出成稿 / 检索证据、核对来源、按刊排版，每一步都留下记录 |
+| About 隐私表 | 有「模型服务商」行、「本页更新 2026-12-09」，无「不转发给第三方」 |
+| About 卡片 | 多位 Agent / 四条研究范式 / 期刊专项排版尚未完成 |
+| 禁用表述 grep | 五大学科、五大 Agent、点回原文、符合期刊要求、追到具体页码、追到出处、不转发给第三方 → **0 命中** |
+| `POST /api/v1/agent/chat` | 200，响应含 `truncated` 字段（本次回答未被截断，值为 false） |
+
+`truncated` 字段第一次验的时候是缺的——就是上一节记的那条 schema 静默丢弃；
+补字段重新部署后才在响应里出现。验收脚本因此值得多看这一眼：
+**接口 200 不代表字段到位。**
+
