@@ -805,7 +805,8 @@
   color: var(--cinnabar-text);
   border: 1px solid var(--cinnabar);
   border-radius: var(--radius-xs);
-  font-size: 12px;
+  /* 中文标签不设 12px 档：这是「推荐」两个字，不是拉丁徽标。 */
+  font-size: 14px;
   line-height: 1.5;
   letter-spacing: 0.04em;
 }
@@ -833,3 +834,65 @@
   font-size: 15px;
   line-height: 1.7;
 }
+
+
+/* ============================================================
+   v4-b0 · 移动端页宽与越界（第 4 届评审会 B0-2）
+   实测（390×844）：body 吃了浏览器默认 margin:8px，
+   .page-container 又加 16px，两层叠起来页面只剩 342px 宽，
+   比安全区窄 16px。这里把外层边距归零、内层改流体，
+   并把会横向溢出的标签条改成可换行。
+   ============================================================ */
+
+/* body 的 8px 来自 UA 样式；.app-root 的 reset 不覆盖 body 本身 */
+html, body { margin: 0; padding: 0; }
+
+/* 内层留白想随视口收缩，但 components.css 的窄屏块写的是
+   .page-container{padding:16px!important}，无 !important 的这条压不住它。
+   实测 390 下仍是 16px，页面 358px（390 − 32），已够闸门，故不再追加 !important
+   —— 再加就是第二轮 !important 军备竞赛，留给 B1 重构一起收拾。 */
+.page-container { padding-left: clamp(12px, 3vw, 24px); padding-right: clamp(12px, 3vw, 24px); }
+
+/* 窄屏下页面本身不再额外缩进，避免「页面里还有一层页」的双重留白 */
+@media (max-width: 720px) {
+  .page.active { margin-left: 0; margin-right: 0; }
+}
+
+/* 学科标签条：原本 nowrap，三个标签在 266px 卡里排到 464px */
+.discipline-card-tags { flex-wrap: wrap; row-gap: 6px; }
+
+/* ---- 三处仍在 390 下溢出的容器（实测右边界 > 390）----
+   它们的共同病因是：父级 flex 允许收缩，但子项带着 min-width 被压到 0 宽，
+   内容还是按原文宽度画出去。既不是「页面太宽」，也不是「文字太长」，
+   而是「允许收缩却没给 min-width:0 的兜底」。 */
+
+/* 1) 顶部图标组：.nav-setting 被压到 0 宽，但 min-width:36px 让它撑出 18px。
+      修法是不让组内再收缩 —— 34+34+51+114 加间距本来放得下 310。 */
+.top-nav .nav-icon-group { flex: 0 0 auto; }
+.top-nav .nav-icon-btn { flex: 0 0 auto; }
+
+/* 2) 写作页工具条：.ws-toolbar 在 .ws-header 里右溢到 408。
+      标题行允许换行，工具条自己也不许把按钮挤出去。 */
+.ws-header { flex-wrap: wrap; row-gap: 8px; }
+.ws-toolbar { flex-wrap: wrap; justify-content: flex-end; row-gap: 8px; }
+
+/* 3) 计算传播输入行：input 是 flex:1 1 0% 但 min-width:auto，
+      内容宽 225px 直接顶出容器；发送按钮跟在后面被推到 491。 */
+.computational-input-area { flex-wrap: wrap; }
+.computational-input { min-width: 0; flex: 1 1 180px; }
+
+/* 4) 首页「计算社会科学」长条：v3.7 把它改成了横排（图标+标题+描述+标签一行），
+      但没给 flex-wrap，标签条被排到 456px。窄屏让它断成两行。 */
+.home-computational-entry .discipline-card-computational { flex-wrap: wrap; row-gap: 10px; }
+.home-computational-entry .discipline-card-tags { flex: 1 1 100%; }
+
+/* 5) 账户区（.nav-auth）在 390 下把文档 scrollWidth 顶到 392：
+      内部有一个 0 宽的角标元素，文字仍按 nowrap 排出去 18px。
+      用 clip 而不是 hidden —— clip 不建立滚动容器，也不影响下拉菜单
+      （菜单挂在 .nav-icon-group 里，不在 .nav-auth 内）。 */
+.nav-auth { overflow-x: clip; }
+
+/* 6) 计算传播页的 CodeMirror 代码区：容器允许 1000px 宽，
+      390 下右缘到 424。代码编辑器必须自己吃满容器、内部横向滚动。 */
+.CodeMirror { max-width: 100%; }
+.CodeMirror-scroll { max-width: 100%; overflow-x: auto; }

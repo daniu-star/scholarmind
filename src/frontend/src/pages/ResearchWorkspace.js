@@ -2464,12 +2464,24 @@ export function ResearchWorkspace() {
   const poemWrap = createElement('div', { className: 'rw-poem' });
   main.appendChild(poemWrap);
 
-  const emptyHint = createElement('div', { className: 'rw-card' });
+  const emptyHint = createElement('div', { className: 'rw-card rw-empty-hint' });
   emptyHint.appendChild(createElement('div', { className: 'rw-card-body' }));
   emptyHint.firstChild.appendChild(notice({
     tone: 'blue',
     title: '先选择一个研究项目',
     text: '左侧没有项目时先新建。项目用于隔离文档、诊断任务与导出成果；页面不会在看空列表时伪造示例数据。',
+    actions: [
+      // 找素材不该被「先建项目」挡住：素材收集师是独立入口。
+      button('去素材收集师找图', {
+        tone: 'primary',
+        onClick: () => navigateTo('asset-collector'),
+        title: '打开素材收集师，检索可商用的图片与影像',
+      }),
+      button('查看准备度', {
+        onClick: () => navigateTo('readiness'),
+        title: '查看四项准备度检查',
+      }),
+    ],
   }));
   main.appendChild(emptyHint);
 

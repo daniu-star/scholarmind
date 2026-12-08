@@ -173,7 +173,7 @@ export function TopNav() {
   // 主题切换 — 只有两套：纸本（默认）/ 墨纸夜间
   const THEME_OPTIONS = [
     { id: 'paper', label: '纸本 · 浅色' },
-    { id: 'ink', label: '墨纸 · 夜间（默认）' },
+    { id: 'ink', label: '墨纸 · 夜间（实验）' },
   ];
   // menu-host：悬停即开、移出 1 秒后收起（逻辑在 utils/interactions.js 的 initMenus）
   const themeMenuWrap = createElement('div', { className: 'theme-dropdown menu-host' });

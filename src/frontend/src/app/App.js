@@ -28,9 +28,9 @@ export function App() {
   createAmbientGlow();
 
   // Apply theme on load and watch for changes
-  document.documentElement.setAttribute('data-theme', state.settings.theme || 'ink');
+  document.documentElement.setAttribute('data-theme', state.settings.theme || 'paper');
   watch('settings', (settings) => {
-    document.documentElement.setAttribute('data-theme', settings?.theme || 'ink');
+    document.documentElement.setAttribute('data-theme', settings?.theme || 'paper');
   });
 
   initRouter(pageContainer);

@@ -117,7 +117,8 @@ export function HomePage() {
     {
       iconFn: iconLibrary,
       name: '素材收集师',
-      desc: '找纸纹、纹样、底图，标注来源与许可',
+      // 素材不该被「先建项目」挡住：这个入口直接进对话，不依赖研究台。
+      desc: '免建项目，找纸纹、底图与影像，标注来源与许可',
       accent: 'dai',
       action: () => navigateTo('asset-collector'),
     },
