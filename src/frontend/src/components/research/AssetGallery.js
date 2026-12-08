@@ -269,14 +269,24 @@ export function AssetGallery({ onAdopt } = {}) {
     count.textContent = SEED.length + ' 张 · 本地';
   };
 
+  // 两站的缩略图在浏览器里直连基本必失败（跨域 + TLS 都不稳，实测全 error），
+  // 所以 <img> 走服务端代理；item.href 仍是原图地址，采纳时用原图不用缩略图。
+  const proxiedThumb = (url) => '/api/v1/assets/thumb?url=' + encodeURIComponent(url);
+
   const renderResults = (items, query) => {
     clearGrid();
     broken = 0;
-    items.forEach((item, i) => addCard({
-      ...item,
-      title: cleanTitle(item.title, i),
-      query,
-    }));
+    items.forEach((item, i) => {
+      // 服务端返回的字段名是 thumb / href；本地种子与浏览器直连用的是 file。
+      // 不归一就会出现「卡片在、图没有」—— 因为 item.file 是 undefined。
+      const raw = item.file || item.thumb || '';
+      addCard({
+        ...item,
+        file: raw ? proxiedThumb(raw) : '',
+        title: cleanTitle(item.title, i),
+        query,
+      });
+    });
     const videos = items.filter((it) => it.kind === 'video').length;
     count.textContent = items.length + ' 项 · 网络' + (videos ? '（' + videos + ' 影像）' : '');
     setState('', '');

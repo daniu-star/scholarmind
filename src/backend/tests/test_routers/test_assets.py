@@ -258,3 +258,27 @@ def test_upstream_requests_carry_user_agent():
     assert "ScholarMind" in ua
     # 政策要求带项目地址或联系方式，两者至少要有一个能识别出调用方。
     assert "quannengyanjiu.cn" in ua or "@" in ua
+
+def test_openverse_thumb_falls_back_to_commons_special_filepath():
+    """Openverse 的 /thumb/ 对无会话请求回 424，需要换成 Commons 缩略图。"""
+    thumb = asset_service._thumb_for(
+        "https://upload.wikimedia.org/wikipedia/commons/0/08/Carousel%2C_pen_%26_ink_wash_drawing.png",
+        "https://api.openverse.org/v1/images/a504/thumb/",
+    )
+    assert thumb.startswith("https://commons.wikimedia.org/wiki/Special:FilePath/")
+    assert thumb.endswith("?width=480")
+    assert "Carousel" in thumb
+
+
+def test_thumb_that_already_works_is_kept():
+    """非 Openverse 的缩略图别乱改，原样返回。"""
+    assert asset_service._thumb_for("https://x/y.jpg", "https://thumb.wikimedia.org/a.jpg") == (
+        "https://thumb.wikimedia.org/a.jpg"
+    )
+
+
+def test_proxy_allowlist_covers_redirect_target():
+    """Special:FilePath 302 到 upload.wikimedia.org，两端都要在白名单里。"""
+    assert asset_service.proxy_allowed("https://commons.wikimedia.org/wiki/Special:FilePath/X.png")
+    assert asset_service.proxy_allowed("https://upload.wikimedia.org/wikipedia/commons/0/08/X.png")
+    assert not asset_service.proxy_allowed("https://evil.example.com/x.png")

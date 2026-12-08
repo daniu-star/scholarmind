@@ -17,7 +17,7 @@ from __future__ import annotations
 import datetime as dt
 import time
 from typing import Any, Dict, Iterable, List, Optional, Tuple
-from urllib.parse import quote
+from urllib.parse import quote, unquote, urlparse
 
 import httpx
 
@@ -48,6 +48,26 @@ HTTP_HEADERS = {"User-Agent": "ScholarMind/3.0 (https://www.quannengyanjiu.cn; c
 def _now_iso() -> str:
     return dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat()
 
+
+def _thumb_for(origin_url: str, fallback_thumb: str) -> str:
+    """给一张图挑一个真的能取回的缩略图地址。
+
+    Openverse 的 ``/thumb/`` 端点目前对无浏览器会话的请求一律返回 424
+    （实测重试两次都 424），但它的原图多数托管在 Wikimedia Commons。
+    这种就能换成 Commons 的 ``Special:FilePath?width=480``，
+    服务端取回 200 / image/png（实测 126,972 B）。
+    """
+    if fallback_thumb and "api.openverse.org" not in fallback_thumb:
+        return fallback_thumb
+    try:
+        parsed = urlparse(origin_url)
+        if parsed.netloc.endswith("upload.wikimedia.org") and "/wikipedia/commons/" in parsed.path:
+            name = unquote(parsed.path.rsplit("/", 1)[-1])
+            return ("https://commons.wikimedia.org/wiki/Special:FilePath/"
+                    + quote(name) + "?width=480")
+    except Exception:  # noqa: BLE001 - 解析失败就用原缩略图，不影响主流程
+        pass
+    return fallback_thumb
 
 def _license_label(raw: str) -> str:
     """把各站的许可短名归一成中文可读名。"""
@@ -102,10 +122,11 @@ async def _openverse(client: httpx.AsyncClient, query: str, limit: int) -> List[
         items.append(
             {
                 "id": "ov-" + str(row.get("id", ""))[:36],
+                # Openverse 的 thumb 对无会话请求会 424，能换 Commons 缩略图就换。
                 "title": _clean_title(row.get("title", ""), "未命名素材"),
                 "kind": "image",
                 "source": "openverse",
-                "thumb": thumb,
+                "thumb": _thumb_for(href, thumb),
                 "href": href,
                 "license": _license_label(row.get("license", "")),
                 "credit": (row.get("creator") or "").strip() or "未署名",
@@ -384,3 +405,47 @@ def license_for(source_url: str) -> Dict[str, Any]:
         "verified": False,
         "note": "来源域名未识别，使用前必须人工确认许可。",
     }
+
+# ── 缩略图代理 ────────────────────────────────────────────────────
+#
+# 为什么要代理：检索在服务端能通，但浏览器直接 <img src> 打两站的缩略图
+# 一律失败（跨域 + 本机到这两个 CDN 的 TLS 都不稳，实测两张都 error）。
+# 结果就是「有结果、没图」。服务端出网是通的，所以由服务端取字节再转发。
+#
+# 只允许白名单域，且只许图片类型 —— 绝不能变成开放代理。
+
+PROXY_HOSTS = (
+    "api.openverse.org",
+    "upload.wikimedia.org",
+    "thumb.wikimedia.org",
+    # Special:FilePath 会 302 到 upload.wikimedia.org，先放行入口域。
+    "commons.wikimedia.org",
+)
+
+MAX_PROXY_BYTES = 6 * 1024 * 1024
+
+
+def proxy_allowed(url: str) -> bool:
+    if not url or not url.lower().startswith(("http://", "https://")):
+        return False
+    host = url.split("://", 1)[1].split("/", 1)[0].lower().split(":")[0]
+    return any(host == h or host.endswith("." + h) for h in PROXY_HOSTS)
+
+
+async def fetch_proxy(url: str) -> Tuple[bytes, str]:
+    """取回一张图。返回 (bytes, content_type)；不合规抛 ValueError。"""
+    if not proxy_allowed(url):
+        raise ValueError("来源不在允许列表内")
+    async with httpx.AsyncClient(
+        timeout=15.0, follow_redirects=True, headers=HTTP_HEADERS
+    ) as client:
+        resp = await client.get(url)
+        if resp.status_code >= 400:
+            raise ValueError(f"上游返回 {resp.status_code}")
+        ctype = (resp.headers.get("content-type") or "").split(";")[0].strip().lower()
+        if not ctype.startswith("image/"):
+            raise ValueError(f"不是图片类型：{ctype or 'unknown'}")
+        body = resp.content
+        if len(body) > MAX_PROXY_BYTES:
+            raise ValueError("图片过大")
+        return body, ctype

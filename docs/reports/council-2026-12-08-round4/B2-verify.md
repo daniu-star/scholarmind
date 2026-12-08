@@ -67,7 +67,7 @@ count "7 张 · 本地"  state "网络不可用，已回到本地种子。"  ton
 
 ## 六、测试
 
-新增 `src/backend/tests/test_routers/test_assets.py`，**13 passed**：
+新增 `src/backend/tests/test_routers/test_assets.py`，**17 passed**：
 
 - 许可归一（`pdm`→公有领域、`CC0`、`CC BY-SA 4.0`、空→待核）
 - 非商用丢弃、Openverse/Wikimedia 归一（含 `Artist` 剥标签、标题去 `File:` 与前缀下划线）
@@ -76,6 +76,10 @@ count "7 张 · 本地"  state "网络不可用，已回到本地种子。"  ton
 - 无凭据生成返回 `capability_unavailable`
 - 域级许可判断（Openverse / Commons / 火山方舟 / 未知域）
 - 端点层：匿名拒绝、`limit` 与 `kind` 校验 422、`source_url` 协议校验 400
+- 上游请求必须带 `User-Agent`（断言含 `ScholarMind` 与联系方式）
+- Openverse 缩略图 424 时回落到 Commons `Special:FilePath`
+- 已经能取的缩略图不被改写
+- 代理白名单覆盖 302 重定向目标（`Special:FilePath` → `upload.wikimedia.org`）
 
 测试不打真实网络：上游响应形状用 fixture 复刻，只验「过滤、归一、降级」这些本地逻辑。
 
@@ -102,10 +106,77 @@ Wikimedia 的策略要求自动化请求在 UA 里声明项目与联系方式，
 顺带把 Openverse 的超时也降下来：`TIMEOUT_SECONDS 10 → 6`，并且**空结果也缓存 60 秒**
 （`NEGATIVE_CACHE_TTL`）—— 否则用户每敲一次回车都要再等满一个超时周期。
 
+## 六之三、缩略图：Openverse 的 424 与一个公开端点
+
+检索通了，但卡片全是空框。查下来是两层问题叠在一起。
+
+**第一层：Openverse 缩略图恒返 424。**
+`https://api.openverse.org/v1/images/<id>/thumb/` 对没有浏览器会话的请求
+固定返回 `424 Failed Dependency`，重试两次仍是 424。但同一批素材的原图多在
+`upload.wikimedia.org`，于是 `_thumb_for()` 把 Openverse 的 thumb 换成
+
+```
+https://commons.wikimedia.org/wiki/Special:FilePath/<文件名>?width=480
+```
+
+实测 200 / `image/png` / 126,972 B。`PROXY_HOSTS` 因此把 `commons.wikimedia.org`
+也加进白名单 —— `Special:FilePath` 会 302 到 `upload.wikimedia.org`，
+只放行后者的代理会在重定向处被拦。
+
+**第二层：代理端点不能要求登录。**
+`<img src>` 无法携带 `Authorization` 头，若 `/assets/thumb` 挂
+`Depends(get_current_user)`，每张图都是 401，界面上表现为「卡片在、图没有」。
+所以它是**全站唯一不需要登录的 assets 端点**，安全性靠三道闸而不是身份：
+
+| 闸 | 规则 |
+|---|---|
+| 域名白名单 | 仅 `api.openverse.org` / `upload.wikimedia.org` / `thumb.wikimedia.org` / `commons.wikimedia.org` |
+| 类型 | 响应 `Content-Type` 必须是 `image/*` |
+| 体积 | ≤ 6 MB（`MAX_PROXY_BYTES`），超时 15s |
+
+响应头带 `Cache-Control: public, max-age=86400`，同一张图一天内只回源一次。
+
+三个真实地址实测（`urllib` 直打本地 8037）：
+
+| 地址 | 结果 |
+|---|---|
+| `Special:FilePath/Carousel%2C_pen_%26_ink_wash_drawing.png?width=480` | 200 `image/png` 126,972 B |
+| `Special:FilePath/Emile_BERNARD._Tonnerre...` | 200 `image/jpeg` 77,129 B |
+| `thumb.wikimedia.org/.../Hasegawa_Tohaku_-_Pine_Trees...` | 200 `image/jpeg` 26,716 B |
+
+**第三层：前端读错字段。**
+服务端返回 `thumb` / `href`，本地种子与浏览器直连返回 `file`，而卡片只读
+`item.file` → 8 张卡片 0 张图。`renderResults()` 里加一行归一：
+
+```js
+const raw = item.file || item.thumb || '';
+file: raw ? proxiedThumb(raw) : ''
+```
+
+## 六之四、端到端：8 张卡片，8 张图
+
+`tmp/b2/verify-gallery.mjs`（注册真 token → 打开 `#asset-collector` →
+点开「素材」页签 → 输入关键词回车）：
+
+```json
+{
+  "seed":        { "count": "7 张 · 本地", "cards": 7 },
+  "afterSearch": { "count": "8 项 · 网络（2 影像）", "state": "", "tone": "",
+                   "cards": 8, "imgs": 8 },
+  "errs": []
+}
+```
+
+`imgs` 是 `img.naturalWidth > 0` 的计数 —— 等于卡片数，说明代理链路真的把图拿到了，
+不是靠占位图凑数。检索耗时 3.0s（三路并发，其中 Openverse 走满 6s 超时后由
+Wikimedia 两路供数）。
+
 ## 七、已知限制
 
-- **外部图库此刻不可达**（见第一节表格），所以「真实命中结果」这条只能等链路恢复后复验。
-  检索通道本身、许可过滤、降级链、缓存都已在本地验证。
+- **外部图库的可用性随链路波动**：本节第一张表记录的是探针那一刻的状态（两个站都超时）。
+  补上 `User-Agent` 与缩略图回落之后，同一台机器已能稳定取到结果（`items 3–6`、
+  `errors []`、`imgs` = 卡片数）。但公网出口与图库的连通性不是我们能控的，
+  面板在任何一次失败下都必须能回退，这条已由降级链保证。
 - **生成通道未接通**：`SEEDREAM_API_KEY` / `ARK_API_KEY` 均为空，调用返回 `capability_unavailable`。
   代码路径已就绪（`https://ark.cn-beijing.volces.com/api/v3/images/generations`，模型 `seedream-5.5`），填凭据即生效。
 - 缓存是**进程内字典**，不是 Redis：多实例部署时各自缓存。检索是幂等只读、量级很小，
@@ -117,3 +188,6 @@ Wikimedia 的策略要求自动化请求在 UA 里声明项目与联系方式，
 git revert <B2 commit>   # 只回滚本批
 ```
 前端三层降级链保证：即使后端被回滚，画廊仍能用浏览器直连与本地种子工作。
+
+注意 `/api/v1/assets/thumb` 是公开端点，回滚它要连同 `PROXY_HOSTS` 一起回 ——
+留下端点却放宽白名单，等于开了一个无身份的出网通道。

@@ -12,6 +12,7 @@ from typing import Optional
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from ..core.dependencies import get_current_user
@@ -70,3 +71,35 @@ async def check_license(
     if not source_url.lower().startswith(("http://", "https://")):
         raise HTTPException(status_code=400, detail="source_url 必须是 http(s) 链接")
     return asset_service.license_for(source_url)
+
+@router.get("/thumb")
+async def proxy_thumb(url: str = Query(..., min_length=10, max_length=2000)):
+    """缩略图代理。
+
+    这个端点**不要求登录**，原因很具体：它被 <img src> 直接引用，
+    而 <img> 无法携带 Authorization 头 —— 加了鉴权只会让每张图 401。
+    安全性由三层守住：白名单域名、仅 image/* 类型、6MB 上限；
+    它只能转发「本地图库站点」的图片，不构成开放代理。
+    """
+    """缩略图代理。
+
+    浏览器直接加载两站缩略图会失败（跨域与 TLS 都不稳，实测全 error），
+    所以由服务端取字节转发。仅允许白名单域、仅允许图片类型。
+    """
+    try:
+        body, ctype = await asset_service.fetch_proxy(url)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001 - 上游异常统一转 502，不向前端泄漏堆栈
+        logger.warning("assets_thumb_failed", url=url[:120], error=str(exc)[:120])
+        raise HTTPException(status_code=502, detail="缩略图取回失败") from exc
+
+    return Response(
+        content=body,
+        media_type=ctype,
+        headers={
+            # 允许前端跨源引用；素材是公开许可，缓存给浏览器一天。
+            "Access-Control-Allow-Origin": "*",
+            "Cache-Control": "public, max-age=86400",
+        },
+    )
