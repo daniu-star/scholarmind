@@ -83,6 +83,9 @@ class ChatResponse(BaseModel):
     chart_info: Optional[dict] = Field(default=None, description="图表信息")
     cnki_results: Optional[list] = Field(default=None, description="CNKI 检索结果")
     skill_hint: Optional[str] = Field(default=None, description="技能推荐提示")
+    # 回答因单次输出上限被截断时置真。前端据此提示「可以让我继续写」，
+    # 不能把断尾的回答当作完整结论。
+    truncated: bool = Field(default=False, description="回答是否因单次输出上限被截断")
 
 
 class AgentInfo(BaseModel):

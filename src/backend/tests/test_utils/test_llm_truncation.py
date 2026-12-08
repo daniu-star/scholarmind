@@ -198,3 +198,17 @@ async def test_stream_done_event_not_truncated_normally(monkeypatch):
 
     done = [e for e in events if e.get("type") == "done"]
     assert done and done[0]["truncated"] is False
+
+def test_chat_response_schema_keeps_truncated_flag():
+    """服务层返回的 truncated 必须能穿过 ChatResponse。
+
+    这条是线上抓到的：服务层已经加了 truncated，但 ChatResponse 没这个字段，
+    Pydantic 默认 extra=ignore，构造时静默丢掉 —— 前端永远收不到标记，
+    功能看起来「做了」实际没生效。schema 层必须有独立断言。
+    """
+    from src.backend.models.schemas.agent import ChatResponse
+
+    parsed = ChatResponse(reply="前半段", options=[], truncated=True)
+    assert parsed.truncated is True
+    assert ChatResponse(reply="x", truncated=True).model_dump()["truncated"] is True
+    assert ChatResponse(reply="x").truncated is False
