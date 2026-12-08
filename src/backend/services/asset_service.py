@@ -38,6 +38,12 @@ _CACHE: Dict[Tuple[str, str, int], Tuple[float, Dict[str, Any]]] = {}
 
 TIMEOUT_SECONDS = 6.0
 
+#: Wikimedia 与 Openverse 都会拒绝「没有身份」的自动化请求。
+#: Wikimedia 的政策要求 User-Agent 带项目地址与联系方式，
+#: 否则从云厂商出口 IP 来的请求直接 403（本轮线上实测到）。
+#: 这不是绕过限制，是遵守他们的 API 礼仪。
+HTTP_HEADERS = {"User-Agent": "ScholarMind/3.0 (https://www.quannengyanjiu.cn; contact@quannengyanjiu.cn)"}
+
 
 def _now_iso() -> str:
     return dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat()
@@ -216,7 +222,9 @@ async def search(query: str, kind: str = "image", limit: int = 8) -> Dict[str, A
     errors: List[str] = []
     collected: List[Dict[str, Any]] = []
 
-    async with httpx.AsyncClient(timeout=TIMEOUT_SECONDS, follow_redirects=True) as client:
+    async with httpx.AsyncClient(
+        timeout=TIMEOUT_SECONDS, follow_redirects=True, headers=HTTP_HEADERS
+    ) as client:
         # 用 thunk 而不是直接建协程：某一路在 gather 之前就出问题时，
         # 未 await 的协程会触发 RuntimeWarning，也很难排查。
         calls = []

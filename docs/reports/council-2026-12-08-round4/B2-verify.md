@@ -79,6 +79,29 @@ count "7 张 · 本地"  state "网络不可用，已回到本地种子。"  ton
 
 测试不打真实网络：上游响应形状用 fixture 复刻，只验「过滤、归一、降级」这些本地逻辑。
 
+## 六之二、真实命中：一行 User-Agent 的差别
+
+第一次上线后检索返回 0 条，`errors` 里两条都是 
+`wikimedia: HTTPStatusError: Client error '403 Forbidden'`。
+
+对照实验（同一台机器、同一秒）：
+
+| 请求 | 结果 |
+|---|---|
+| `httpx` 默认头访问 Commons API | **403**（响应体 126 B） |
+| 加上 `User-Agent: ScholarMind/3.0 (https://www.quannengyanjiu.cn; contact@quannengyanjiu.cn)` | **200**（9,017 B） |
+
+Wikimedia 的策略要求自动化请求在 UA 里声明项目与联系方式，否则从云厂商出口 IP 
+来的请求会被直接拒绝。这不是绕过限制，是遵守他们的 API 礼仪 —— 加一行头就能拿到真实数据。
+
+补上 `HTTP_HEADERS` 后本地实测：`items 6 / errors []`，
+`license_summary {"CC0":3,"公有领域":1,"CC BY-SA":1,"CC BY":1}`，
+标题与作者正常（`Hasegawa Tōhaku - Pine Trees`、`Emile BERNARD. Tonnerre`），
+耗时 2.3s（改前每次都要等满 10.9s 全超时）。
+
+顺带把 Openverse 的超时也降下来：`TIMEOUT_SECONDS 10 → 6`，并且**空结果也缓存 60 秒**
+（`NEGATIVE_CACHE_TTL`）—— 否则用户每敲一次回车都要再等满一个超时周期。
+
 ## 七、已知限制
 
 - **外部图库此刻不可达**（见第一节表格），所以「真实命中结果」这条只能等链路恢复后复验。

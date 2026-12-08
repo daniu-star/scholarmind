@@ -5,8 +5,6 @@
 上游响应形状用 minimal fixtures 复刻（字段名取自两站真实返回）。
 """
 
-import io
-import json
 
 import pytest
 from fastapi import FastAPI
@@ -252,3 +250,11 @@ def test_license_endpoint_validates_scheme(client):
     ok = client.get("/api/v1/assets/license", params={"source_url": "https://commons.wikimedia.org/wiki/File:X"})
     assert ok.status_code == 200
     assert ok.json()["credit"] == "Wikimedia Commons"
+
+def test_upstream_requests_carry_user_agent():
+    """Wikimedia 会对无身份的自动化请求回 403（线上实测），必须带 UA。"""
+    assert "User-Agent" in asset_service.HTTP_HEADERS
+    ua = asset_service.HTTP_HEADERS["User-Agent"]
+    assert "ScholarMind" in ua
+    # 政策要求带项目地址或联系方式，两者至少要有一个能识别出调用方。
+    assert "quannengyanjiu.cn" in ua or "@" in ua
