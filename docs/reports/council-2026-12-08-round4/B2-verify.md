@@ -10,10 +10,14 @@
 | 位置 | 结果 |
 |---|---|
 | 浏览器直连 `api.openverse.org` | 线上报 `Failed to fetch`（CORS / TLS） |
-| `curl https://api.openverse.org/v1/images/` | 超时 |
-| `curl https://commons.wikimedia.org/w/api.php` | 超时 |
+| `curl https://api.openverse.org/v1/images/` | 超时（探针那一刻） |
+| `curl https://commons.wikimedia.org/w/api.php` | 超时（探针那一刻） |
 | `python httpx` 直连两站 | `ConnectTimeout` 各 13.6s |
 | `curl https://www.quannengyanjiu.cn/` | 200 / 0.99s |
+
+注意这张表记的是**某个时刻**的状态。补上 `User-Agent` 与缩略图回落之后，
+同一台机器已能稳定取到结果（见第六之二、七之二节）；公网到图库的连通性会波动，
+所以降级链必须常在，而不是只在「今天不通」时才需要。
 
 也就是说：本机到这两个外部图库的链路此刻是断的，只有站内是通的。这恰好说明
 「把出网放在服务端」是唯一正确的形态 —— 浏览器直连时用户看到的是一段沉默的等待，
@@ -181,6 +185,25 @@ Wikimedia 两路供数）。
   代码路径已就绪（`https://ark.cn-beijing.volces.com/api/v3/images/generations`，模型 `seedream-5.5`），填凭据即生效。
 - 缓存是**进程内字典**，不是 Redis：多实例部署时各自缓存。检索是幂等只读、量级很小，
   本轮不上 Redis；若要跨实例一致，后续接 `get_redis()`。
+
+## 七之二、生产验收（部署 `9880e13` 之后）
+
+线上 `https://www.quannengyanjiu.cn`，入口 bundle `assets/index-BMw0KAhr.js`。
+
+| 检查 | 结果 |
+|---|---|
+| `POST /assets/search`（带真 token，`query=ink wash`） | 200 / 8.3s / `items 4` / `errors []` |
+| 许可分布 | `CC0` 3 条、`公有领域` 1 条 |
+| `GET /assets/thumb`（4 个真实地址） | 全部 200：`image/png` 126,972 B、`image/jpeg` 77,129 B、`image/jpeg` 26,716 B、`image/jpeg` 40,174 B |
+| 浏览器端到端（`tmp/b2/imgdetail.mjs`） | **8 张卡片 / 8 张图 `naturalWidth=500` / failed 0 / `bad []`** |
+| 其中视频静帧 | 2 张，卡片带 `▶` 角标，`data-kind="video"` |
+
+一次观察值得记下：第一次跑浏览器探针时是 **7/8**，第二次同一条链路
+8/8。差别只在一张图赶上上游超时。这说明「缩略图逐张失败」在公网是常态，
+前端对单张失败的既有处理（`img.onerror` 只移除该卡并 `syncCount()` 重算计数）
+是必需的，不是保险。
+
+生产注册账号会偶发 `ECONNRESET`（同一秒 `curl` 重试即成功），与本批改动无关。
 
 ## 八、回滚
 
