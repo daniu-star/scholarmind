@@ -224,8 +224,6 @@ def create_app() -> FastAPI:
             "llm_reachable": getattr(request.app.state, "llm_reachable", False),
             "llm_failure_reason": getattr(request.app.state, "llm_failure_reason", None),
             "deepseek_key_configured": bool(settings.DEEPSEEK_API_KEY),
-            # LLM 底座可切换（deepseek 官方 / zhinao 360 网关），便于线上排障时确认打到了哪个网关
-            "llm_provider": settings.LLM_PROVIDER,
             "llm_base_url": settings.DEEPSEEK_BASE_URL,
             "llm_model_flash": settings.DEEPSEEK_MODEL_FLASH,
             "model_circuit": model_breaker,

@@ -34,10 +34,11 @@ from .pipelines.base import (
 )
 
 #: 支持的提供方（新增提供方需同时实现适配器与策略，不做字符串猜测）。
-#: 可用的模型提供方。360 智脑与自定义网关都走 OpenAI 兼容协议，
-#: 复用同一个 ``llm_client``（base_url/api_key/model 由 settings 提供），
-#: 因此这里列出的是「协议族」，不是具体厂商。
-SUPPORTED_PROVIDERS = frozenset({"deepseek", "zhinao", "custom"})
+#: 官方底座与自定义网关都走 OpenAI 兼容协议，复用同一个 ``llm_client``
+#: （base_url/api_key/model 由 settings 提供），因此这里列出的是「协议族」。
+SUPPORTED_PROVIDERS = frozenset({"deepseek", "custom"})
+#: 历史快照里出现过的旧标识：只允许重放，不再允许新任务选用。
+_LEGACY_PROVIDERS = frozenset({"zhinao", "360", "zhinao360"})
 
 logger = structlog.get_logger(__name__)
 
@@ -402,7 +403,7 @@ def get_client(
     """
     if not isinstance(snapshot, ModelSnapshot):
         raise TypeError("get_client 需要 ModelSnapshot 实例")
-    if snapshot.provider not in SUPPORTED_PROVIDERS:
+    if snapshot.provider not in SUPPORTED_PROVIDERS | _LEGACY_PROVIDERS:
         return UnavailableClient(f"不支持的模型提供方：{snapshot.provider}")
     settings = _settings()
     # R2/E2E：替身模型只在非生产环境生效，且不得被当作真实模型质量证据。

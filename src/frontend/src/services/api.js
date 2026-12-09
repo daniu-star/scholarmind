@@ -335,4 +335,4 @@ export const api = {
   download,
 };
 
-export { ApiError, NetworkError, healthCheck, onGlobalError };
+export { ApiError, NetworkError, healthCheck, onGlobalError, emitGlobalError };

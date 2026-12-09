@@ -231,7 +231,7 @@ class LlmConfig(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
     provider: Mapped[str] = mapped_column(
-        String(32), nullable=False, default="deepseek", comment="deepseek / zhinao / custom"
+        String(32), nullable=False, default="deepseek", comment="展示标签：deepseek / custom"
     )
     base_url: Mapped[str] = mapped_column(String(256), nullable=False, default="")
     model_flash: Mapped[str] = mapped_column(String(128), nullable=False, default="")

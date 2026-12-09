@@ -1,4 +1,4 @@
-import { api, ApiError } from './api.js';
+import { api, ApiError, emitGlobalError } from './api.js';
 import { normalizeErrorEnvelope } from './errorEnvelope.js';
 
 // P0-2: SSE 流式对话 — 通过 fetch + ReadableStream 消费后端 /agent/stream 端点
@@ -31,9 +31,13 @@ async function streamChat(params, { onToken, onThought, onOptions, onDone, onErr
     const advice = envelope.details && envelope.details.advice
       ? `${envelope.details.label || envelope.message}。${envelope.details.advice}`
       : envelope.message;
-    throw new ApiError(res.status, advice, {
+    const apiErr = new ApiError(res.status, advice, {
       error: { ...envelope, code: envelope.code },
     });
+    // 流式对话不走 api.request，但 402 付费门禁要和普通请求一样
+    // 触发全局提示（main.js 的 onGlobalError 订阅者）。
+    emitGlobalError(apiErr);
+    throw apiErr;
   }
 
   const reader = res.body.getReader();

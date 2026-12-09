@@ -2,6 +2,8 @@ import { App } from './app/App.js';
 import { healthCheck, onGlobalError } from './services/api.js';
 import { state } from './app/store.js';
 import { initInteractions } from './utils/interactions.js';
+import { showConfirmDialog } from './components/ConfirmDialog.js';
+import { navigateTo } from './app/router.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   const root = document.getElementById('app');
@@ -19,12 +21,33 @@ document.addEventListener('DOMContentLoaded', () => {
   // 触屏与 prefers-reduced-motion 下自动降级（见 utils/interactions.js）。
   initInteractions();
 
+  // 付费门禁的全局出口：任何接口返回 402 都引导到定价页，只弹一次。
+  let paywallOpen = false;
+  function showPaywall(error) {
+    if (paywallOpen) return;
+    paywallOpen = true;
+    showConfirmDialog({
+      title: '需要付费套餐',
+      message: (error && error.message) || '该功能仅对付费用户开放。',
+      confirmText: '查看套餐',
+      cancelText: '稍后',
+      variant: 'info',
+    }).then((confirmed) => {
+      paywallOpen = false;
+      if (confirmed) navigateTo('pricing');
+    });
+  }
+
   // P0-3: 全局错误监听 — 统一的 API 错误 UI 反馈
   onGlobalError((error) => {
     // 网络类错误由下方探活 banner 统一提示（自动重试），这里不再重复弹条。
     if (error.name === 'ApiError' && error.status === 401) {
       // 401 由 401 处理 — 已在各页面单独处理，全局仅记录
       console.warn('[GlobalError] 401 Unauthorized — 页面应处理重新登录');
+    }
+    // 402 = 未付费或额度耗尽：给一个直达定价页的出口，而不是只留一条红字。
+    if (error.name === 'ApiError' && error.status === 402) {
+      showPaywall(error);
     }
   });
 

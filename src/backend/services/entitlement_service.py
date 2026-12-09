@@ -183,6 +183,7 @@ class EntitlementService:
 
     @staticmethod
     async def consume_chat(db: AsyncSession, user_id: int) -> dict:
+        await EntitlementService.require_paid_access(db, user_id, "智能对话")
         quota = await EntitlementService.ensure_quota(db, user_id)
         now = datetime.now(timezone.utc)
         if _active(quota.membership_expires_at, now):
@@ -237,9 +238,63 @@ class EntitlementService:
             )
 
     @staticmethod
+    async def is_admin_user(db: AsyncSession, user_id: int) -> bool:
+        """按 ADMIN_USERNAMES 白名单判定管理员（与 require_admin 同一口径）。"""
+        whitelist = {
+            name.strip().lower()
+            for name in str(getattr(settings, "ADMIN_USERNAMES", "") or "").split(",")
+            if name.strip()
+        }
+        if not whitelist:
+            return False
+        result = await db.execute(select(User.username).where(User.id == user_id))
+        username = result.scalar_one_or_none()
+        return bool(username and str(username).strip().lower() in whitelist)
+
+    @staticmethod
+    async def is_paid_user(db: AsyncSession, user_id: int) -> bool:
+        """是否「已付费」。
+
+        只认真金白银：会员在有效期、外审权益在有效期，或名下还有
+        付费额度（``generation_credits`` / ``shared_pipeline_credits``）。
+        注册赠送的试用额度不算，否则门禁形同虚设。
+        """
+        snapshot = await EntitlementService.get_snapshot(db, user_id)
+        plan = str(snapshot.get("plan") or "free").strip().lower()
+        return bool(
+            snapshot["membership_active"]
+            # 注意：不能用 external_review_active —— 新用户注册即送 7 天试用，
+            # 该字段会把试用也算成「已付费」，门禁就形同虚设。
+            or (plan not in ("", "free"))
+            or int(snapshot.get("generation_credits") or 0) > 0
+            or int(snapshot.get("shared_pipeline_credits") or 0) > 0
+        )
+
+    @staticmethod
+    async def require_paid_access(
+        db: AsyncSession, user_id: int, feature: str = "该功能"
+    ) -> None:
+        """付费门禁：``PAID_ONLY_MODE`` 开启时，非付费账号直接 402。
+
+        管理员放行，便于上线后自检；其余账号按「已付费」判定，
+        错误码沿用 ``PAYMENT_REQUIRED``，前端据此引导到定价页。
+        """
+        if not bool(getattr(settings, "PAID_ONLY_MODE", False)):
+            return
+        if await EntitlementService.is_paid_user(db, user_id):
+            return
+        if await EntitlementService.is_admin_user(db, user_id):
+            return
+        raise EntitlementError(
+            "PAYMENT_REQUIRED",
+            f"{feature}仅对付费用户开放。请先购买套餐，开通后立即生效。",
+        )
+
+    @staticmethod
     async def consume_pipeline(
         db: AsyncSession, user_id: int, capability: PipelineCapability
     ) -> dict:
+        await EntitlementService.require_paid_access(db, user_id, "研究管线")
         quota = await EntitlementService.ensure_quota(db, user_id)
         now = datetime.now(timezone.utc)
         if _active(quota.membership_expires_at, now):

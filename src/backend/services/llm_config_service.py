@@ -30,13 +30,15 @@ from ..models.orm import LlmConfig
 
 logger = logging.getLogger(__name__)
 
-# 允许的底座标识。custom 用于任何 OpenAI 兼容网关。
-ALLOWED_PROVIDERS = ("deepseek", "zhinao", "custom")
+# 允许写入的底座标识。custom 用于任何 OpenAI 兼容网关。
+# 这里只是给人看的标签，运行时只认 DEEPSEEK_* 三件套（base_url / key / model）。
+ALLOWED_PROVIDERS = ("deepseek", "custom")
 PROVIDER_LABELS = {
     "deepseek": "DeepSeek 官方",
-    "zhinao": "360 智脑（临时）",
     "custom": "OpenAI 兼容网关",
 }
+# 历史行里的旧标识（如第三方网关）统一显示成「自定义」，不阻断读取。
+_LEGACY_PROVIDER_LABELS = {"zhinao": "custom", "360": "custom", "zhinao360": "custom"}
 
 # 进程启动时的「环境变量基线」。清空数据库配置时回到这里，
 # 而不是回到「更早的某次运行时 mutation」。
@@ -54,7 +56,6 @@ def _baseline() -> dict[str, object]:
                 "DEEPSEEK_MODEL_FLASH": settings.DEEPSEEK_MODEL_FLASH,
                 "DEEPSEEK_MODEL_PRO": settings.DEEPSEEK_MODEL_PRO,
                 "LLM_DISABLE_THINKING": settings.LLM_DISABLE_THINKING,
-                "LLM_PROVIDER": getattr(settings, "LLM_PROVIDER", "deepseek"),
             }
         )
     return _ENV_BASELINE
@@ -109,7 +110,9 @@ class EffectiveConfig:
     def public_dict(self) -> dict:
         return {
             "provider": self.provider,
-            "provider_label": PROVIDER_LABELS.get(self.provider, self.provider),
+            "provider_label": PROVIDER_LABELS.get(
+                self.provider, PROVIDER_LABELS.get(_LEGACY_PROVIDER_LABELS.get(self.provider, ""), "自定义")
+            ),
             "base_url": self.base_url,
             "model_flash": self.model_flash,
             "model_pro": self.model_pro,
@@ -137,8 +140,7 @@ def _apply_to_runtime(
     """
     from ..utils.llm_client import llm_client
 
-    if provider:
-        settings.LLM_PROVIDER = provider
+    # provider 只落库做展示，运行时没有对应开关：改底座就是改 base_url + key。
     settings.DEEPSEEK_BASE_URL = base_url
     settings.DEEPSEEK_API_KEY = api_key
     settings.DEEPSEEK_MODEL_FLASH = model_flash
@@ -165,7 +167,7 @@ def _apply_baseline() -> None:
         model_flash=str(baseline["DEEPSEEK_MODEL_FLASH"]),
         model_pro=str(baseline["DEEPSEEK_MODEL_PRO"]),
         disable_thinking=bool(baseline["LLM_DISABLE_THINKING"]),
-        provider=str(baseline["LLM_PROVIDER"]),
+        provider="deepseek",
     )
 
 
@@ -189,7 +191,7 @@ async def get_effective(db: AsyncSession) -> EffectiveConfig:
             updated_at=row.updated_at,
         )
     return EffectiveConfig(
-        provider=str(getattr(settings, "LLM_PROVIDER", "deepseek") or "deepseek"),
+        provider="deepseek",
         base_url=settings.DEEPSEEK_BASE_URL,
         model_flash=settings.DEEPSEEK_MODEL_FLASH,
         model_pro=settings.DEEPSEEK_MODEL_PRO,

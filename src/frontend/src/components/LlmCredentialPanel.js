@@ -13,7 +13,6 @@ import { showToast } from '../components/ConfirmDialog.js';
 
 const PROVIDERS = [
   { value: 'deepseek', label: 'DeepSeek 官方' },
-  { value: 'zhinao', label: '360 智脑（临时）' },
   { value: 'custom', label: 'OpenAI 兼容网关' },
 ];
 

@@ -68,24 +68,14 @@ class Settings(BaseSettings):
     DEEPSEEK_MODEL_FLASH: str = "deepseek-v4-flash"
     DEEPSEEK_MODEL_PRO: str = "deepseek-v4-pro"
 
-    # ── LLM 底座（OpenAI 兼容网关）────────────────────────────
-    # "deepseek" = 官方 https://api.deepseek.com（默认）
-    # "zhinao"   = 360 智脑网关 https://api.360.cn/v1
-    # 选 zhinao 时下面的 ZHINAO_* 会在 model_post_init 覆盖 DEEPSEEK_*，
-    # 各业务读取点（llm_client / agent_service / health）无需改动。
-    LLM_PROVIDER: str = "deepseek"
-    ZHINAO_API_KEY: str = ""
-    ZHINAO_BASE_URL: str = "https://api.360.cn/v1"
-    ZHINAO_MODEL: str = "deepseek/deepseek-v4.1-flash"
-    ZHINAO_MODEL_FLASH: str = "deepseek/deepseek-v4.1-flash"
-    ZHINAO_MODEL_PRO: str = "deepseek/deepseek-v4-pro"
     # 素材生成通道（Seedream / 火山方舟）。留空即「生成能力不可用」，
     # 不报错、不影响检索通道 —— 评审会 3.2 的降级要求。
     SEEDREAM_API_KEY: str = ""
     ARK_API_KEY: str = ""
 
-    # 360 网关的 deepseek 系列默认开思维链：不关的话流式只吐 reasoning_content
-    # （llm_client 不读该字段），且短 max_tokens 下 content 为空、finish_reason=length。
+    # 部分 OpenAI 兼容网关的 deepseek 系列默认开思维链：不关时流式只吐
+    # reasoning_content，短 max_tokens 下 content 为空、finish_reason=length。
+    # 官方底座默认不发送该字段。
     LLM_DISABLE_THINKING: bool = False
 
     # ── LLM 客户端鲁棒性配置 ────────────────────────────────
@@ -334,6 +324,12 @@ class Settings(BaseSettings):
     PAYMENT_ENABLED: bool = False
     PAYMENT_VERIFY_REQUIRED: bool = True
 
+    # ── 付费门禁 ───────────────────────────────────────────
+    # True 时：对话 / 研究会话 / 生成与评审管线只对「已付费」账号开放。
+    # 付费判定 = 会员在有效期，或持有任一付费额度（不含注册赠送的试用额度）。
+    # 默认 False：测试与本地开发不受影响；生产用环境变量显式开启。
+    PAID_ONLY_MODE: bool = False
+
     # ── P0 Task 1.3：管理员用户名白名单 ─────────────────────
     # require_admin 依赖据此判定；逗号分隔。生产环境通过环境变量配置。
     ADMIN_USERNAMES: str = "admin"
@@ -428,19 +424,6 @@ class Settings(BaseSettings):
         这样无论从哪个 cwd 启动 uvicorn，所有路径都解析到同一绝对位置。
         """
         super().model_post_init(__context)
-
-        # LLM 底座切换：把所选网关的凭据与模型名覆盖到通用 DEEPSEEK_* 键上，
-        # 这样 llm_client / agent_service / health / model_policy 等既有读取点全部生效。
-        provider = (self.LLM_PROVIDER or "deepseek").strip().lower()
-        # 没有密钥时不要半切换：否则 base_url 指向 360、密钥却是官方的，报错会更难懂。
-        # 这也让「删掉 ZHINAO_* 即自动回到官方」成立。
-        if provider in ("zhinao", "360", "zhinao360") and self.ZHINAO_API_KEY:
-            self.DEEPSEEK_API_KEY = self.ZHINAO_API_KEY
-            self.DEEPSEEK_BASE_URL = self.ZHINAO_BASE_URL
-            self.DEEPSEEK_MODEL = self.ZHINAO_MODEL
-            self.DEEPSEEK_MODEL_FLASH = self.ZHINAO_MODEL_FLASH
-            self.DEEPSEEK_MODEL_PRO = self.ZHINAO_MODEL_PRO
-            self.LLM_DISABLE_THINKING = True
 
         _dir_fields = (
             "UPLOAD_DIR",

@@ -30,7 +30,7 @@ router = APIRouter(prefix="/admin/llm-config", tags=["admin-llm-config"])
 
 
 class LlmConfigIn(BaseModel):
-    provider: str = Field(default="custom", description="deepseek | zhinao | custom")
+    provider: str = Field(default="deepseek", description="deepseek | custom（仅作展示标签）")
     base_url: str = Field(default="", max_length=256, description="OpenAI 兼容 base_url")
     model_flash: str = Field(default="", max_length=128)
     model_pro: str = Field(default="", max_length=128)

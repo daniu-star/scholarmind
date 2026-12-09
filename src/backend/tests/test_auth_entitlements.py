@@ -425,3 +425,40 @@ async def test_email_capability_reports_unreachable_smtp(account_client, monkeyp
     assert payload["smtp_reachable"] is False
     assert payload["available"] is False
     assert "不可达" in payload["hint"]
+
+
+@pytest.mark.asyncio
+async def test_paid_only_mode_blocks_free_user_until_paid(account_client, monkeypatch):
+    """PAID_ONLY_MODE 开启后：未付费账号连对话都进不去，付费后放行。
+
+    门禁只认「真金白银」：会员有效期、外审权益，或付费额度；
+    注册赠送的试用额度不算，否则门禁形同虚设。
+    """
+    monkeypatch.setattr(settings, "PAID_ONLY_MODE", True)
+    registered = await _register(account_client, "13900139000")
+    user_id = registered["user"]["id"]
+
+    async with account_client.session_factory() as db:  # type: ignore[attr-defined]
+        # 1) 免费账号：对话与管线都被拦下，错误码统一为 PAYMENT_REQUIRED
+        with pytest.raises(EntitlementError) as chat_exc:
+            await EntitlementService.consume_chat(db, user_id)
+        assert chat_exc.value.code == "PAYMENT_REQUIRED"
+
+        with pytest.raises(EntitlementError) as pipe_exc:
+            await EntitlementService.consume_pipeline(db, user_id, "generation")
+        assert pipe_exc.value.code == "PAYMENT_REQUIRED"
+
+        # 2) 试用额度不算付费
+        quota = await EntitlementService.ensure_quota(db, user_id)
+        quota.trial_generation_credits = 3
+        await db.commit()
+        with pytest.raises(EntitlementError):
+            await EntitlementService.require_paid_access(db, user_id, "智能对话")
+
+        # 3) 购买后（持有付费额度）放行
+        quota = await EntitlementService.ensure_quota(db, user_id)
+        quota.generation_credits = 1
+        await db.commit()
+        await EntitlementService.require_paid_access(db, user_id, "智能对话")
+        snapshot = await EntitlementService.consume_chat(db, user_id)
+        assert snapshot["consumed"] == "free_chat"
