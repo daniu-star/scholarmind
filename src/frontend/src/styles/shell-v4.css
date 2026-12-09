@@ -1992,3 +1992,26 @@ body .page.active .global-nav-cta::after {
   font-size: 0.95em;
   opacity: 0.75;
 }
+
+/* v5.17 「可核对」是状态标记，不是可点按钮：去边框去圆角，用色与字距表达 */
+body .page.active .proof-badge {
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  font-size: var(--t-2);
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  color: var(--moss);
+  cursor: default;
+}
+body .page.active .proof-badge::before {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--moss);
+  vertical-align: middle;
+  transform: translateY(-1px);
+}

@@ -126,7 +126,7 @@ export function LandingPage() {
           createElement('span', { className: 'proof-no' }, '04'),
           createElement('div', { className: 'proof-body' },
             createElement('span', { className: 'proof-meta' }, '导出'),
-            createElement('p', { className: 'proof-claim' }, '导出 Word 时参考文献随正文一起走，格式按目标刊模板。'),
+            createElement('p', { className: 'proof-claim' }, '导出 Word 时生成标准引文条目，编号与正文对应，格式按目标刊模板。'),
           ),
         ),
       ),
