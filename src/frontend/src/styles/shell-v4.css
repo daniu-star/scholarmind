@@ -1912,3 +1912,44 @@ body .page.active .about-hero-btn-secondary:hover { border-color: var(--rule); c
   }
   .failure-notice.is-in { transform: translateY(0); }
 }
+
+/* v5.13 去最后一批「方块感」：标签从胶囊改文字、图标从色块改字形 */
+body .page.active .discipline-tag,
+body .page.active .landing-feature-tag,
+body .page.active .home-computational-tag{
+  background:transparent;background-image:none;border:0;border-radius:0;
+  padding:0;min-height:0;color:var(--ink-2);font-size:var(--t-2);line-height:1.6}
+body .page.active .discipline-tag + .discipline-tag::before{
+  content:"·";margin:0 10px 0 6px;color:var(--rule-strong)}
+body .page.active .discipline-icon,
+body .page.active .home-toolbar-btn-icon,
+body .page.active .feature-icon,
+body .page.active .quick-entry-icon{
+  background:transparent;background-image:none;border:0;border-radius:0;
+  width:28px;height:28px;min-width:28px;color:var(--cinnabar);opacity:1}
+@media (max-width:600px){
+  body .page.active .discipline-tag + .discipline-tag::before{margin:0 6px 0 4px}
+}
+
+/* v5.14 面板与标签同样回到纸面：侧栏改竖线，投放区改虚发丝线 */
+body .page.active .agent-project-panel{
+  background:transparent;background-image:none;border:0;border-right:1px solid var(--rule-hair);
+  border-radius:0;box-shadow:none}
+body .page.active .chat-drop-zone{
+  background:transparent;background-image:none;border:1px dashed var(--rule-soft);border-radius:var(--r-sm);box-shadow:none}
+body .page.active .chat-drop-zone:hover{border-color:var(--cinnabar)}
+body .page.active .rw-pill{
+  background:transparent;background-image:none;border:0;border-radius:0;padding:0;
+  color:var(--ink-2);font-size:var(--t-2)}
+body .page.active .rw-pill.rw-tone-red{color:var(--cinnabar-text)}
+body .page.active .rw-banner{
+  background:transparent;background-image:none;border:0;border-left:2px solid var(--rule-strong);
+  border-radius:0;padding-left:14px;box-shadow:none}
+body .page.active .about-card-icon-placeholder{
+  background:transparent;background-image:none;border:0;border-radius:0;width:28px;height:28px;min-width:28px}
+body .page.active .about-pricing-badge,
+body .page.active .status-chip,
+body .page.active .mockup-verdict-tag{
+  background:transparent;background-image:none;border:0;border-radius:0;padding:0;
+  color:var(--ink-2);font-size:var(--t-2)}
+body .page.active .status-chip-success{color:var(--moss)}
