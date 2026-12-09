@@ -8,6 +8,10 @@ import os
 
 # 测试环境: 禁用速率限制, 避免测试间互相触发 429
 os.environ.setdefault("RATE_LIMIT_ENABLED", "false")
+# 测试环境: 付费门禁默认关闭。生产靠 Vercel 环境变量开启，若本机 .env 里
+# 也写成 true，会让「免费账号能聊 20 次」这类用例在本地意外变成 402。
+# 需要验证门禁的用例用 monkeypatch 单独打开。
+os.environ["PAID_ONLY_MODE"] = "false"
 # P0 Task 3.9: 测试环境注入 JWT_SECRET_KEY（>=32 字符），避免 PyJWT 抛
 # InvalidKeyError("HMAC key must not be empty")。settings 在模块导入时读取该 env var。
 os.environ.setdefault(

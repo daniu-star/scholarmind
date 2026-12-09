@@ -1,3 +1,5 @@
+import asyncio
+import logging
 import json
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import StreamingResponse
@@ -25,6 +27,8 @@ from ..core.dependencies import get_agent_service, get_current_user, get_db
 # P0 Task 4.2/4.4：服务端 mode → 实际模型 ID 映射，禁止客户端任意指定 model 字符串
 from ..services.model_policy import resolve_model, ModelPolicyError
 from ..services.entitlement_service import EntitlementError, EntitlementService
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/agent", tags=["agent"])
 
@@ -165,7 +169,38 @@ async def stream_chat_with_agent(
     # event_generator() 在 StreamingResponse 消费时才执行，此时 get_db 已关闭请求级会话
     _session_factory = getattr(http_req.app.state, "db_session_factory", None)
 
+    # 只有真正走完（收到 done）才算「这次对话成立」。
+    # 用户中途断开、网关超时、服务被回收时，生成器会被取消而不是抛普通异常——
+    # 旧实现只在 except Exception 里退还额度，取消路径会把免费次数白扣一次，
+    # 而用户连错误提示都拿不到。这里改成 finally 兜底，且用独立任务退还，
+    # 不在取消态里 await（取消中的协程一 await 就会再次抛 CancelledError）。
+    completed = False
+    refund_started = False
+
+    async def _refund_consumed() -> None:
+        if _session_factory is None:
+            return
+        try:
+            async with _session_factory() as fallback_db:
+                await EntitlementService.refund_chat(
+                    fallback_db, user_id, reservation.get("consumed", "")
+                )
+                await fallback_db.commit()
+        except Exception as exc:  # noqa: BLE001 - 退还不应阻断错误通知
+            logger.warning("chat_refund_failed user_id=%s error=%s", user_id, exc)
+
+    def _refund_once() -> None:
+        nonlocal refund_started
+        if refund_started:
+            return
+        refund_started = True
+        try:
+            asyncio.create_task(_refund_consumed())
+        except RuntimeError:  # 事件循环已关闭（进程退出），只能记一笔日志
+            logger.warning("chat_refund_skipped_no_loop user_id=%s", user_id)
+
     async def event_generator():
+        nonlocal completed
         try:
             async for chunk in service.stream_chat(
                 message=request.message,
@@ -175,19 +210,14 @@ async def stream_chat_with_agent(
                 user_id=user_id,
                 model=model,
             ):
+                if chunk.get("type") == "done":
+                    completed = True
                 yield f"data: {json.dumps(chunk, ensure_ascii=False)}\n\n"
         except Exception as e:
-            # 使用独立 DB 会话退还已消费的额度（请求级 db 已关闭）
-            if _session_factory is not None:
-                try:
-                    async with _session_factory() as fallback_db:
-                        await EntitlementService.refund_chat(
-                            fallback_db, user_id, reservation.get("consumed", "")
-                        )
-                        await fallback_db.commit()
-                except Exception:
-                    pass  # 退还不应阻断错误通知
             yield f"data: {json.dumps({'type': 'error', 'message': internal_error_message(e)}, ensure_ascii=False)}\n\n"
+        finally:
+            if not completed:
+                _refund_once()
 
     return StreamingResponse(
         event_generator(),

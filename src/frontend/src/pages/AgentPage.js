@@ -1,7 +1,7 @@
 import { createElement } from '../utils/dom.js';
 import { state } from '../app/store.js';
 import { navigateTo } from '../app/router.js';
-import { agentApi } from '../services/agentApi.js';
+import { agentApi, StreamInterruptedError } from '../services/agentApi.js';
 import { NetworkError } from '../services/api.js';
 import { AGENT_META } from '../utils/constants.js';
 import { showToast } from '../components/ConfirmDialog.js';
@@ -857,6 +857,7 @@ export function AgentPage({ agentId } = {}) {
       aiTextNode = null;
       let aiContent = '';
       let streamDone = false;
+      let streamError = null;
 
       // P0-2: SSE 流式对话 — 实时 token + 诚实进度
       await agentApi.streamChat({
@@ -958,13 +959,25 @@ export function AgentPage({ agentId } = {}) {
             });
           }
         },
+        // 收到 error 事件时只记录：onError 在 streamChat 内部被调用，
+        // 直接 throw 会被外层 await 捕获成同一条错误，但也会丢掉“已收到终态”
+        // 这个事实。真正的抛出统一交给 streamChat 的终态判断。
         onError: (err) => {
-          throw err;
+          streamError = err;
         },
         signal: abortController.signal,
       });
 
       if (typingEl && typingEl.parentNode) typingEl.remove();
+
+      // 兜底：既没 done 也没 error → streamChat 会抛 StreamInterruptedError；
+      // 但若它只返回了 error 事件，这里再补一次显性提示，绝不让失败静默。
+      if (streamError) throw streamError;
+      if (!streamDone) {
+        throw new StreamInterruptedError(
+          '连接提前中断，这次回答可能不完整。已保留已收到的部分内容，请重试。'
+        );
+      }
     } catch (e) {
       if (typingEl && typingEl.parentNode) {
         typingEl.remove();
@@ -974,7 +987,10 @@ export function AgentPage({ agentId } = {}) {
         return;
       }
       let errorHtml = '';
-      if (e instanceof NetworkError) {
+      if (e instanceof StreamInterruptedError) {
+        // 半截回答仍留在气泡里，但必须明确告诉用户“它没写完”。
+        errorHtml = e.message;
+      } else if (e instanceof NetworkError) {
         errorHtml = '服务暂时连不上，请稍后重试。';
       } else if (e.name === 'ApiError' && e.message) {
         // ApiError 已经把服务端的短标签 + 下一步建议合并进 message（api.js:44-53），

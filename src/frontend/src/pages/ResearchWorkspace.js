@@ -505,10 +505,44 @@ function applySnapshot(task, taskId) {
   return snapshot;
 }
 
+// 任务终态失败必须说出来。
+// 以前只把状态角标从「运行中」改成「失败」，原因藏在 warnings/unresolved_items 里，
+// 用户看到的是一个没有解释的红点。同一个 taskId + 同一个状态只提示一次，避免轮询刷屏。
+const notifiedTerminal = new Map();
+
+function taskFailureReason(task) {
+  const detail = Array.isArray(task?.unresolved_items) && task.unresolved_items.length
+    ? task.unresolved_items
+    : (Array.isArray(task?.warnings) ? task.warnings : []);
+  const summary = task?.snapshot_summary || {};
+  const fromSummary = summary.error || summary.failure_reason || summary.reason || '';
+  const reason = fromSummary || detail.join('；');
+  return reason ? String(reason).slice(0, 240) : '';
+}
+
+function notifyTaskTerminal(task, label) {
+  if (!task || !task.id) return;
+  const failed = task.status === 'failed' || task.status === 'cancelled';
+  const key = `${task.id}:${task.status}`;
+  if (notifiedTerminal.get(task.id) === key) return;
+  notifiedTerminal.set(task.id, key);
+
+  if (!failed) return;
+  const reason = taskFailureReason(task);
+  const title = task.status === 'cancelled' ? '任务已取消' : '任务失败';
+  const message = reason ? `${title}：${reason}` : `${title}：服务端没有给出原因，请展开任务事件查看最后一步。`;
+  showToast(message, 'error', 6000);
+  // 同时进全局提示条：用户切走页面也不会漏掉。
+  window.dispatchEvent(new CustomEvent('app:failure', {
+    detail: { error: new Error(message) },
+  }));
+}
+
 async function refreshSnapshot(taskId) {
   try {
     const snapshot = await getTask(taskId);
     applySnapshot(snapshot, taskId);
+    notifyTaskTerminal(snapshot, taskId === s.review.taskId ? '审查' : '修改建议');
     if (isTerminal(snapshot.status)) {
       setStream({ state: 'closed', message: '任务已结束，事件流已关闭。' });
       await afterTerminal(taskId, snapshot);
@@ -1823,7 +1857,7 @@ function renderScope() {
       title: lacksPlan ? '全文诊断需要会员权益' : '全文诊断能力当前不可用',
       text: lacksPlan
         ? '上传与数据笺不受影响，可以先把文档准备好；开通会员后即可开始全文诊断。'
-        : `${gateText(reviewGate)}。该按钮已禁用，不会假装成功；可在左侧“功能状态”查看原因。`,
+        : `${gateText(reviewGate)}。可在左侧「功能状态」查看具体原因。`,
       actions: lacksPlan
         ? [button('查看套餐', { tone: 'primary', onClick: () => navigateTo('pricing') })]
         : [],
@@ -2420,13 +2454,6 @@ export function ResearchWorkspace() {
   const refreshAll = button('刷新', { onClick: () => bootstrap() });
   refreshAll.insertBefore(createElement('span', { className: 'rw-icon', innerHTML: iconRefresh(14) }), refreshAll.firstChild);
   headerRight.appendChild(refreshAll);
-  headerRight.appendChild(button('新建项目', {
-    onClick: () => {
-      const input = page.querySelector('.rw-create-form .rw-input');
-      if (input) input.focus();
-    },
-    title: '聚焦左侧新建项目输入框',
-  }));
   header.appendChild(headerRight);
   page.appendChild(header);
 

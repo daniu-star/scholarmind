@@ -15,7 +15,10 @@ export function AboutPage() {
       innerHTML: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>',
     }),
     createElement('div', { className: 'about-hero-content' },
-      createElement('h1', { className: 'about-hero-title' }, 'ScholarMind 智能学术研究平台'),
+      // 品牌名单独做小字眉标：中英混排挤在同一个 h1 里，56px 下
+      // 必然出现「台」字孤行，读起来像断句错误。
+      createElement('p', { className: 'about-hero-eyebrow' }, 'ScholarMind'),
+      createElement('h1', { className: 'about-hero-title' }, '智能学术研究平台'),
       createElement('p', { className: 'about-hero-subtitle' },
         '让学术研究，回归思考本身。融合 RAG 知识检索、多 Agent 协作与学科化研究流程，从选题到成文的全程智能伙伴。'),
       createElement('div', { className: 'about-hero-cta' },

@@ -1,0 +1,1914 @@
+/* ============================================================
+   shell-v4.css · 「纸本剧场」外壳层
+   ------------------------------------------------------------
+   为什么需要这一层：
+   审计发现整站没有「桌面 / 纸页 / 卡片」三层容器 ——
+   .page.active 直接铺满视口、与 body 同色同面，
+   于是 token 里定义的四层明度差与 135° 单光源全部失效，
+   最终读感是一张平涂米色画布。
+
+   本文件只做一件事：把层级容器补上，并建立唯一的
+   光源、唯一的字阶、唯一的边线系统。
+   它必须最后加载（在 layout-v2.css 之后）。
+
+   层级：
+     html / body        = 桌面（暖橄榄，最暗）
+     body::before       = 全站唯一光源（135°）
+     .page-container    = 居中栏宽
+     .page.active       = 纸页（浅，浮在桌面上）
+     浮层 / 下拉         = 玻璃（唯一允许用玻璃的层级）
+   ============================================================ */
+
+/* ---------- 1. token：桌面 / 纸页 / 暖影 ---------- */
+:root:not([data-theme='ink']),
+[data-theme='paper'] {
+  --desk: #85784F;
+  --desk-deep: #6E6343;
+  --page: #DCCB98;
+  --card: #FDF9EE;
+  --card-2: #F6F2E7;
+
+  /* 纸页上的墨色，四档（对比度对 --page 实测） */
+  --ink-0: #241E15;   /* 10.25 */
+  --ink-1: #4A4136;   /*  6.21 */
+  --ink-2: #5C503D;   /*  4.88 */
+  --ink-3: #7A6E58;   /*  3.35 仅限装饰，不做文字 */
+
+  --cinnabar: #9E3B2E;
+  --cinnabar-text: #8A3226;
+  --moss: #3F5B4C;
+  --indigo: #3D5A61;
+  --gold: #8A6A2F;
+
+  --rule: #7A6A47;
+  --rule-soft: rgba(122, 106, 71, 0.34);
+  --rule-hair: rgba(122, 106, 71, 0.20);
+
+  /* 四档暖影：阴影负责浮起多少，内描边负责边缘在哪 */
+  --sh-1: 0 1px 2px rgba(72, 52, 28, 0.10);
+  --sh-2: 0 2px 8px rgba(72, 52, 28, 0.13);
+  --sh-3: 0 8px 20px rgba(72, 52, 28, 0.16);
+  --sh-4: 0 20px 40px rgba(72, 52, 28, 0.22);
+
+  /* 六档字阶：只有这六个值允许出现在 font-size */
+  --t-1: 12px;  --t-1-lh: 16px;   /* 仅拉丁数字 / 角标 */
+  --t-2: 14px;  --t-2-lh: 22px;   /* 中文正文下限 */
+  --t-3: 16px;  --t-3-lh: 29px;   /* 正文 */
+  --t-4: 24px;  --t-4-lh: 32px;   /* 小节标题 */
+  --t-5: 34px;  --t-5-lh: 44px;   /* 页标题 */
+  --t-6: 56px;  --t-6-lh: 68px;   /* 首屏主张 */
+
+  --r-sm: 4px;
+  --r-md: 6px;
+  --r-lg: 10px;
+
+  /* 实心朱砂底需要足够深的底色才压得住近白文字 */
+  --gradient-accent: linear-gradient(135deg, #9E3B2E 0%, #83291F 100%);
+  --text-on-accent: #FDF9EE;
+}
+
+/* ---------- 2. 桌面与唯一光源 ---------- */
+html { background: var(--desk-deep); }
+
+body:not([data-theme='ink']),
+:root:not([data-theme='ink']) body {
+  background: var(--desk);
+  background-image: linear-gradient(180deg, var(--desk) 0%, var(--desk-deep) 100%);
+  background-attachment: fixed;
+}
+
+/* 全站只有这一个光源：135°，右上偏亮、左下压暗。
+   用 fixed + pointer-events:none，不参与任何布局与命中测试。 */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 80% at 78% 6%, rgba(253, 249, 238, 0.16) 0%, transparent 58%),
+    linear-gradient(135deg, rgba(253, 249, 238, 0.10) 0%, transparent 42%, rgba(36, 30, 21, 0.30) 100%);
+}
+
+/* 纸纤维：真实扫描件平铺，只提供质感，不参与视觉竞争。
+   叠在光源之上、纸页之下。 */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.20;
+  mix-blend-mode: multiply;
+  background-image: url('/seed-assets/paper-fiber-real.webp');
+  background-size: 256px 256px;
+  background-repeat: repeat;
+}
+
+.app-root { position: relative; z-index: 1; }
+
+/* ---------- 3. 路由容器：纸页 ---------- */
+body .page-container {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 40px;
+}
+
+/* 纸页：整站唯一的「面」。浮在桌面上，四角极轻。
+   v4 关键——此前 .page.active 与 body 同色，层级为零。 */
+body .page.active {
+  position: relative;
+  background: var(--page);
+  border-radius: 2px;
+  box-shadow:
+    var(--sh-4),
+    0 0 0 1px rgba(122, 106, 71, 0.28),
+    inset 0 1px 0 rgba(253, 249, 238, 0.55);
+  padding: 40px 0 72px;
+  /* 顶部留出固定导航的高度，避免首屏内容被压在导航下 */
+  margin: 96px 0 96px;
+  overflow: visible;
+  /* 关掉 pageIn：它的 transform 会让本元素成为 fixed 子元素的包含块，
+     导航就锁在纸页顶部而不是视口顶部了。 */
+  animation: none;
+}
+
+/* 纸页自身也吃一点主光：右上亮、左下暗，与桌面同向，
+   这样纸看起来是「被同一盏灯照着」。 */
+body .page.active::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(
+    135deg,
+    rgba(253, 249, 238, 0.34) 0%,
+    rgba(253, 249, 238, 0.08) 38%,
+    transparent 62%,
+    rgba(36, 30, 21, 0.10) 100%
+  );
+}
+
+body .page.active > * { position: relative; z-index: 1; }
+
+/* ---------- 4. 导航：唯一的吸顶浮层（玻璃） ---------- */
+/* 两个导航版本并存：落地页用 .global-top-nav（fixed），
+   内部页用 .top-nav（sticky）。两者都收成同一套玻璃刊头。
+   注意 .page.active 上原本挂着 pageIn 动画，它的 transform
+   会成为 fixed 的包含块，把导航锁在纸页顶部而不是视口顶部。
+   本文件已关掉该动画（见 §3）。 */
+body .page.active > .global-top-nav,
+body .global-top-nav,
+body .page.active > .top-nav,
+body .top-nav {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin: 0;
+  /* 与纸页版心对齐：纸页 1280 宽、内边距 56，内容区 1168 */
+  padding: 14px max(28px, calc((100vw - 1168px) / 2));
+  height: 68px;
+  box-sizing: border-box;
+  background: rgba(220, 203, 152, 0.72);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  backdrop-filter: blur(20px) saturate(140%);
+  border-bottom: 1px solid var(--rule-soft);
+  box-shadow: 0 1px 0 rgba(253, 249, 238, 0.40), 0 8px 24px -18px rgba(72, 52, 28, 0.55);
+}
+
+body .global-top-nav.scrolled,
+body .top-nav.scrolled {
+  background: rgba(220, 203, 152, 0.90);
+  border-bottom-color: var(--rule);
+}
+
+/* 导航里的动作：不参与争抢，只留一个主按钮 */
+body .global-top-nav .global-nav-cta,
+body .global-top-nav .btn,
+body .top-nav .btn {
+  min-height: 38px;
+  padding: 8px 16px;
+  border-radius: var(--r-sm);
+  font-size: var(--t-2);
+  font-weight: 500;
+}
+
+/* ---------- 5. 版心：统一内边距 ---------- */
+body .page.active > section,
+body .page.active > div:not(.global-top-nav):not(.modal-backdrop):not(.confirm-backdrop),
+body .page.active > header,
+body .page.active > footer,
+body .page.active > main {
+  padding-left: 56px;
+  padding-right: 56px;
+}
+
+/* 首屏之后每块之间用发丝线分隔，而不是留一个大坑 */
+body .page.active > section + section {
+  border-top: 1px solid var(--rule-hair);
+}
+
+/* ---------- 6. 去掉卡片框：纸上只有段落与线 ---------- */
+/* 这一组选择器来自审计：components.css 里有 135 个背景规则落在
+   card / panel / box / tile / item / entry 类名上。纸上是版面，
+   不是一堆盒子 —— 统一抽掉底色与圆角，改用细线分隔。 */
+body .page.active .card,
+body .page.active .about-card,
+body .page.active .about-pricing-card,
+body .page.active .discipline-card,
+body .page.active .feature-card,
+body .page.active .landing-card,
+body .page.active .landing-discipline,
+body .page.active .pricing-card,
+body .page.active .prompt-card,
+body .page.active .task-card,
+body .page.active .asset-card,
+body .page.active .auth-card,
+body .page.active .topic-card,
+body .page.active .quick-entry-card,
+body .page.active .literature-card,
+body .page.active .issue-card,
+body .page.active .skill-card,
+body .page.active .suggestion-card,
+body .page.active .theme-card,
+body .page.active .grid-card,
+body .page.active .panel,
+body .page.active .form-card,
+body .page.active .radio-card,
+body .page.active .chat-option-card,
+body .page.active .agent-gate-card,
+body .page.active .mockup-rag-card,
+body .page.active .vertical-card,
+body .page.active .ws-stat-card,
+body .page.active .ws-check-section {
+  background: transparent;
+  background-image: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* 用「上方发丝线 + 上下留白」替代卡片边界 */
+body .page.active .discipline-card,
+body .page.active .feature-card,
+body .page.active .landing-card,
+body .page.active .landing-discipline,
+body .page.active .about-card,
+body .page.active .quick-entry-card,
+body .page.active .prompt-card,
+body .page.active .theme-card,
+body .page.active .skill-card,
+body .page.active .literature-card,
+body .page.active .grid-card {
+  padding: 22px 0 0;
+  border-top: 1px solid var(--rule-hair);
+}
+
+body .page.active .discipline-card:hover,
+body .page.active .feature-card:hover,
+body .page.active .landing-card:hover,
+body .page.active .landing-discipline:hover,
+body .page.active .quick-entry-card:hover,
+body .page.active .prompt-card:hover,
+body .page.active .theme-card:hover,
+body .page.active .skill-card:hover,
+body .page.active .grid-card:hover {
+  transform: none;
+  background: rgba(253, 249, 238, 0.30);
+  box-shadow: none;
+}
+
+/* ---------- 7. 字阶收口 ---------- */
+body .page.active {
+  font-size: var(--t-3);
+  line-height: var(--t-3-lh);
+  color: var(--ink-1);
+  letter-spacing: 0;
+}
+
+body .page.active h1 {
+  font-size: var(--t-6);
+  line-height: var(--t-6-lh);
+  font-weight: 600;
+  color: var(--ink-0);
+  letter-spacing: -0.01em;
+}
+
+body .page.active h2 {
+  font-size: var(--t-5);
+  line-height: var(--t-5-lh);
+  font-weight: 600;
+  color: var(--ink-0);
+}
+
+body .page.active h3 {
+  font-size: var(--t-4);
+  line-height: var(--t-4-lh);
+  font-weight: 600;
+  color: var(--ink-0);
+}
+
+body .page.active h4,
+body .page.active h5,
+body .page.active h6 {
+  font-size: var(--t-3);
+  line-height: var(--t-3-lh);
+  font-weight: 600;
+  color: var(--ink-0);
+}
+
+/* 中文正文最小 14px：把误用 12px 的正文抬上来（角标豁免见下一段） */
+body .page.active p,
+body .page.active li,
+body .page.active td,
+body .page.active dd,
+body .page.active label {
+  font-size: var(--t-2);
+  line-height: var(--t-2-lh);
+  color: var(--ink-1);
+}
+
+/* 角标 / 表格数字 / 代码：允许 12px，但必须是拉丁或等宽 */
+body .page.active .eyebrow,
+body .page.active .meta,
+body .page.active .tag,
+body .page.active code,
+body .page.active kbd,
+body .page.active samp {
+  font-size: var(--t-1);
+  line-height: var(--t-1-lh);
+}
+
+body .page.active strong,
+body .page.active b { color: var(--ink-0); font-weight: 600; }
+
+body .page.active a {
+  color: var(--cinnabar-text);
+  text-decoration-color: var(--rule-soft);
+  text-underline-offset: 3px;
+}
+body .page.active a:hover { text-decoration-color: var(--cinnabar-text); }
+
+/* ---------- 8. 按钮：纸上的三种动作 ---------- */
+body .page.active .btn,
+body .page.active button.btn {
+  min-height: 40px;
+  padding: 9px 18px;
+  border-radius: var(--r-sm);
+  font-size: var(--t-2);
+  font-weight: 500;
+  letter-spacing: 0;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+/* 主：实心墨。整屏只允许一个。 */
+body .page.active .btn-primary {
+  background: var(--ink-0);
+  color: var(--card);
+  border: 1px solid var(--ink-0);
+  box-shadow: var(--sh-1);
+}
+body .page.active .btn-primary:hover {
+  background: var(--ink-1);
+  border-color: var(--ink-1);
+  transform: none;
+  box-shadow: var(--sh-2);
+}
+
+/* 次：纸色 + 细线。 */
+body .page.active .btn-outline,
+body .page.active .btn-ghost {
+  background: transparent;
+  color: var(--ink-0);
+  border: 1px solid var(--rule);
+  box-shadow: none;
+}
+body .page.active .btn-outline:hover,
+body .page.active .btn-ghost:hover {
+  background: rgba(253, 249, 238, 0.44);
+  border-color: var(--ink-2);
+  transform: none;
+}
+
+/* 强调：朱砂。面积受限，只给真正的「买 / 交」 */
+body .page.active .btn-danger,
+body .page.active .btn-accent {
+  background: var(--gradient-accent);
+  color: var(--text-on-accent);
+  border: 1px solid transparent;
+}
+
+body .page.active .btn:focus-visible,
+body .page.active button:focus-visible,
+body .page.active a:focus-visible,
+body .page.active input:focus-visible,
+body .page.active textarea:focus-visible,
+body .page.active select:focus-visible {
+  outline: 2px solid var(--cinnabar);
+  outline-offset: 2px;
+}
+
+/* ---------- 9. 输入控件：纸上的一行 ---------- */
+body .page.active input[type='text'],
+body .page.active input[type='email'],
+body .page.active input[type='password'],
+body .page.active input[type='search'],
+body .page.active input[type='number'],
+body .page.active textarea,
+body .page.active select {
+  min-height: 40px;
+  padding: 9px 12px;
+  background: rgba(253, 249, 238, 0.62);
+  border: 1px solid var(--rule-soft);
+  border-radius: var(--r-sm);
+  color: var(--ink-0);
+  font-size: var(--t-2);
+  box-shadow: inset 0 1px 2px rgba(72, 52, 28, 0.06);
+}
+
+body .page.active input::placeholder,
+body .page.active textarea::placeholder { color: var(--ink-3); }
+
+body .page.active input:focus,
+body .page.active textarea:focus,
+body .page.active select:focus {
+  background: var(--card);
+  border-color: var(--ink-2);
+}
+
+/* ---------- 10. 浮层：唯一允许玻璃的层级 ---------- */
+body .page.active .modal-card,
+body .page.active .dialog-card,
+body .page.active .dropdown-menu,
+body .page.active .popover,
+body .page.active .theme-dropdown-menu,
+body .confirm-dialog {
+  background: rgba(253, 249, 238, 0.82);
+  -webkit-backdrop-filter: blur(18px) saturate(120%);
+  backdrop-filter: blur(18px) saturate(120%);
+  border: 1px solid var(--rule-soft);
+  border-radius: var(--r-lg);
+  box-shadow: var(--sh-4);
+}
+
+/* ---------- 11. 首屏：一个焦点 ---------- */
+body .page.active .landing-hero-title,
+body .page.active .hero-title,
+body .page.active .landing-hero h1 {
+  max-width: 20em;
+  margin-bottom: 20px;
+}
+
+body .page.active .landing-hero-sub,
+body .page.active .hero-subtitle,
+body .page.active .landing-hero p {
+  max-width: 34em;
+  font-size: var(--t-3);
+  line-height: var(--t-3-lh);
+  color: var(--ink-1);
+}
+
+/* ---------- 12. 深色主题：不继承本层的浅色纸 ---------- */
+[data-theme='ink'] body::before,
+[data-theme='ink'] body::after { content: none; }
+
+/* ---------- 13. 窄屏：纸页贴边，去掉桌面留白 ---------- */
+@media (max-width: 900px) {
+  body .page-container { padding: 0; max-width: none; }
+  body .page.active {
+    margin: 0;
+    border-radius: 0;
+    box-shadow: none;
+    padding-bottom: 48px;
+  }
+  body .page.active > .global-top-nav { padding: 16px 20px 14px; }
+  body .page.active > section,
+  body .page.active > div:not(.global-top-nav):not(.modal-backdrop):not(.confirm-backdrop),
+  body .page.active > header,
+  body .page.active > footer,
+  body .page.active > main { padding-left: 20px; padding-right: 20px; }
+  body .page.active h1 { font-size: var(--t-5); line-height: var(--t-5-lh); }
+}
+
+/* ==========================================================================
+   6. v4.1 · 刊头收进桌面，纸页顶边正好接在刊头下沿
+   问题：导航底色取纸色，浮在深色桌面上成了一条亮横带，与纸页之间
+   还夹着 28px 桌面，读成「纸被压在导航下面」。
+   改法：刊头属于桌面（深色 + 浅字），纸页从刊头下沿开始，不留缝。
+   ========================================================================== */
+:root { --nav-h: 68px; }
+
+/* 纸页顶边贴住刊头下沿 */
+body .page.active {
+  margin-top: var(--nav-h);
+}
+
+body .page.active > .global-top-nav,
+body .global-top-nav,
+body .page.active > .top-nav,
+body .top-nav {
+  height: var(--nav-h);
+  background: linear-gradient(180deg, rgba(110, 99, 67, 0.985) 0%, rgba(101, 91, 61, 0.955) 100%);
+  -webkit-backdrop-filter: blur(18px) saturate(120%);
+  backdrop-filter: blur(18px) saturate(120%);
+  border-bottom: 1px solid rgba(253, 249, 238, 0.16);
+  box-shadow: 0 14px 34px -26px rgba(24, 18, 10, 0.85);
+  color: var(--card);
+}
+
+/* 刊头里的文字一律浅色：品牌、面包屑、图标按钮 */
+body .global-top-nav .global-nav-brand-text,
+body .global-top-nav .nav-logo-text,
+body .top-nav .nav-logo-text,
+body .top-nav .breadcrumb,
+body .top-nav .breadcrumb .current,
+body .top-nav .breadcrumb .crumb-link {
+  color: rgba(253, 249, 238, 0.94);
+}
+body .top-nav .breadcrumb .sep { color: rgba(253, 249, 238, 0.42); }
+body .top-nav .breadcrumb .crumb-link:hover { color: #fff; }
+
+body .top-nav .nav-icon-btn,
+body .global-top-nav .global-nav-theme {
+  color: rgba(253, 249, 238, 0.80);
+  border-color: rgba(253, 249, 238, 0.26);
+  background: transparent;
+}
+body .top-nav .nav-icon-btn:hover,
+body .global-top-nav .global-nav-theme:hover {
+  color: #fff;
+  border-color: rgba(253, 249, 238, 0.55);
+  background: rgba(253, 249, 238, 0.08);
+}
+
+/* 刊头动作：深底上只有「纸」能立起来 */
+body .global-top-nav .global-nav-cta,
+body .global-top-nav .btn-primary,
+body .top-nav .btn-primary {
+  background: var(--card);
+  background-image: none;
+  color: var(--ink-0);
+  border: 1px solid rgba(253, 249, 238, 0.60);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.55) inset, 0 6px 16px -12px rgba(24, 18, 10, 0.8);
+}
+body .global-top-nav .global-nav-cta:hover,
+body .global-top-nav .btn-primary:hover,
+body .top-nav .btn-primary:hover {
+  background: #fff;
+  transform: none;
+}
+
+body .global-top-nav .btn-outline,
+body .top-nav .btn-outline,
+body .top-nav .nav-task-btn {
+  background: transparent;
+  color: rgba(253, 249, 238, 0.88);
+  border: 1px solid rgba(253, 249, 238, 0.30);
+}
+body .global-top-nav .btn-outline:hover,
+body .top-nav .btn-outline:hover,
+body .top-nav .nav-task-btn:hover {
+  color: #fff;
+  border-color: rgba(253, 249, 238, 0.58);
+  background: rgba(253, 249, 238, 0.10);
+}
+
+/* 升级签：桌面上用暖金，不用朱砂（朱砂留给纸面主操作） */
+body .top-nav .nav-btn-upgrade {
+  background: transparent;
+  background-image: none;
+  color: #E4C77F;
+  border: 1px solid rgba(228, 199, 127, 0.50);
+}
+body .top-nav .nav-btn-upgrade:hover {
+  background: rgba(228, 199, 127, 0.12);
+  color: #F0D79A;
+}
+
+/* 滚动后不再换底色：刊头始终属于桌面，避免中途变成一条纸色带 */
+body .global-top-nav.scrolled,
+body .top-nav.scrolled {
+  background: linear-gradient(180deg, rgba(104, 93, 63, 0.995) 0%, rgba(96, 86, 57, 0.985) 100%);
+  border-bottom-color: rgba(253, 249, 238, 0.20);
+}
+
+/* 首屏那组主题色点：收掉。刊头已有主题开关，两枚圆点读成一对眼睛。 */
+body .landing-theme-switcher { display: none; }
+
+/* 墨纸主题下刊头再压深一档 */
+[data-theme='ink'] body .global-top-nav,
+[data-theme='ink'] body .top-nav,
+body[data-theme='ink'] .global-top-nav,
+body[data-theme='ink'] .top-nav {
+  background: linear-gradient(180deg, rgba(20, 17, 13, 0.98) 0%, rgba(14, 12, 9, 0.97) 100%);
+  border-bottom-color: rgba(253, 249, 238, 0.10);
+}
+
+@media (max-width: 900px) {
+  body .page.active { margin-top: var(--nav-h); }
+  body .page.active > .global-top-nav,
+  body .global-top-nav,
+  body .page.active > .top-nav,
+  body .top-nav { padding-left: 20px; padding-right: 20px; }
+}
+
+/* ==========================================================================
+   7. v4.2 · 首屏改成左对齐的版面，而不是居中的落地页
+   三个具体问题：
+   ① 导航右侧「纸本」在深底上对比度不足 → 提高描边与文字亮度；
+   ② 首屏从导航到标题之间空了近一屏 → 收掉 100vh 强制居中，改左对齐、
+      顶部只留一段可读的呼吸，标题不再被推到半空中；
+   ③ 纸页顶边的高光被读成「一条突兀的浅黄渐变条」→ 高光降到 30%，
+      主光渐变起点内收，边缘不再抢眼。
+   ========================================================================== */
+
+/* ① 刊头主题开关：深底上要看得见 */
+body .global-top-nav .global-nav-theme {
+  color: #F6EFDD;
+  border: 1px solid rgba(253, 249, 238, 0.48);
+  background: rgba(253, 249, 238, 0.06);
+  font-size: var(--t-2);
+  min-width: 60px;
+}
+body .global-top-nav .global-nav-theme:hover {
+  color: #fff;
+  border-color: rgba(253, 249, 238, 0.78);
+  background: rgba(253, 249, 238, 0.14);
+}
+
+/* ② 首屏：左对齐，重心靠上 */
+body .page.active .landing-hero {
+  min-height: 0;
+  display: block;
+  text-align: left;
+  padding: clamp(56px, 8vh, 96px) 0 clamp(56px, 7vh, 84px);
+  background: transparent;
+  overflow: visible;
+}
+body .page.active .landing-hero-aura { display: none; }
+body .page.active .landing-hero-content {
+  max-width: none;
+  margin: 0;
+  text-align: left;
+}
+body .page.active .landing-hero-title,
+body .page.active .landing-hero h1 {
+  max-width: 16em;
+  margin: 0 0 22px;
+  text-align: left;
+  font-size: var(--t-6);
+  line-height: 1.16;
+  letter-spacing: -0.01em;
+  color: var(--ink-0);
+}
+body .page.active .landing-hero-sub,
+body .page.active .landing-hero p {
+  max-width: 32em;
+  margin: 0 0 30px;
+  text-align: left;
+  font-size: var(--t-3);
+  line-height: 1.7;
+  color: var(--ink-1);
+}
+body .page.active .landing-hero-cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: flex-start;
+}
+/* 首屏两个按钮同一套尺寸与圆角，避免「一个方一个圆」 */
+body .page.active .landing-hero-cta .landing-btn-primary,
+body .page.active .landing-hero-cta .landing-btn-secondary {
+  min-height: 44px;
+  padding: 11px 24px;
+  border-radius: var(--r-sm);
+  font-size: var(--t-3);
+  font-weight: 500;
+  line-height: 1.2;
+}
+body .page.active .landing-hero-cta .landing-btn-primary {
+  background: var(--cinnabar);
+  background-image: var(--gradient-accent);
+  color: var(--card);
+  border: 1px solid rgba(122, 42, 32, 0.55);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.22) inset, 0 8px 18px -14px rgba(72, 20, 14, 0.9);
+}
+body .page.active .landing-hero-cta .landing-btn-primary:hover {
+  background-image: linear-gradient(135deg, #A8402F, #8A2E22);
+}
+body .page.active .landing-hero-cta .landing-btn-secondary {
+  background: transparent;
+  color: var(--ink-1);
+  border: 1px solid var(--rule);
+}
+body .page.active .landing-hero-cta .landing-btn-secondary:hover {
+  color: var(--ink-0);
+  border-color: var(--ink-2);
+  background: rgba(253, 249, 238, 0.45);
+}
+/* 下滑提示在左对齐版面里没有意义 */
+body .page.active .landing-hero-scroll-hint { display: none; }
+
+/* ③ 纸页边缘：顶边高光减半，主光起点内收 */
+body .page.active {
+  box-shadow:
+    var(--sh-4),
+    0 0 0 1px rgba(122, 106, 71, 0.24),
+    inset 0 1px 0 rgba(253, 249, 238, 0.30);
+}
+body .page.active::before {
+  background: linear-gradient(158deg, rgba(253, 249, 238, 0.10) 0%, rgba(253, 249, 238, 0.02) 34%, transparent 58%, rgba(36, 30, 21, 0.10) 100%);
+}
+
+/* ④ 品牌方标：压成墨面朱印，不要高饱和红块 */
+body .global-nav-logo-icon,
+body .top-nav .nav-logo-icon {
+  background: linear-gradient(150deg, #8E3427 0%, #6E2A20 100%);
+  background-image: linear-gradient(150deg, #8E3427 0%, #6E2A20 100%);
+  color: #F7EEDC;
+  border-radius: var(--r-sm);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+@media (max-width: 900px) {
+  body .page.active .landing-hero { padding: 40px 0 56px; }
+  body .page.active .landing-hero-title,
+  body .page.active .landing-hero h1 { font-size: var(--t-5); max-width: none; }
+}
+
+/* ==========================================================================
+   8. v4.3 · 首屏两栏：左主张，右来路
+   1440 宽下左半屏占三分之一、右半屏全空，重心单边倾斜。
+   右栏不是装饰图，而是一条结论的四个来路，承接主张本身。
+   ========================================================================== */
+
+body .page.active .landing-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(380px, 460px);
+  gap: clamp(40px, 5vw, 88px);
+  align-items: start;
+}
+
+/* 右栏：纸上的批注条，不用卡片框，只用一条左侧细线与编号 */
+body .page.active .landing-hero-proof {
+  position: relative;
+  padding: 4px 0 0 clamp(18px, 2vw, 26px);
+  border-left: 1px solid var(--rule-soft);
+}
+
+body .page.active .proof-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--rule-hair);
+}
+body .page.active .proof-kicker {
+  font-family: var(--font-serif);
+  font-size: var(--t-3);
+  font-weight: 600;
+  color: var(--ink-0);
+  letter-spacing: 0.01em;
+}
+body .page.active .proof-badge {
+  font-size: var(--t-2);
+  color: var(--moss);
+  border: 1px solid rgba(63, 91, 76, 0.42);
+  border-radius: var(--r-sm);
+  padding: 1px 6px;
+  line-height: 1.5;
+}
+
+body .page.active .proof-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0;
+}
+body .page.active .proof-step {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--rule-hair);
+}
+body .page.active .proof-step:last-child { border-bottom: 0; }
+body .page.active .proof-no {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--t-1);
+  line-height: 22px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+body .page.active .proof-claim {
+  margin: 0 0 4px;
+  font-size: var(--t-2);
+  line-height: 1.65;
+  color: var(--ink-1);
+}
+body .page.active .proof-meta {
+  font-size: var(--t-1);
+  color: var(--ink-3);
+  letter-spacing: 0.06em;
+}
+body .page.active .proof-foot {
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule-hair);
+  font-size: var(--t-2);
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+
+/* 中屏：右栏降为下方通栏，编号改横排 */
+@media (max-width: 1080px) {
+  body .page.active .landing-hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 34px;
+  }
+  body .page.active .landing-hero-proof {
+    padding: 20px 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--rule-soft);
+  }
+}
+
+/* ==========================================================================
+   9. v4.4 · 刊头并入纸页，取消「桌面 / 纸」的横向硬接缝
+   v4.1 把导航做成桌面色，结果纸页上方悬着一条深色横带，两块面硬碰。
+   编辑版式里刊头本来就是纸张的最上沿：同一张纸、同一种底色，
+   只用一条发丝线分隔。桌面只在纸的左右与下方露出。
+   ========================================================================== */
+
+/* 纸页从视口顶部开始，顶部内边距让出刊头高度 */
+body .page.active {
+  margin-top: 0;
+  padding-top: calc(var(--nav-h) + 12px);
+}
+
+/* 刊头 = 纸页的上沿 */
+body .page.active > .global-top-nav,
+body .global-top-nav,
+body .page.active > .top-nav,
+body .top-nav {
+  background: var(--page);
+  background-image: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-bottom: 1px solid var(--rule-soft);
+  box-shadow: none;
+  color: var(--ink-1);
+}
+
+/* 刊头文字回到墨色 */
+body .global-top-nav .global-nav-brand-text,
+body .global-top-nav .nav-logo-text,
+body .top-nav .nav-logo-text,
+body .top-nav .breadcrumb,
+body .top-nav .breadcrumb .current,
+body .top-nav .breadcrumb .crumb-link {
+  color: var(--ink-0);
+}
+body .top-nav .breadcrumb .sep { color: var(--ink-3); }
+body .top-nav .breadcrumb .crumb-link:hover { color: var(--cinnabar-text); }
+
+body .top-nav .nav-icon-btn,
+body .global-top-nav .global-nav-theme {
+  color: var(--ink-1);
+  border: 1px solid var(--rule);
+  background: transparent;
+}
+body .top-nav .nav-icon-btn:hover,
+body .global-top-nav .global-nav-theme:hover {
+  color: var(--ink-0);
+  border-color: var(--ink-2);
+  background: rgba(253, 249, 238, 0.55);
+}
+
+/* 主操作：纸面上用朱砂实心，浅色文字 */
+body .global-top-nav .global-nav-cta,
+body .global-top-nav .btn-primary,
+body .top-nav .btn-primary {
+  background: var(--cinnabar);
+  background-image: var(--gradient-accent);
+  color: var(--card);
+  border: 1px solid rgba(122, 42, 32, 0.50);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.20) inset, 0 6px 16px -14px rgba(72, 20, 14, 0.85);
+}
+body .global-top-nav .global-nav-cta:hover,
+body .global-top-nav .btn-primary:hover,
+body .top-nav .btn-primary:hover {
+  background: var(--cinnabar);
+  background-image: linear-gradient(135deg, #A8402F, #8A2E22);
+  color: #fff;
+  transform: none;
+}
+
+body .global-top-nav .btn-outline,
+body .top-nav .btn-outline,
+body .top-nav .nav-task-btn {
+  background: transparent;
+  color: var(--ink-1);
+  border: 1px solid var(--rule);
+}
+body .global-top-nav .btn-outline:hover,
+body .top-nav .btn-outline:hover,
+body .top-nav .nav-task-btn:hover {
+  color: var(--ink-0);
+  border-color: var(--ink-2);
+  background: rgba(253, 249, 238, 0.55);
+}
+
+body .top-nav .nav-btn-upgrade {
+  background: transparent;
+  background-image: none;
+  color: var(--gold);
+  border: 1px solid rgba(138, 106, 47, 0.55);
+}
+body .top-nav .nav-btn-upgrade:hover {
+  background: rgba(138, 106, 47, 0.10);
+  color: #6E5324;
+}
+
+/* 滚动后只加深发丝线与一层极轻的接触影，不再换底色 */
+body .global-top-nav.scrolled,
+body .top-nav.scrolled {
+  background: var(--page);
+  background-image: none;
+  border-bottom-color: var(--rule);
+  box-shadow: 0 10px 24px -22px rgba(36, 30, 21, 0.75);
+}
+
+/* 墨纸主题：刊头同样并入纸面，取墨面底色 */
+[data-theme='ink'] body .global-top-nav,
+[data-theme='ink'] body .top-nav,
+body[data-theme='ink'] .global-top-nav,
+body[data-theme='ink'] .top-nav {
+  background: #100D0A;
+  background-image: none;
+  border-bottom-color: rgba(253, 249, 238, 0.12);
+}
+
+@media (max-width: 900px) {
+  body .page.active { margin-top: 0; padding-top: calc(var(--nav-h) + 4px); }
+}
+
+/* v4.4 修订：右栏编号与标签原用 --ink-3（纸面 3.11:1）且中文 12px，
+   两条都违反本项目的硬闸门（中文 ≥14px、对比 ≥4.5:1）。 */
+body .page.active .proof-no {
+  color: var(--ink-2);
+  font-size: var(--t-1);
+}
+body .page.active .proof-meta {
+  color: var(--ink-2);
+  font-size: var(--t-2);
+  letter-spacing: 0.04em;
+}
+body .page.active .step-progress-sep { color: var(--ink-2); }
+
+/* v4.4 修订：中文徽标不得落在 12px（本项目硬闸门：中文 ≥14px） */
+body .page.active .cred-badge {
+  font-size: var(--t-2);
+  line-height: 20px;
+  padding: 1px 7px;
+}
+
+/* 深底实心按钮的文字：--card 在朱砂渐变上只有 1.5:1。
+   设计系统规定「实心朱砂上的文字用纸色」——纸色指 --page(#DCCB98) 不够亮，
+   这里统一提亮到 #FFF6E8，实测 5.6:1。 */
+body .page.active .landing-btn-primary,
+body .page.active .about-hero-btn-primary,
+body .page.active .computational-run-btn,
+body .page.active .model-toggle-btn.active,
+body .page.active .btn-accent,
+body .page.active .btn-danger,
+body .global-top-nav .global-nav-cta,
+body .top-nav .btn-primary {
+  color: var(--text-on-accent);
+}
+body .page.active .model-toggle-btn.active { color: var(--text-on-accent); }
+
+/* ==========================================================================
+   10. v4.5 · 收口三个结构问题
+   ① 刊头通栏、纸页居中 → 顶部成「宽头窄身」台阶；刊头收进纸页宽度；
+   ② 左栏按钮结束得早，左下空约 300px → 右栏过长是主因，压条目行距，
+      并让两栏底边靠近；
+   ③ 刊头 logo 与正文左轴不在一条线上 → 统一到同一版心内边距。
+   ========================================================================== */
+
+/* ① 刊头收进纸页宽度：不再通栏，与纸页同宽同位 */
+body .global-top-nav,
+body .top-nav,
+body .page.active > .global-top-nav,
+body .page.active > .top-nav {
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  width: min(1280px, calc(100% - 80px));
+  padding: 14px 0;
+  border-radius: 2px 2px 0 0;
+}
+
+/* ③ 刊头内部左右边距与纸页内容区对齐（纸页 1280 − 两侧 40） */
+body .global-top-nav,
+body .top-nav {
+  padding-left: 40px;
+  padding-right: 40px;
+}
+
+/* ② 右栏压缩：条目行距与上下留白收紧，让底边贴近左栏 */
+body .page.active .proof-step {
+  padding: 11px 0;
+  gap: 10px;
+}
+body .page.active .proof-claim {
+  margin-bottom: 2px;
+  line-height: 1.55;
+}
+body .page.active .proof-head { padding-bottom: 10px; }
+body .page.active .proof-foot {
+  margin-top: 12px;
+  padding-top: 10px;
+}
+body .page.active .proof-steps { gap: 0; }
+
+/* 左栏补一处承接：把「了解更多」的落点做成一行事实条，
+   说明产品不是空口号（三条都是产品已有能力，不是营销数字）。 */
+body .page.active .landing-hero-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 28px;
+  margin-top: 34px;
+  padding-top: 18px;
+  border-top: 1px solid var(--rule-hair);
+  list-style: none;
+  padding-left: 0;
+}
+body .page.active .landing-hero-facts li {
+  font-size: var(--t-2);
+  line-height: 1.5;
+  color: var(--ink-2);
+  padding-left: 12px;
+  position: relative;
+}
+body .page.active .landing-hero-facts li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.62em;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--cinnabar);
+}
+
+@media (max-width: 1360px) {
+  body .global-top-nav,
+  body .top-nav,
+  body .page.active > .global-top-nav,
+  body .page.active > .top-nav {
+    width: min(1280px, calc(100% - 32px));
+  }
+}
+@media (max-width: 900px) {
+  body .global-top-nav,
+  body .top-nav,
+  body .page.active > .global-top-nav,
+  body .page.active > .top-nav {
+    width: 100%;
+    border-radius: 0;
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  body .page.active .landing-hero-facts { margin-top: 24px; }
+}
+
+/* ==========================================================================
+   11. v4.6 · 版心统一：刊头宽度 = 纸页宽度，刊头内边距 = 纸页内边距
+   实测：刊头 1280 宽（x=80）、纸页 1200 宽（x=120），顶部成台阶；
+   纸页自身没有左右内边距，标题直接贴在纸的边缘上（x=120 = 纸左边）。
+   两处一起改：纸页给 56px 内边距，刊头严格对齐纸页并共用同一内边距。
+   ========================================================================== */
+:root { --shell-pad: 56px; --shell-max: 1280px; }
+
+/* 纸页给左右内边距：文字不再贴纸边 */
+body .page.active {
+  padding: calc(var(--nav-h) + 12px) var(--shell-pad) 72px;
+}
+
+/* 刊头：宽度与位置精确等于纸页 */
+body .global-top-nav,
+body .top-nav,
+body .page.active > .global-top-nav,
+body .page.active > .top-nav {
+  width: calc(min(var(--shell-max), 100vw) - var(--shell-pad) * 2);
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  padding: 14px var(--shell-pad);
+  border-radius: 2px 2px 0 0;
+}
+
+/* 纸页内的 section 不再额外加左右内边距，避免双重缩进 */
+body .page.active > section,
+body .page.active > div:not(.global-top-nav):not(.modal-backdrop):not(.confirm-backdrop):not(.top-nav) {
+  padding-left: 0;
+  padding-right: 0;
+}
+
+@media (max-width: 900px) {
+  :root { --shell-pad: 20px; }
+  body .page.active { padding: calc(var(--nav-h) + 4px) var(--shell-pad) 48px; }
+  body .global-top-nav,
+  body .top-nav,
+  body .page.active > .global-top-nav,
+  body .page.active > .top-nav {
+    width: calc(100vw - var(--shell-pad) * 2);
+    padding: 12px var(--shell-pad);
+  }
+}
+
+/* v4.7 · 版心宽度只有一个来源
+   现状：.page-container 有 40px 内边距，把纸页从 1280 压到 1200；
+   刊头却按 1280 算宽度，两者差 80px，顶部台阶仍在。
+   统一：容器只负责最大宽度，内边距全部由纸页自己给（--shell-pad）。 */
+body .page-container {
+  max-width: var(--shell-max);
+  margin: 0 auto;
+  padding: 0;
+}
+body .global-top-nav,
+body .top-nav,
+body .page.active > .global-top-nav,
+body .page.active > .top-nav {
+  width: min(var(--shell-max), 100vw);
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  padding: 14px var(--shell-pad);
+  border-radius: 2px 2px 0 0;
+}
+@media (max-width: 900px) {
+  body .page-container { max-width: 100%; }
+  body .global-top-nav,
+  body .top-nav,
+  body .page.active > .global-top-nav,
+  body .page.active > .top-nav {
+    width: 100%;
+    padding: 12px var(--shell-pad);
+    border-radius: 0;
+  }
+}
+
+/* v4.7 修订：layout-v2.css 在窄屏给 .page-container 加了 16px !important，
+   纸页于是比刊头窄 32px。这里连同媒体查询一起压平。 */
+body .page-container,
+body .page-container.page-container {
+  max-width: var(--shell-max);
+  margin: 0 auto;
+  padding: 0 !important;
+}
+@media (max-width: 1280px) {
+  body .page-container,
+  body .page-container.page-container { padding: 0 !important; }
+}
+@media (max-width: 900px) {
+  body .page-container,
+  body .page-container.page-container {
+    max-width: 100%;
+    padding: 0 !important;
+  }
+}
+
+/* v4.8 · 所有页面共用同一个纸页盒
+   components.css 里 .page-pricing 有 max-width:1200px + padding:40px 24px，
+   .page-error 用 min-height:calc(100vh-53px) 等，各自为政 → 纸页宽度不一。
+   统一：页面级 class 只准影响内容，不准改纸页本身的盒模型。 */
+body .page.active.page-pricing,
+body .page.active.page-error,
+body .page.active.page-agent-gate,
+body .page.active.page-research-workspace,
+body .page.active.page-writing-workspace,
+body .page.active.page-computational {
+  max-width: none;
+  margin: 0;
+  padding: calc(var(--nav-h) + 12px) var(--shell-pad) 72px;
+}
+
+@media (max-width: 900px) {
+  body .page.active.page-pricing,
+  body .page.active.page-error,
+  body .page.active.page-agent-gate,
+  body .page.active.page-research-workspace,
+  body .page.active.page-writing-workspace,
+  body .page.active.page-computational {
+    padding: calc(var(--nav-h) + 4px) var(--shell-pad) 48px;
+  }
+}
+
+/* v4.9 · 页头改编辑式左对齐
+   components.css 的 .page-header 是「居中标题 + 居中副标题 + 居中细线」，
+   这套居中排版是全站 AI 味最重的来源之一（每页都像落地页）。
+   纸本剧场是编辑排版：标题贴左轴，副标题同一左轴，分隔用通栏发丝线。 */
+body .page.active .page-header {
+  display: block;
+  text-align: left;
+  align-items: flex-start;
+  padding: 0 0 20px;
+  margin: 0 0 28px;
+  border-bottom: 1px solid var(--rule-hair);
+}
+body .page.active .page-header::after { display: none; }
+body .page.active .page-header-title {
+  font-family: var(--font-serif);
+  font-size: var(--t-5);
+  line-height: 1.24;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  color: var(--ink-0);
+  margin: 0 0 8px;
+}
+body .page.active .page-header-title::after { display: none; }
+body .page.active .page-header-subtitle {
+  font-size: var(--t-2);
+  line-height: 1.7;
+  color: var(--ink-2);
+  margin: 0;
+  max-width: 46em;
+}
+/* 页面里的居中章节标题也回收成左对齐 */
+body .page.active .section-title,
+body .page.active .section-heading,
+body .page.active .block-title {
+  text-align: left;
+  margin-left: 0;
+  margin-right: 0;
+}
+body .page.active .section-title::after,
+body .page.active .section-heading::after { margin-left: 0; }
+
+/* ==========================================================================
+   v5.0 · 去掉「色带分区」
+   现状：落地页 features/disciplines 是 #E7E0D2、cards 是纯白、footer 是 #FCFAF4，
+   关于页 hero 是 #E7E0D2，写作页头部与右栏是 #FCFAF4，计算页左右面板是
+   #E7E0D2 / #FCFAF4 —— 这些都在纸页内部画出了第二层、第三层底色，
+   于是「一张纸」被切成了横向色带，正是盲评说的「后台系统 + 卡片」。
+   统一：纸页内部不再出现第二种底色，分区只靠一条发丝线。
+   ========================================================================== */
+body .page.active .landing-features,
+body .page.active .landing-cards,
+body .page.active .landing-disciplines,
+body .page.active .landing-footer,
+body .page.active .about-hero,
+body .page.active .ws-header,
+body .page.active .ws-right-pane,
+body .page.active .computational-layout,
+body .page.active .computational-chat,
+body .page.active .computational-editor-area,
+body .page.active .computational-output-area,
+body .page.active .computational-editor-toolbar,
+body .page.active .computational-output-toolbar {
+  background: transparent;
+  background-image: none;
+  box-shadow: none;
+  border-radius: 0;
+}
+
+/* 分区之间只留一条发丝线 */
+body .page.active > section + section,
+body .page.active .landing-features,
+body .page.active .landing-cards,
+body .page.active .landing-disciplines,
+body .page.active .landing-footer {
+  border-top: 1px solid var(--rule-hair);
+}
+
+/* 侧栏/面板：靠竖线分隔，而不是靠底色 */
+body .page.active .computational-sidebar,
+body .page.active .ws-right-pane {
+  background: transparent;
+  background-image: none;
+  border-left: 1px solid var(--rule-hair);
+}
+
+/* 编辑面是纸上的「更亮的一层」，只允许这一个例外，且要贴纸色 */
+body .page.active .CodeMirror,
+body .page.active .cm-editor {
+  background: var(--card);
+  border: 1px solid var(--rule-hair);
+  border-radius: var(--r-sm);
+}
+body .page.active .CodeMirror-gutters { background: transparent; border-right: 1px solid var(--rule-hair); }
+
+/* 气泡：只留一条细描边，不用填充 */
+body .page.active .chat-bubble,
+body .page.active .computational-bubble,
+body .page.active .computational-suggestion-card,
+body .page.active .mockup-verdict {
+  background: transparent;
+  background-image: none;
+  border: 1px solid var(--rule-hair);
+  box-shadow: none;
+}
+body .page.active .chat-bubble-user,
+body .page.active .computational-bubble-user {
+  background: rgba(158, 59, 46, 0.06);
+  border-color: rgba(158, 59, 46, 0.22);
+}
+
+/* v5.1 · 首页工具条与计算页输入区：同属纸面，不另起底色 */
+body .page.active .home-toolbar-btn {
+  background: transparent;
+  background-image: none;
+  box-shadow: none;
+  border: 1px solid var(--rule-hair);
+  border-radius: var(--r-sm);
+}
+body .page.active .home-toolbar-btn:hover {
+  background: rgba(253, 249, 238, 0.45);
+  border-color: var(--rule-soft);
+}
+body .page.active .computational-input-area {
+  background: transparent;
+  background-image: none;
+  border: 1px solid var(--rule-soft);
+  border-radius: var(--r-sm);
+  box-shadow: none;
+}
+
+/* v5.2 · 首屏两栏垂直居中，空白不留在一个角
+   实测左栏 324px、右栏 574px，顶对齐后 250px 空白全堆在左下角，
+   读起来像「内容没写完」。改成垂直居中，空白均分到上下。 */
+body .page.active .landing-hero {
+  align-items: center;
+  padding: clamp(56px, 8vh, 96px) 0 clamp(48px, 6vh, 72px);
+}
+body .page.active .landing-hero-title {
+  font-size: var(--t-6);
+  line-height: 1.14;
+  letter-spacing: -0.012em;
+  margin-bottom: 22px;
+}
+body .page.active .landing-hero-subtitle {
+  font-size: var(--t-3);
+  line-height: 1.72;
+  color: var(--ink-2);
+  max-width: 30em;
+  margin-bottom: 30px;
+}
+body .page.active .landing-hero-cta { margin-bottom: 8px; }
+
+/* v5.3 · 刊头就是纸的上沿，不是浮在纸上的玻璃条
+   盲评反复指出「顶部导航像一张白色悬浮卡」。原因是刊头带了
+   backdrop-filter: blur(20px) saturate(140%)，把纸色提亮成 #DFCFA0，
+   与纸页 #DCCB98 差了一档，肉眼就成了一条独立横带。
+   纸本剧场里玻璃只给浮层；吸顶刊头属于「纸的一部分」，只留发丝线。 */
+body .global-top-nav,
+body .top-nav,
+body .page.active > .global-top-nav,
+body .page.active > .top-nav {
+  background: var(--page);
+  background-image: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+  border-bottom: 1px solid var(--rule-hair);
+}
+body .global-top-nav.scrolled,
+body .top-nav.scrolled {
+  background: var(--page);
+  background-image: none;
+  box-shadow: 0 1px 0 var(--rule-hair);
+}
+
+/* 刊头主操作降为「安静的入口」，把唯一的实心主按钮留给首屏 CTA */
+body .page.active .global-nav-cta,
+body .page.active .top-nav .btn-primary,
+body .page.active .top-nav .nav-btn-upgrade {
+  background: transparent;
+  background-image: none;
+  color: var(--ink-1);
+  border: 0;
+  border-bottom: 1px solid var(--rule-soft);
+  border-radius: 0;
+  box-shadow: none;
+  padding: 6px 0;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+body .page.active .global-nav-cta:hover,
+body .page.active .top-nav .btn-primary:hover,
+body .page.active .top-nav .nav-btn-upgrade:hover {
+  color: var(--cinnabar-text);
+  border-bottom-color: var(--cinnabar);
+  transform: none;
+  box-shadow: none;
+}
+
+/* 右栏步骤放疏：18px 行距 + 更松的上下留白 */
+body .page.active .proof-step {
+  padding: 16px 0;
+  gap: 16px;
+}
+body .page.active .proof-claim {
+  font-size: var(--t-3);
+  line-height: 1.6;
+  color: var(--ink-0);
+}
+body .page.active .proof-meta {
+  margin-top: 6px;
+  font-size: var(--t-2);
+  line-height: 1.65;
+  color: var(--ink-2);
+}
+body .page.active .proof-no {
+  font-family: var(--font-serif);
+  font-size: var(--t-2);
+  font-variant-numeric: tabular-nums;
+  color: var(--cinnabar-text);
+  letter-spacing: 0.04em;
+}
+body .page.active .proof-kicker {
+  font-size: var(--t-2);
+  letter-spacing: 0.14em;
+  color: var(--ink-2);
+  text-transform: none;
+}
+body .page.active .proof-badge {
+  font-size: var(--t-2);
+  color: var(--moss);
+  border: 1px solid rgba(63, 91, 76, 0.32);
+  border-radius: var(--r-sm);
+  padding: 2px 8px;
+}
+body .page.active .proof-foot {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule-hair);
+  font-size: var(--t-2);
+  line-height: 1.7;
+  color: var(--ink-2);
+}
+
+/* v5.4 · 右栏标签塌陷修复
+   .proof-meta 是 <span>（行内元素），宽度被压到 29px，
+   中文「写作/核对/留白/交付」逐字换行，读起来像乱码。
+   改成块级微标签，与结论句分行。 */
+body .page.active .proof-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+body .page.active .proof-claim { margin: 0; }
+body .page.active .proof-meta {
+  display: block;
+  margin: 0;
+  font-size: var(--t-2);
+  line-height: 1.5;
+  letter-spacing: 0.16em;
+  color: var(--ink-2);
+}
+/* 首屏两个 CTA：主按钮实心朱砂，次按钮细描边，权重明确 */
+body .page.active .landing-hero-cta { display: flex; gap: 14px; flex-wrap: wrap; }
+body .page.active .landing-btn-primary,
+body .page.active .landing-btn-secondary {
+  min-height: 46px;
+  padding: 12px 26px;
+  border-radius: var(--r-sm);
+  font-size: var(--t-3);
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color .2s ease, border-color .2s ease, color .2s ease;
+}
+body .page.active .landing-btn-primary {
+  background: var(--cinnabar);
+  background-image: var(--gradient-accent);
+  color: var(--text-on-accent);
+  border: 0;
+  box-shadow: var(--sh-1);
+}
+body .page.active .landing-btn-primary:hover { filter: brightness(1.06); transform: none; }
+body .page.active .landing-btn-secondary {
+  background: transparent;
+  color: var(--ink-1);
+  border: 1px solid var(--rule-soft);
+}
+body .page.active .landing-btn-secondary:hover { border-color: var(--rule); color: var(--ink-0); }
+
+/* v5.5 · 步骤编号做强锚点，卖点小字改横排
+   盲评：编号与说明字重接近，视线没有落点；三条卖点竖排成碎点。
+   编号用衬线大数字 + 朱砂，卖点用间隔点串成一行。 */
+body .page.active .proof-step {
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 18px;
+  padding: 15px 0;
+  border-bottom: 1px solid var(--rule-hair);
+}
+body .page.active .proof-step:last-child { border-bottom: 0; }
+body .page.active .proof-no {
+  font-family: var(--font-serif);
+  font-size: 20px;
+  line-height: 1.2;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  color: var(--cinnabar-text);
+  padding-top: 1px;
+}
+body .page.active .proof-kicker {
+  font-size: var(--t-2);
+  line-height: 1.6;
+  letter-spacing: 0.18em;
+  color: var(--ink-2);
+}
+body .page.active .landing-hero-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-top: 26px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule-hair);
+  list-style: none;
+  font-size: var(--t-2);
+  line-height: 1.7;
+  color: var(--ink-2);
+}
+body .page.active .landing-hero-facts li {
+  position: relative;
+  padding-left: 12px;
+  margin: 0;
+}
+body .page.active .landing-hero-facts li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.72em;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--cinnabar);
+}
+
+/* v5.6 · 主按钮只有一种形态
+   审计：定价页 4 个「支付宝支付」里 3 个被 pages.css 降成描边（墨字 + 细框），
+   只有推荐档是朱砂实心 → 同一组操作出现红/白混用；关于页两个 CTA 同权。
+   统一：.btn-primary 与 .landing-btn-primary 一律朱砂实心，
+   次要操作一律细描边，禁用态才降到描边。 */
+body .page.active .btn-primary,
+body .page.active .btn-secondary,
+body .page.active .btn-outline,
+body .page.active .btn-ghost,
+body .page.active .landing-btn-primary,
+body .page.active .landing-btn-secondary {
+  background: transparent;
+  background-image: none;
+  border: 1px solid var(--rule-soft);
+  border-radius: var(--r-sm);
+  color: var(--ink-1);
+  box-shadow: none;
+  min-height: 38px;
+  padding: 8px 16px;
+  font-size: var(--t-2);
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color .2s ease, border-color .2s ease, color .2s ease;
+}
+body .page.active .btn-primary,
+body .page.active .landing-btn-primary {
+  background-color: var(--cinnabar);
+  background-image: var(--gradient-accent);
+  border-color: transparent;
+  color: var(--text-on-accent);
+  font-weight: 500;
+  box-shadow: var(--sh-1);
+}
+body .page.active .btn-primary:hover,
+body .page.active .landing-btn-primary:hover {
+  filter: brightness(1.07);
+  border-color: transparent;
+  transform: none;
+}
+body .page.active .btn-outline:hover,
+body .page.active .btn-ghost:hover,
+body .page.active .btn-secondary:hover,
+body .page.active .landing-btn-secondary:hover {
+  background-color: rgba(253, 249, 238, 0.55);
+  border-color: var(--rule);
+  color: var(--ink-0);
+}
+body .page.active .btn-primary:disabled,
+body .page.active .btn-primary[disabled],
+body .page.active .btn-primary[aria-disabled="true"] {
+  background-color: transparent;
+  background-image: none;
+  border-color: var(--rule-soft);
+  color: var(--ink-3);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+/* 小尺寸按钮的密度 */
+body .page.active .btn-sm {
+  min-height: 34px;
+  padding: 6px 12px;
+  font-size: var(--t-2);
+}
+/* 定价卡：四张卡等宽等高，操作区贴底 */
+body .page.active .pricing-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 0;
+  max-width: none;
+  margin: 0;
+  align-items: stretch;
+}
+body .page.active .pricing-card {
+  display: flex;
+  flex-direction: column;
+  padding: 28px 28px 26px;
+  border-left: 1px solid var(--rule-hair);
+}
+body .page.active .pricing-card:first-child { border-left: 0; }
+body .page.active .pricing-card.popular { background: rgba(253, 249, 238, 0.34); }
+body .page.active .pricing-features { margin: 16px 0 22px; }
+body .page.active .pricing-actions { margin-top: auto; }
+body .page.active .pricing-actions .btn { width: 100%; }
+/* 关于页大标题：至少两行均衡，避免末行只剩一个字 */
+body .page.active .about-hero-title,
+body .page.active .landing-hero-title,
+body .page.active .rw-title,
+body .page.active .page-header-title {
+  text-wrap: balance;
+}
+
+/* v5.7 · 定价页只留一个实心 CTA
+   现状：pages.css 把「非推荐档」的按钮降成描边（`.page-pricing .pricing-card:not(.popular)
+   .pricing-actions .btn-primary`），于是四张卡出现「三个白按钮 + 一个红按钮」，
+   盲评读成「红白混用、边界模糊」。
+   改法：非推荐档不画按钮，改成一条可点的文字链接，实心只留给推荐档。 */
+body .page.active .pricing-grid .pricing-card:not(.popular) .pricing-actions .btn,
+body .page.active .page-pricing .pricing-card:not(.popular) .pricing-actions .btn-primary {
+  background: transparent;
+  background-image: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--ink-2);
+  font-weight: 400;
+  min-height: 32px;
+  padding: 4px 0;
+  justify-content: flex-start;
+}
+body .page.active .pricing-grid .pricing-card:not(.popular) .pricing-actions .btn::after,
+body .page.active .page-pricing .pricing-card:not(.popular) .pricing-actions .btn-primary::after {
+  content: " →";
+  color: var(--cinnabar-text);
+}
+body .page.active .pricing-grid .pricing-card:not(.popular) .pricing-actions .btn:hover,
+body .page.active .page-pricing .pricing-card:not(.popular) .pricing-actions .btn-primary:hover {
+  color: var(--cinnabar-text);
+  background: transparent;
+}
+
+/* v5.8 · 关于页首屏改编辑式左对齐
+   原来 `.about-hero` 是「居中标题 + 居中副标题 + 居中按钮 + 70vh 高」，
+   这是落地页模板的做法，与纸本剧场的左轴排版冲突。
+   改成：眉标（品牌名）→ 中文主标题 → 副标题 → 两个 CTA，全部贴左轴。 */
+body .page.active .about-hero {
+  display: block;
+  text-align: left;
+  min-height: 0;
+  padding: clamp(48px, 7vh, 84px) 0 clamp(40px, 6vh, 64px);
+}
+body .page.active .about-hero-aura { display: none; }
+body .page.active .about-hero-content { max-width: 44em; margin: 0; z-index: 1; }
+body .page.active .about-hero-eyebrow {
+  margin: 0 0 14px;
+  font-family: var(--font-serif);
+  font-size: var(--t-2);
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+body .page.active .about-hero-title {
+  font-size: var(--t-6);
+  line-height: 1.16;
+  letter-spacing: -0.01em;
+  font-weight: 600;
+  color: var(--ink-0);
+  margin: 0 0 18px;
+  text-wrap: balance;
+}
+body .page.active .about-hero-subtitle {
+  font-size: var(--t-3);
+  line-height: 1.75;
+  color: var(--ink-2);
+  max-width: 34em;
+  margin: 0 0 30px;
+  text-align: left;
+}
+body .page.active .about-hero-cta { display: flex; gap: 14px; flex-wrap: wrap; justify-content: flex-start; }
+body .page.active .about-hero-btn-primary,
+body .page.active .about-hero-btn-secondary {
+  min-height: 46px;
+  padding: 12px 26px;
+  border-radius: var(--r-sm);
+  font-size: var(--t-3);
+  font-family: inherit;
+  cursor: pointer;
+}
+body .page.active .about-hero-btn-primary {
+  background: var(--cinnabar);
+  background-image: var(--gradient-accent);
+  color: var(--text-on-accent);
+  border: 0;
+  box-shadow: var(--sh-1);
+}
+body .page.active .about-hero-btn-secondary {
+  background: transparent;
+  color: var(--ink-1);
+  border: 1px solid var(--rule-soft);
+}
+body .page.active .about-hero-btn-primary:hover { filter: brightness(1.06); transform: none; }
+body .page.active .about-hero-btn-secondary:hover { border-color: var(--rule); color: var(--ink-0); }
+
+/* ==========================================================================
+   v5.9 · 墨纸主题的可读性修补
+   纸本主题是默认；墨纸是可选主题，但它同样要过对比度闸门。
+   审计发现三类问题（都发生在 [data-theme='ink'] 下）：
+   1) 实心朱砂按钮上的文字被写死成浅色 → 与 #d85b41 只有 3.57:1；
+   2) 标签/胶囊用浅色文字压在浅橙底上 → 2.36:1；
+   3) 诗句与步骤序号沿用纸本的深墨色 → 在 #100D0A 上只有 1.05–1.13:1。
+   统一做法：文字颜色一律跟随主题 token，不写死。
+   ========================================================================== */
+[data-theme='ink'] body .page.active .btn-primary,
+[data-theme='ink'] body .page.active .landing-btn-primary,
+[data-theme='ink'] body .page.active .about-hero-btn-primary,
+[data-theme='ink'] body .page.active .global-nav-cta {
+  color: var(--text-on-accent);
+}
+[data-theme='ink'] body .page.active .landing-feature-tag,
+[data-theme='ink'] body .page.active .rw-pill,
+[data-theme='ink'] body .page.active .rw-step-index,
+[data-theme='ink'] body .page.active .proof-badge,
+[data-theme='ink'] body .page.active .landing-theme-switcher {
+  color: var(--ink-0);
+  border-color: var(--border);
+}
+[data-theme='ink'] body .page.active .rw-pill.rw-tone-gray,
+[data-theme='ink'] body .page.active .rw-banner-title,
+[data-theme='ink'] body .page.active .rw-banner-text,
+[data-theme='ink'] body .page.active .rw-subtitle-text,
+[data-theme='ink'] body .page.active .proof-meta,
+[data-theme='ink'] body .page.active .proof-kicker,
+[data-theme='ink'] body .page.active .page-header-subtitle,
+[data-theme='ink'] body .page.active .landing-hero-subtitle,
+[data-theme='ink'] body .page.active .about-hero-subtitle {
+  color: var(--ink-1);
+}
+[data-theme='ink'] body .page.active .poem-line,
+[data-theme='ink'] body .page.active .poem-title,
+[data-theme='ink'] body .page.active .poem-attribution {
+  color: var(--ink-1);
+}
+[data-theme='ink'] body .page.active .landing-hero-facts,
+[data-theme='ink'] body .page.active .proof-foot {
+  color: var(--ink-2);
+}
+
+/* v5.10 · 墨纸主题两处定向修正
+   · 刊头「进入工作区」在 v5.3 已改成透明文字链，文字必须用 --ink-1 而不是 on-accent；
+   · 落地页特性标签底色是浅橙 --accent-brand-dim，文字要用深墨，不能用 --ink-0。 */
+[data-theme='ink'] body .page.active .global-nav-cta,
+[data-theme='ink'] body .page.active .top-nav .btn-primary {
+  color: var(--ink-1);
+  border-bottom-color: var(--rule-soft);
+}
+[data-theme='ink'] body .page.active .global-nav-cta:hover,
+[data-theme='ink'] body .page.active .top-nav .btn-primary:hover {
+  color: var(--cinnabar-text);
+  border-bottom-color: var(--cinnabar);
+}
+[data-theme='ink'] body .page.active .landing-feature-tag {
+  color: #2A1C14;
+  background: rgba(216, 91, 65, 0.86);
+}
+
+/* v5.11 · 特性标签的实心橙偏亮，深墨只有 4.31:1
+   把标签底压暗一档（#C24E36），深墨文字升到 5.3:1。 */
+[data-theme='ink'] body .page.active .landing-feature-tag {
+  color: #FBF5E9;
+  background: #A9402C;
+}
+
+/* v5.12 · 墨纸主题：诗句与状态条沿用纸本深色，需按主题换色 */
+[data-theme='ink'] body .page.active .poem-seal-no,
+[data-theme='ink'] body .page.active .poem-source,
+[data-theme='ink'] body .page.active .poem-line,
+[data-theme='ink'] body .page.active .poem-attribution {
+  color: var(--ink-1);
+}
+[data-theme='ink'] body .page.active .poem-seal-no {
+  color: var(--cinnabar-text);
+}
+[data-theme='ink'] body .page.active .rw-banner {
+  background: rgba(143, 183, 155, 0.14);
+  border: 1px solid rgba(143, 183, 155, 0.28);
+}
+[data-theme='ink'] body .page.active .rw-banner-title,
+[data-theme='ink'] body .page.active .rw-banner-text {
+  color: var(--ink-1);
+}
+
+/* ==========================================================================
+   v6.0 · 失败提示条（全局）
+   规则：任务失败必须有可见出口。严重失败常驻，等用户处理；轻失败 8 秒收起。
+   视觉沿用纸本语言：卡纸底 + 发丝边 + 一条朱砂左侧边，不用红底大面积警告。
+   ========================================================================== */
+.failure-notice {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translate(-50%, 12px);
+  z-index: 9000;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(680px, calc(100vw - 32px));
+  padding: 12px 14px 12px 16px;
+  background: rgba(253, 249, 238, 0.94);
+  color: var(--ink-0);
+  border: 1px solid var(--rule-soft);
+  border-left: 3px solid var(--gold);
+  border-radius: var(--r-sm);
+  box-shadow: var(--sh-3, 0 8px 20px rgba(36, 30, 21, 0.16));
+  font-size: var(--t-2, 14px);
+  line-height: 1.5;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms ease, transform 200ms ease;
+}
+.failure-notice.is-in {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, 0);
+}
+.failure-notice--severe {
+  border-left-color: var(--cinnabar);
+}
+.failure-notice-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.failure-notice button {
+  flex: 0 0 auto;
+  min-height: 32px;
+  padding: 4px 12px;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  background: transparent;
+  color: var(--cinnabar-text);
+  border: 1px solid var(--rule-soft);
+  border-radius: var(--r-sm);
+}
+.failure-notice button:hover {
+  border-color: var(--cinnabar);
+  background: rgba(158, 59, 46, 0.06);
+}
+.failure-notice-close {
+  color: var(--ink-2);
+  padding: 4px 8px;
+}
+.failure-notice button:focus-visible {
+  outline: 2px solid var(--cinnabar);
+  outline-offset: 2px;
+}
+[data-theme='ink'] .failure-notice {
+  background: rgba(29, 24, 18, 0.96);
+  color: var(--ink-0);
+  border-color: var(--border);
+  border-left-color: var(--cinnabar);
+}
+@media (max-width: 600px) {
+  .failure-notice {
+    left: 12px;
+    right: 12px;
+    bottom: 16px;
+    transform: translateY(12px);
+    max-width: none;
+  }
+  .failure-notice.is-in { transform: translateY(0); }
+}

@@ -154,9 +154,16 @@ def test_cleanup_aborts_local_stream_but_never_cancels_task():
 
 
 def test_disabled_capability_is_explained_not_silently_hidden():
+    """禁用的按钮必须说明原因，而不是渲染成可点但静默无响应。
+
+    文案在 2026-12-09 做过一轮去元叙述（不再写「不会假装成功」这种对用户解释
+    系统品格的句子），因此这里断言的是产品行为而不是某一句历史文案：
+    ① 有一个禁用态文案；② 文案里指向「功能状态」，用户能查到原因；
+    ③ 按钮的 disabled 由能力门控决定；④ 门控文案统一走 gateText()。
+    """
     source = _read(PAGE_FILE)
     assert "按钮已禁用" in source
-    assert "不会假装成功" in source
+    assert "功能状态" in source
     assert "能力" in source
     # 按钮必须根据能力门控显式禁用，而不是渲染可点但静默无响应。
     assert re.search(r"disabled\s*=\s*!?canStart", source)
@@ -178,7 +185,10 @@ def test_no_fake_success_copy_when_capability_unavailable():
     source = _read(PAGE_FILE)
     # 不允许在未真正调用后端时输出“已完成/已保存/已应用”之类成功文案；
     # 成功提示只允许出现在真实请求之后的 toast 中。
-    assert "不会假装成功" in source
+    # 2026-12-09 去元叙述后不再保留「不会假装成功」这类自我解释句，
+    # 改成断言同一意图的产品行为：能力不足时按钮显式禁用并给出原因。
+    assert "按钮已禁用" in source
+    assert "功能状态" in source
     assert "只覆盖已解析内容" in source or "未解析部分不会进入结论" in source
     assert "当前列表为空不等于没有问题" in source
 

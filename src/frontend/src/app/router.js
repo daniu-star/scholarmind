@@ -201,10 +201,17 @@ export function initRouter(container) {
             newPage.style.transform = 'translateX(0)';
           });
         });
+
+        // 入场动画结束后必须清掉 transform：只要 .page.active 上留着
+        // 非 none 的 transform，它就会成为 fixed 子元素的包含块，
+        // 顶栏（.top-nav / .global-top-nav 是 fixed）会被钉在纸页坐标
+        // 而不是视口坐标，表现为「导航缩在纸页左上角」。
+        setTimeout(() => {
+          if (newPage.style.transform === 'translateX(0)') newPage.style.transform = '';
+        }, 320);
       } else {
         requestAnimationFrame(() => {
           newPage.style.opacity = '1';
-          newPage.style.transform = 'translateX(0)';
         });
       }
 
