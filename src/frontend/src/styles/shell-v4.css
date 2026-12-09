@@ -1953,3 +1953,42 @@ body .page.active .mockup-verdict-tag{
   background:transparent;background-image:none;border:0;border-radius:0;padding:0;
   color:var(--ink-2);font-size:var(--t-2)}
 body .page.active .status-chip-success{color:var(--moss)}
+
+/* v5.15 右栏微标签移到句子上方，做真正的眉标：小、宽字距、克制的朱砂 */
+body .page.active .proof-body { gap: 4px; }
+body .page.active .proof-meta {
+  order: -1;
+  margin: 0 0 2px;
+  font-size: var(--t-2);
+  line-height: 1.5;
+  letter-spacing: 0.18em;
+  color: var(--cinnabar-text);
+  text-transform: none;
+}
+body .page.active .proof-claim {
+  margin: 0;
+  font-size: var(--t-3);
+  line-height: 1.62;
+  color: var(--ink-0);
+}
+
+/* v5.16 刊头入口：不做第二颗实心按钮，但要有可点的样子 */
+body .page.active .global-nav-cta,
+body .page.active .top-nav .btn-primary {
+  padding: 6px 2px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  border-bottom: 1px solid var(--rule);
+  color: var(--ink-0);
+}
+body .page.active .global-nav-cta:hover,
+body .page.active .top-nav .btn-primary:hover {
+  color: var(--cinnabar-text);
+  border-bottom-color: var(--cinnabar);
+}
+body .page.active .global-nav-cta::after {
+  content: "\2192";
+  margin-left: 6px;
+  font-size: 0.95em;
+  opacity: 0.75;
+}
