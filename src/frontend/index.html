@@ -10,6 +10,11 @@
   </script>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B8956A' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'><path d='M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z'/><path d='M22 10v6'/><path d='M6 12.5V16a6 3 0 0 0 12 0v-3.5'/></svg>">
   <!-- P2-08：preconnect 只对跨域源有意义；API 与页面同源，之前这条等于空转。 -->
+  <!-- 自托管中文字体：界面用字子集先加载（衬线 440 KB / 无衬线 340 KB），
+       其余 GB2312 一级常用字靠 unicode-range 按需再拉。必须排在所有样式之前。 -->
+  <link rel="preload" href="/fonts/v15-serif-ui.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/v15-sans-ui.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/src/styles/fonts-v15.css">
   <link rel="stylesheet" href="/src/styles/components.css">
   <link rel="stylesheet" href="/src/styles/interactions.css">
   <!-- v3 主题层：双主题 token，覆盖 components.css 里的同名变量。
@@ -24,6 +29,7 @@
   <link rel="stylesheet" href="/src/styles/v15-landing.css">
   <link rel="stylesheet" href="/src/styles/v15-workbench.css">
   <link rel="stylesheet" href="/src/styles/v15-screens.css">
+  <link rel="stylesheet" href="/src/styles/v15-pricing.css">
   <link rel="stylesheet" href="/src/styles/v15-motion.css">
   <link rel="stylesheet" href="/src/styles/v15-nav.css">
     <link rel="stylesheet" href="/src/styles/v15-acts.css">

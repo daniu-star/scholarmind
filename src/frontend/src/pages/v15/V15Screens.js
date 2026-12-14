@@ -12,9 +12,9 @@ import { bindReview, bindAdopt, bindEvidence } from './v15Findings.js';
 import { wireUpload } from './v15Upload.js';
 import { wireExport } from './v15Export.js';
 import { wireAdoptActions } from './v15Adopt.js';
-import { wirePay, lastOrder } from './v15Pay.js';
+import { wirePay, lastOrder, currentProduct, productCopy } from './v15Pay.js';
 
-const SERIF = '"Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif';
+const SERIF = '"Noto Serif SC v15", "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif';
 
 function el(tag, cls, text) {
   const n = document.createElement(tag);
@@ -332,15 +332,17 @@ export function V15Empty() {
 
 /* ---------------------------------------------------------------- 38:19 */
 export function V15Paywall() {
+  // 文案跟着定价页选的那一档换；没选过就是单篇（与设计稿一致）
+  const copy = productCopy(currentProduct());
   const root = shell({
     page: 'v15-paywall',
-    kicker: '解锁本篇',
-    title: '4.99 元\n解锁本篇',
-    sub: '本篇 18,412 字，41 条批注待查看',
-    cta: { text: '支付 4.99 元解锁', href: '#order', left: true },
-    hint: '不自动续费，解锁后导出保留 30 天',
-    items: ['5 篇包 19.99 元，按篇扣次', '月付 39.90 元（1M token）'],
-    meta: '另有 59.90 元（10M token）· 不自动续费',
+    kicker: copy.kicker,
+    title: copy.title,
+    sub: copy.sub,
+    cta: { text: copy.cta, href: '#order', left: true },
+    hint: copy.hint,
+    items: copy.items,
+    meta: copy.meta,
     folio: '002 / 意見',
   });
   queueMicrotask(() => wirePay(root));

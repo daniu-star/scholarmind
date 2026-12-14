@@ -2,6 +2,7 @@ import { createElement } from '../utils/dom.js';
 import { state, watch } from '../app/store.js';
 import { navigateTo } from '../app/router.js';
 import { showToast } from '../components/ConfirmDialog.js';
+import { isV15Page } from '../utils/v15Pages.js';
 import { iconChevronRight, iconSun, iconMoon, iconSettings, iconLogOut, iconLogIn, iconUser, iconCrown, iconClock, iconEdit } from '../utils/icons.js';
 
 const AGENT_NAMES = {
@@ -84,7 +85,7 @@ export function TopNav() {
   // 在 Landing Page 上隐藏工作区导航（Landing 有自己的全局导航）
   const updateVisibility = () => {
     // v15 逐像素复刻页（landing / workspace）自带版式，不挂全局导航
-    if (['landing', 'workspace', 'review-overview', 'diagnosing', 'adopt', 'evidence', 'export', 'empty', 'paywall', 'order'].includes(state.currentPage)) {
+    if (isV15Page(state.currentPage)) {
       nav.style.display = 'none';
     } else {
       nav.style.display = '';

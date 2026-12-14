@@ -15,7 +15,59 @@ import { hardGo } from '../../utils/v15Motion.js';
 import { paymentApi } from '../../services/paymentApi.js';
 import { humanizeError } from './v15Errors.js';
 
-const PRODUCT = 'paper_once';
+/* 定价页选的是哪一档：默认单篇，付款墙与下单都用它 */
+export const PRODUCT_COPY = {
+  paper_once: {
+    kicker: '解锁本篇',
+    title: '4.99 元\n解锁本篇',
+    sub: '本篇 18,412 字，41 条批注待查看',
+    cta: '支付 4.99 元解锁',
+    hint: '不自动续费，解锁后导出保留 30 天',
+    items: ['5 篇包 19.99 元，按篇扣次', '月付 39.90 元（1M token）'],
+    meta: '另有 59.90 元（10M token）· 不自动续费',
+  },
+  paper_bundle_5: {
+    kicker: '解锁五篇',
+    title: '19.99 元\n解锁五篇',
+    sub: '按篇扣次 · 单篇均价 4.0 元',
+    cta: '支付 19.99 元',
+    hint: '不限期用完 · 导出保留 30 天',
+    items: ['单篇 4.99 元，改一篇扣一次', '月付 39.90 元（1M token）'],
+    meta: '另有 59.90 元（10M token）· 不自动续费',
+  },
+  monthly_all: {
+    kicker: '解锁一个月',
+    title: '39.90 元\n这一月不限篇',
+    sub: '1M token ≈ 65 万字 · 额度当月有效',
+    cta: '支付 39.90 元',
+    hint: '到期不续费 · 需要时再手动买',
+    items: ['单篇 4.99 元，只改一篇', '专业版 59.90 元（10M token）'],
+    meta: '额度当月有效，不跨月累计',
+  },
+  monthly_pro: {
+    kicker: '解锁专业版',
+    title: '59.90 元\n这一月不限篇',
+    sub: '10M token ≈ 650 万字 · 适合团队批量改稿',
+    cta: '支付 59.90 元',
+    hint: '到期不续费 · 需要时再手动买',
+    items: ['月度版 39.90 元（1M token）', '单篇 4.99 元，只改一篇'],
+    meta: '额度当月有效，不跨月累计',
+  },
+};
+
+export function currentProduct() {
+  try {
+    const v = sessionStorage.getItem('sm_v15_product');
+    if (v && PRODUCT_COPY[v]) return v;
+  } catch (e) { /* 隐私模式 */ }
+  return 'paper_once';
+}
+
+export function productCopy(id) {
+  return PRODUCT_COPY[id] || PRODUCT_COPY.paper_once;
+}
+
+const PRODUCT_DEFAULT = 'paper_once';
 const METHOD = 'alipay';
 const POLL_MS = 3000;
 const GIVE_UP_MS = 5 * 60 * 1000;
@@ -123,7 +175,7 @@ export function wirePay(root) {
     cta.setAttribute('aria-busy', 'true');
     note(root, '正在开支付页…', '');
     try {
-      const r = await paymentApi.createOrder(PRODUCT, METHOD);
+      const r = await paymentApi.createOrder(currentProduct() || PRODUCT_DEFAULT, METHOD);
       st.order = r.order_no;
       st.url = r.pay_url;
       st.started = Date.now();

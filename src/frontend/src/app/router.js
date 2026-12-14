@@ -54,7 +54,7 @@ const pageLoaders = {
   'external-reviewer': () => import('../pages/AgentPage.js').then(m => m.AgentPage),
   'settings':       () => import('../pages/SettingsPage.js').then(m => m.SettingsPage),
   'auth':           () => import('../pages/AuthPage.js').then(m => m.AuthPage),
-  'pricing':        () => import('../pages/PricingPage.js').then(m => m.PricingPage),
+  'pricing':        () => import('../pages/v15/PricingPage.js').then(m => m.V15Pricing),
   'writing':        () => import('../pages/WritingWorkspace.js').then(m => m.WritingWorkspace),
   'computational':  () => import('../pages/ComputationalPage.js').then(m => m.ComputationalPage),
   'about':          () => import('../pages/AboutPage.js').then(m => m.AboutPage),

@@ -23,8 +23,8 @@ body .page.active.v15-page {
   --fg3: #a49a8d; /* 眉标 6.31:1 */
   --fg4: #857f6c; /* 说明：设计稿是 4.47:1，过不了 4.5，提 3 个灰阶 */
   --fg5: #7c7a76; /* 页码：设计稿 4.29:1，提 3 个灰阶 */
-  --serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
-  --sans: "Inter", "Noto Sans SC", "Source Han Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --serif: "Noto Serif SC v15", "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
+  --sans: "Inter", "Noto Sans SC v15", "Noto Sans SC", "Source Han Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
 
   position: relative;
   display: block;

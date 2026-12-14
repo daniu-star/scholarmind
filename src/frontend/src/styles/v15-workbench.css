@@ -25,7 +25,7 @@ body .page.active.v15-wb {
   margin: 0;
   overflow: hidden;
   background: #06080a;
-  font-family: "Inter", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-family: "Inter", "Noto Sans SC v15", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -57,7 +57,7 @@ body .page.active.v15-wb > .v15-wb-kicker {
   top: 24.2188vh;
   width: 36.1111vw;
   height: 1.9531vh;
-  font-family: "Inter", "Noto Sans SC", sans-serif;
+  font-family: "Inter", "Noto Sans SC v15", "Noto Sans SC", sans-serif;
   font-size: 0.9028vw;
   line-height: 1.9531vh;
   font-weight: 400;
@@ -72,7 +72,7 @@ body .page.active.v15-wb > .v15-wb-title {
   top: 28.3203vh;
   width: 62.5vw;
   height: 22.4609vh;
-  font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
+  font-family: "Noto Serif SC v15", "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
   font-size: 6.6667vw;
   /* 设计稿 lh 128% = 122.88px；行高把五字字形顶端摆到 y 311 */
   line-height: 12vh;
@@ -86,7 +86,7 @@ body .page.active.v15-wb > .v15-wb-title {
 body .page.active.v15-wb > .v15-wb-head {
   top: 53.6133vh;
   height: 1.9531vh;
-  font-family: "Inter", "Noto Sans SC", sans-serif;
+  font-family: "Inter", "Noto Sans SC v15", "Noto Sans SC", sans-serif;
   font-size: 0.7639vw;
   line-height: 1.9531vh;
   font-weight: 400;
@@ -127,7 +127,7 @@ body .page.active.v15-wb > .v15-wb-row:nth-of-type(3) { top: 71.2891vh; }
 body .page.active.v15-wb > .v15-wb-row:nth-of-type(4) { top: 78.3203vh; }
 
 body .page.active.v15-wb > .v15-wb-row > .v15-wb-num {
-  font-family: "Inter", "Noto Sans SC", sans-serif;
+  font-family: "Inter", "Noto Sans SC v15", "Noto Sans SC", sans-serif;
   font-size: 0.8333vw;
   font-weight: 500;
   letter-spacing: 0.1667em;
@@ -136,7 +136,7 @@ body .page.active.v15-wb > .v15-wb-row > .v15-wb-num {
 }
 
 body .page.active.v15-wb > .v15-wb-row > .v15-wb-name {
-  font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
+  font-family: "Noto Serif SC v15", "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
   font-size: 1.3194vw;
   font-weight: 400;
   letter-spacing: 0;
@@ -148,7 +148,7 @@ body .page.active.v15-wb > .v15-wb-row > .v15-wb-name {
 }
 
 body .page.active.v15-wb > .v15-wb-row > .v15-wb-when {
-  font-family: "Inter", "Noto Sans SC", sans-serif;
+  font-family: "Inter", "Noto Sans SC v15", "Noto Sans SC", sans-serif;
   font-size: 0.9722vw;
   font-weight: 400;
   letter-spacing: 0;
@@ -182,7 +182,7 @@ body .page.active.v15-wb > .v15-wb-meta {
   top: 89.4531vh;
   width: 48.6111vw;
   height: 1.9531vh;
-  font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
+  font-family: "Noto Serif SC v15", "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
   font-size: 0.9722vw;
   line-height: 1.9531vh;
   font-weight: 400;
@@ -197,7 +197,7 @@ body .page.active.v15-wb > .v15-wb-folio {
   top: 89.1602vh;
   width: 7.7778vw;
   height: 1.9531vh;
-  font-family: "Inter", "Noto Sans SC", sans-serif;
+  font-family: "Inter", "Noto Sans SC v15", "Noto Sans SC", sans-serif;
   font-size: 0.7639vw;
   line-height: 1.9531vh;
   font-weight: 400;

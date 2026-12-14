@@ -26,7 +26,7 @@ body .page.active.v15-scr {
   margin: 0;
   overflow: hidden;
   background: #080a0d;
-  font-family: "Inter", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-family: "Inter", "Noto Sans SC v15", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -67,7 +67,7 @@ body .page.active.v15-scr > .v15-kicker {
   top: 24.2188vh;
   width: 36.1111vw;
   height: 1.9531vh;
-  font-family: "Inter", "Noto Sans SC", sans-serif;
+  font-family: "Inter", "Noto Sans SC v15", "Noto Sans SC", sans-serif;
   font-size: 0.9028vw;
   line-height: 1.9531vh;
   font-weight: 400;
@@ -82,7 +82,7 @@ body .page.active.v15-scr > .v15-title {
   top: 28.3203vh;
   width: 62.5vw;
   height: 22.4609vh;
-  font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
+  font-family: "Noto Serif SC v15", "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
   font-size: 6.6667vw;
   line-height: 12vh;
   font-weight: 700;
@@ -109,7 +109,7 @@ body .page.active.v15-scr > .v15-row:nth-of-type(2) { top: 64.7461vh; }
 body .page.active.v15-scr > .v15-row:nth-of-type(3) { top: 71.7773vh; }
 
 body .page.active.v15-scr > .v15-row > .v15-row-num {
-  font-family: "Inter", "Noto Sans SC", sans-serif;
+  font-family: "Inter", "Noto Sans SC v15", "Noto Sans SC", sans-serif;
   font-size: 0.8333vw;
   font-weight: 500;
   line-height: 1.9531vh;
@@ -119,7 +119,7 @@ body .page.active.v15-scr > .v15-row > .v15-row-num {
 }
 
 body .page.active.v15-scr > .v15-row > .v15-row-text {
-  font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
+  font-family: "Noto Serif SC v15", "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
   font-size: 1.3194vw;
   line-height: 2.1484vh;
   font-weight: 400;
@@ -171,7 +171,7 @@ body .page.active.v15-scr > .v15-meta {
   top: 89.4531vh;
   width: 48.6111vw;
   height: 1.9531vh;
-  font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
+  font-family: "Noto Serif SC v15", "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
   font-size: 0.9722vw;
   line-height: 1.9531vh;
   font-weight: 400;
@@ -186,7 +186,7 @@ body .page.active.v15-scr > .v15-folio {
   top: 89.1602vh;
   width: 7.7778vw;
   height: 1.9531vh;
-  font-family: "Inter", "Noto Sans SC", sans-serif;
+  font-family: "Inter", "Noto Sans SC v15", "Noto Sans SC", sans-serif;
   font-size: 0.7639vw;
   line-height: 1.9531vh;
   font-weight: 400;
@@ -215,7 +215,7 @@ body .page.active.v15-scr > .v15-sheet > .v15-line {
   position: absolute;
   left: 2.2222vw;
   width: 54.1667vw;
-  font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
+  font-family: "Noto Serif SC v15", "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
   font-size: 1.1806vw;
   line-height: 1.6602vh;
   font-weight: 400;
@@ -233,7 +233,7 @@ body .page.active.v15-scr > .v15-sheet > .v15-line.is-mark {
 body .page.active.v15-evidence > .v15-ann {
   left: 70.2778vw;
   width: 22.9167vw;
-  font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
+  font-family: "Noto Serif SC v15", "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
   font-size: 1.0417vw;
   line-height: 2.0508vh;
   font-weight: 400;
@@ -243,7 +243,7 @@ body .page.active.v15-evidence > .v15-ann {
 body .page.active.v15-scr:not(.v15-evidence) > .v15-ann {
   left: 70.2778vw;
   width: 22.9167vw;
-  font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
+  font-family: "Noto Serif SC v15", "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
   font-size: 1.1111vw;
   line-height: 2.0508vh;
   font-weight: 400;
@@ -253,7 +253,7 @@ body .page.active.v15-scr:not(.v15-evidence) > .v15-ann {
 body .page.active.v15-scr > .v15-ann > .v15-ann-k {
   display: block;
   margin-bottom: 0.586vh;
-  font-family: "Noto Sans SC", "PingFang SC", sans-serif;
+  font-family: "Noto Sans SC v15", "Noto Sans SC", "PingFang SC", sans-serif;
   font-size: 0.8333vw;
   line-height: 1.7578vh;
   font-weight: 500;
@@ -280,7 +280,7 @@ body .page.active.v15-scr > .v15-cta {
   justify-content: center;
   background: #8a2e21;
   color: #fff7ed;
-  font-family: "Noto Sans SC", "PingFang SC", sans-serif;
+  font-family: "Noto Sans SC v15", "Noto Sans SC", "PingFang SC", sans-serif;
   font-size: 1.1111vw;
   font-weight: 500;
   letter-spacing: 0;
@@ -314,7 +314,7 @@ body .page.active.v15-scr > .v15-sub {
   left: 8.3333vw;
   top: 57.6172vh;
   width: 43.0556vw;
-  font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
+  font-family: "Noto Serif SC v15", "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
   font-size: 1.3889vw;
   line-height: 1.9531vh;
   font-weight: 400;
@@ -339,7 +339,7 @@ body .page.active.v15-scr > .v15-hint {
   left: 24.4444vw;
   top: calc(65.0391vh + 4px);
   width: 24vw;
-  font-family: "Noto Sans SC", "Inter", sans-serif;
+  font-family: "Noto Sans SC v15", "Noto Sans SC", "Inter", sans-serif;
   font-size: 1.1111vw;
   line-height: 1.5625vh;
   font-weight: 400;
@@ -354,7 +354,7 @@ body .page.active.v15-scr > .v15-items {
   left: 8.3333vw;
   top: calc(73.0469vh + 4px);
   width: 29.1667vw;
-  font-family: "Noto Sans SC", "Inter", sans-serif;
+  font-family: "Noto Sans SC v15", "Noto Sans SC", "Inter", sans-serif;
   font-size: 1.1111vw;
   line-height: 1.5625vh;
   color: #ede5d6;
@@ -382,7 +382,7 @@ body .page.active.v15-export > .v15-sheet > .v15-sheet-tag {
   position: absolute;
   left: 54.5833vw;
   top: 4.1176%;
-  font-family: "Noto Sans SC", sans-serif;
+  font-family: "Noto Sans SC v15", "Noto Sans SC", sans-serif;
   font-size: 0.6944vw;
   line-height: 1.5625vh;
   letter-spacing: 0.14em;
@@ -399,7 +399,7 @@ body .page.active.v15-export > .v15-sheet > .v15-sheet-proof {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: "Noto Sans SC", sans-serif;
+  font-family: "Noto Sans SC v15", "Noto Sans SC", sans-serif;
   font-size: 0.7639vw;
   letter-spacing: 0.08em;
   color: #574736;
@@ -561,7 +561,7 @@ body .page.active.v15-scr.is-scroll > .v15-rows > .v15-row {
   margin-bottom: 0.7813vh;
 }
 body .page.active.v15-scr.is-scroll > .v15-rows > .v15-row > .v15-row-num {
-  font-family: "Inter", "Noto Sans SC", sans-serif;
+  font-family: "Inter", "Noto Sans SC v15", "Noto Sans SC", sans-serif;
   font-size: 0.8333vw;
   font-weight: 500;
   line-height: 1.9531vh;
@@ -570,7 +570,7 @@ body .page.active.v15-scr.is-scroll > .v15-rows > .v15-row > .v15-row-num {
   white-space: nowrap;
 }
 body .page.active.v15-scr.is-scroll > .v15-rows > .v15-row > .v15-row-text {
-  font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
+  font-family: "Noto Serif SC v15", "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
   font-size: 1.3194vw;
   line-height: 2.1484vh;
   color: #dcd5c7;
@@ -694,7 +694,7 @@ body .page.active.v15-adopt .v15-adopt-no { font-family: Inter, "Helvetica Neue"
 body .page.active.v15-adopt .v15-adopt-row.is-selected .v15-adopt-no { color: #eb9e85; }
 body .page.active.v15-adopt .v15-adopt-body { display: flex; flex-direction: column; gap: 0.35vh; }
 body .page.active.v15-adopt .v15-adopt-head { font-size: 0.78vw; letter-spacing: 0.1em; color: #a39687; }
-body .page.active.v15-adopt .v15-adopt-text { font-family: "Noto Serif SC", STSong, SimSun, serif; font-size: 0.9vw; line-height: 1.5; color: #f2ebdc; }
+body .page.active.v15-adopt .v15-adopt-text { font-family: "Noto Serif SC v15", "Noto Serif SC", STSong, SimSun, serif; font-size: 0.9vw; line-height: 1.5; color: #f2ebdc; }
 body .page.active.v15-adopt .v15-skip { opacity: 0; border: 0; background: transparent; color: #a39687; font-size: 0.75vw; letter-spacing: 0.08em; cursor: pointer; padding: 0.2vh 0 0.2vh 0.4vw; transition: opacity .18s, color .18s; }
 body .page.active.v15-adopt .v15-adopt-row:hover .v15-skip,
 body .page.active.v15-adopt .v15-adopt-row:focus-within .v15-skip { opacity: 1; }
@@ -708,15 +708,15 @@ body .page.active.v15-adopt .v15-diff-count { font-family: Inter, "Helvetica Neu
 body .page.active.v15-adopt .v15-diff-list { list-style: none; margin: 0; padding: 0; overflow: auto; flex: 1; }
 body .page.active.v15-adopt .v15-diff-item { display: grid; grid-template-columns: 2vw 1fr; gap: 0 0.8vw; padding: 1.6vh 0; border-bottom: 1px solid rgba(239, 230, 211, 0.12); }
 body .page.active.v15-adopt .v15-diff-no { font-family: Inter, "Helvetica Neue", sans-serif; font-size: 0.75vw; letter-spacing: 0.16em; color: #a39687; padding-top: 0.3vh; }
-body .page.active.v15-adopt .v15-diff-body { font-family: "Noto Serif SC", STSong, SimSun, serif; font-size: 0.92vw; line-height: 1.72; }
+body .page.active.v15-adopt .v15-diff-body { font-family: "Noto Serif SC v15", "Noto Serif SC", STSong, SimSun, serif; font-size: 0.92vw; line-height: 1.72; }
 body .page.active.v15-adopt .v15-diff-del { margin: 0; color: #d98a7a; text-decoration: line-through; text-decoration-thickness: 1px; }
 body .page.active.v15-adopt .v15-diff-del::before { content: "− "; font-family: Inter, sans-serif; text-decoration: none; }
 body .page.active.v15-adopt .v15-diff-ins { margin: 0.3vh 0 0; color: #b9d2a8; }
 body .page.active.v15-adopt .v15-diff-ins::before { content: "+ "; font-family: Inter, sans-serif; }
-body .page.active.v15-adopt .v15-diff-why { margin: 0.6vh 0 0; font-family: Inter, "Noto Sans SC", sans-serif; font-size: 0.72vw; line-height: 1.6; color: #a39687; }
+body .page.active.v15-adopt .v15-diff-why { margin: 0.6vh 0 0; font-family: Inter, "Noto Sans SC v15", "Noto Sans SC", sans-serif; font-size: 0.72vw; line-height: 1.6; color: #a39687; }
 body .page.active.v15-adopt .v15-diff-foot { display: flex; gap: 0.9vw; padding-top: 1.6vh; }
 body .page.active.v15-adopt .v15-diff-ok,
-body .page.active.v15-adopt .v15-diff-no-btn { font-family: "Noto Sans SC", Inter, sans-serif; font-size: 0.86vw; letter-spacing: 0.06em; padding: 1.15vh 1.6vw; border-radius: 1px; cursor: pointer; }
+body .page.active.v15-adopt .v15-diff-no-btn { font-family: "Noto Sans SC v15", "Noto Sans SC", Inter, sans-serif; font-size: 0.86vw; letter-spacing: 0.06em; padding: 1.15vh 1.6vw; border-radius: 1px; cursor: pointer; }
 body .page.active.v15-adopt .v15-diff-ok { background: #8a2e21; color: #fff7ed; border: 0; }
 body .page.active.v15-adopt .v15-diff-ok:hover { background: #9a3826; }
 body .page.active.v15-adopt .v15-diff-no-btn { background: transparent; color: #dbccb3; border: 1px solid rgba(219, 204, 179, 0.45); }
