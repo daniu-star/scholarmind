@@ -1341,6 +1341,54 @@ async def list_task_findings(
     return _page([_coerce(C.Finding, item) for item in list(findings or [])], cursor=cursor, limit=limit)
 
 
+@router.get("/tasks/{task_id}/finding-states")
+async def list_finding_states(
+    task_id: str,
+    user_id: int = Depends(require_research_user),
+    db: AsyncSession = Depends(get_db),
+) -> Dict[str, Any]:
+    """读取用户对诊断项的处置状态（跳过 / 待办）。
+
+    只返回显式处置过的条目；没出现过的诊断项等价于 ``pending``。
+    与 ``/tasks/{id}/findings`` 分开是刻意的：诊断是任务快照的派生物，
+    处置状态是用户自己的记录，两者生命周期不同。
+    """
+    states = await _service_call(
+        "task_service", "list_finding_states", db, _actor(user_id), task_id
+    )
+    return {"task_id": task_id, "items": dict(states or {})}
+
+
+class FindingStateRequest(BaseModel):
+    """只允许两种处置：跳过、撤销跳过。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    state: str = Field(pattern="^(skipped|pending)$")
+
+
+@router.put("/tasks/{task_id}/findings/{finding_id}/state")
+async def set_finding_state(
+    task_id: str,
+    finding_id: str,
+    payload: FindingStateRequest,
+    user_id: int = Depends(require_research_user),
+    db: AsyncSession = Depends(get_db),
+) -> Dict[str, Any]:
+    """写入一条处置状态（幂等，重复写即覆盖）。"""
+    state = await _service_call(
+        "task_service",
+        "set_finding_state",
+        db,
+        _actor(user_id),
+        task_id,
+        finding_id,
+        payload.state,
+    )
+    await _commit(db)
+    return {"task_id": task_id, "finding_id": finding_id, "state": state}
+
+
 # ── 成果 ────────────────────────────────────────────────────────────
 
 

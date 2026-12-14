@@ -40,8 +40,8 @@ from .contracts import (
     utcnow,
     validate_idempotency_key,
 )
-from .errors import conflict, invalid, too_many
-from .models import Artifact, FindingRow, ResearchTask
+from .errors import conflict, invalid, not_found, too_many
+from .models import Artifact, FindingRow, FindingStateRow, ResearchTask
 from .ownership import require_project, require_task, require_version
 
 # ── 并发与期限（PRD §9，逐条固定，禁止按请求放宽） ──────────
@@ -902,6 +902,69 @@ async def enqueue_task(db: AsyncSession, actor: Actor, task_id: str) -> None:
         task_id=task.id,
     )
     await db.commit()
+
+
+# ── 诊断项的处置状态（跳过 / 待办） ─────────────────────────
+
+
+async def list_finding_states(
+    db: AsyncSession, actor: Actor, task_id: str
+) -> Dict[str, str]:
+    """返回 ``{finding_id: state}``；只含用户显式处置过的条目。"""
+    task = await require_task(db, actor, task_id)
+    result = await db.execute(
+        select(FindingStateRow).where(
+            FindingStateRow.task_id == task.id,
+            FindingStateRow.owner_id == actor.user_id,
+        )
+    )
+    return {row.finding_id: row.state for row in result.scalars().all()}
+
+
+async def set_finding_state(
+    db: AsyncSession, actor: Actor, task_id: str, finding_id: str, state: str
+) -> str:
+    """写入一条处置状态并返回最终值。
+
+    幂等：同一 (task, finding) 重复写即覆盖；``state="pending"`` 视为撤销处置，
+    直接删行以保持表小。任务与诊断项都必须属于当前用户。
+    """
+    task = await require_task(db, actor, task_id)
+    finding = await db.execute(
+        select(FindingRow).where(
+            FindingRow.id == finding_id,
+            FindingRow.task_id == task.id,
+            FindingRow.owner_id == actor.user_id,
+        )
+    )
+    if finding.scalars().first() is None:
+        raise not_found("诊断项")
+
+    existing = await db.execute(
+        select(FindingStateRow).where(
+            FindingStateRow.task_id == task.id,
+            FindingStateRow.finding_id == finding_id,
+        )
+    )
+    row = existing.scalars().first()
+    if state == "pending":
+        if row is not None:
+            await db.delete(row)
+        await db.commit()
+        return "pending"
+    if row is None:
+        db.add(
+            FindingStateRow(
+                task_id=task.id,
+                finding_id=finding_id,
+                owner_id=actor.user_id,
+                state=state,
+            )
+        )
+    else:
+        row.state = state
+    await db.commit()
+    return state
 
 
 # ── 排队超时清理（FR-11：排队超过 300 秒则结束并释放） ──────

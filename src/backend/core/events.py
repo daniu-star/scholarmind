@@ -44,6 +44,17 @@ async def _ensure_schema_columns(engine) -> None:
     # 避免在托管库上意外重建其它表。
     create_tables = [
         (
+            "research_finding_states",
+            """CREATE TABLE IF NOT EXISTS research_finding_states (
+                task_id VARCHAR(64) NOT NULL,
+                finding_id VARCHAR(64) NOT NULL,
+                owner_id INTEGER NOT NULL,
+                state VARCHAR(16) NOT NULL DEFAULT 'pending',
+                updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (task_id, finding_id)
+            )""",
+        ),
+        (
             "llm_configs",
             """CREATE TABLE IF NOT EXISTS llm_configs (
                 id INTEGER PRIMARY KEY,

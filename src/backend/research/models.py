@@ -299,6 +299,28 @@ class FindingRow(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=_utcnow)
 
 
+class FindingStateRow(Base):
+    """用户对单条诊断的处置状态（跳过 / 待办）。
+
+    单独建表而不是给 ``research_findings`` 加列：诊断行是任务快照的派生物，
+    一旦改动该表就要同步 ``contracts.Finding``（``extra="forbid"``）与所有消费方；
+    而「用户怎么处置这条建议」属于用户状态，与诊断本身可以解耦。
+    主键用 (task_id, finding_id)，重复写入即覆盖，天然幂等。
+    """
+
+    __tablename__ = "research_finding_states"
+
+    task_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("research_tasks.id"), primary_key=True
+    )
+    finding_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    owner_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    state: Mapped[str] = mapped_column(String(16), nullable=False, default="pending")
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=_utcnow, onupdate=_utcnow
+    )
+
+
 class RevisionProposalRow(Base):
     __tablename__ = "research_revision_proposals"
 
@@ -389,6 +411,7 @@ __all__ = [
     "TaskAttempt",
     "TaskEvent",
     "FindingRow",
+    "FindingStateRow",
     "RevisionProposalRow",
     "Artifact",
     "BillingOperation",
