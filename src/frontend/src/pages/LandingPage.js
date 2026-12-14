@@ -28,6 +28,7 @@ const META = '单篇 4.99 元 · 原样导出，不套期刊模板';
 const FOLIO = '001 / 試樣';
 
 import { bindUnmount } from '../utils/v15Motion.js';
+import { mountTopNav } from '../utils/v15Nav.js';
 import { buildActs, bindActs } from './v15/ActSection.js';
 import { wireUpload } from './v15/v15Upload.js';
 
@@ -57,6 +58,9 @@ export function LandingPage() {
   page.appendChild(acts);
   const offActs = bindActs(acts);
   wireUpload(page);
+
+  // 设计稿没有导航，但链路需要出口（价格 / 关于 / 登录），放在 y≈48 的空白右上角
+  mountTopNav(page);
 
   // 入场与视差：结束时回到设计稿坐标
   bindUnmount(page);

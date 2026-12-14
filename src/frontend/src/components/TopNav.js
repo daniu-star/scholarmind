@@ -138,6 +138,14 @@ export function TopNav() {
   // nav-actions: 主题切换 + 帮助 + 设置
   const actions = createElement('div', { className: 'nav-actions' });
 
+  // 从旧页面回新工作台的唯一入口：旧页面没有别的路进 V15
+  const studioBtn = createElement('button', {
+    className: 'btn btn-ghost btn-sm nav-studio-btn',
+    'aria-label': '进入校样室工作台',
+  }, '校样室');
+  studioBtn.addEventListener('click', () => navigateTo('workspace'));
+  actions.appendChild(studioBtn);
+
   const newBtn = createElement('button', {
     className: 'btn btn-primary btn-sm nav-new-btn',
     'aria-label': '新建研究任务',

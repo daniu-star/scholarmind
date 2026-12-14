@@ -34,7 +34,9 @@ const ROWS = [
 ];
 
 import { bindUnmount, mountMotion } from '../../utils/v15Motion.js';
+import { mountTopNav } from '../../utils/v15Nav.js';
 import { bindWorkbench } from './v15Workbench.js';
+import { wireUpload } from './v15Upload.js';
 
 export function V15Workbench() {
   const page = createElement('div', { className: 'page active v15-wb' });
@@ -66,8 +68,10 @@ export function V15Workbench() {
   // 入场与视差：结束时回到设计稿坐标
   mountMotion(page);
   bindUnmount(page);
+  mountTopNav(page);
+  wireUpload(page);
 
-  // 真项目列表：失败或无登录时保留设计稿四行
+  // 真项目列表：没登录/没项目时换掉设计稿那四行假数据
   queueMicrotask(() => bindWorkbench(page));
 
   return page;

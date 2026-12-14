@@ -52,19 +52,76 @@ async function projectMeta(project) {
   }
 }
 
+/** 没登录 / 没有项目时，不摆设计稿那四条假稿子 */
+function paintEmpty(root, { login }) {
+  if (!root || !root.isConnected) return;
+  if (root.querySelector('.v15-wb-empty')) return;
+
+  root.querySelectorAll('.v15-wb-row').forEach((r) => { r.style.display = 'none'; });
+
+  const line = document.createElement('p');
+  line.className = 'v15-wb-empty';
+  line.textContent = login ? '登录后才有稿件' : '还没有稿件';
+
+  const note = document.createElement('p');
+  note.className = 'v15-wb-empty-note';
+  note.textContent = login
+    ? '登录后才能上传、采纳、导出'
+    : '上传一篇，三分钟出第一屏批注';
+
+  const cta = document.createElement('a');
+  cta.className = 'v15-wb-cta';
+  cta.href = login ? '#auth' : '#landing';
+  cta.textContent = login ? '登录 / 注册' : '上传第一篇稿件';
+
+  if (login) {
+    // 登录后回到校样室，而不是被丢回旧首页
+    cta.addEventListener('click', () => {
+      try {
+        sessionStorage.setItem('sm_after_login', '#workspace');
+      } catch { /* 隐私模式 */ }
+    });
+  } else {
+    cta.dataset.v15Upload = '1';
+    cta.href = '#landing';
+  }
+
+  root.appendChild(line);
+  root.appendChild(note);
+  root.appendChild(cta);
+
+  const meta = root.querySelector('.v15-wb-meta');
+  if (meta) {
+    meta.textContent = login ? '未登录 · 导出保留 30 天' : '0 篇稿件 · 导出保留 30 天';
+  }
+}
+
 export async function bindWorkbench(root) {
-  if (!root || !token()) return;
+  if (!root) return;
+  if (!token()) {
+    paintEmpty(root, { login: true });
+    return;
+  }
   let items;
   try {
     const res = await listProjects({ limit: 4 });
     items = (res && res.items) || [];
   } catch {
-    return; // 失败就保留设计稿四行，不把空表当结果
+    // 有登录但请求失败：说清是网络问题，不摆假数据
+    paintEmpty(root, { login: false });
+    const note = root.querySelector('.v15-wb-empty-note');
+    if (note) note.textContent = '稿子没读出来 · 刷新这页再试';
+    return;
   }
-  if (!items.length) return;
+  if (!items.length) {
+    paintEmpty(root, { login: false });
+    return;
+  }
 
   const metas = await Promise.all(items.map(projectMeta));
   const rows = root.querySelectorAll('.v15-wb-row');
+  // 项目不够四行时，剩下的行是设计稿的占位文字 —— 必须收掉，不能留假稿子
+  rows.forEach((row, i) => { if (i >= metas.length) row.style.display = 'none'; });
   metas.slice(0, rows.length).forEach((m, i) => {
     const row = rows[i];
     const num = row.querySelector('.v15-wb-num');
