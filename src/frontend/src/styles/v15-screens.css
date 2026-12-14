@@ -1,0 +1,740 @@
+/* ==========================================================================
+   V15 · 列表/校样类屏（总览 L2、诊断中、逐条采纳、证据回链）
+   全部逐像素复刻 Ardot：32:12 / 36:12 / 32:24 / 32:36（1440 × 1024）。
+   坐标换算：x/1440 → vw，y/1024 → vh，字号与行高 /14.4 → vw。
+   选择器统一 body .page.active.v15-scr > …（0-3-1），压过 shell 的
+   `body .page.active > *`（0-2-1），不用 !important。
+   ========================================================================== */
+
+body .page.active.v15-scr {
+  --warm: #eb9e85;
+  --ink: #fffcf5;
+  --num: #9e4233;
+  --name: #f2ebdc;
+  --rule: #efe6d3;
+  --foot: #dbccb2;
+  --ann-head: #c98b6a;
+  --ann-body: #e9d6be;
+  --lead: #8c4733;
+
+  position: relative;
+  display: block;
+  width: 100vw;
+  height: 100vh;
+  min-height: 560px;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  background: #080a0d;
+  font-family: "Inter", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+body .page.active.v15-scr > .v15-plate {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  margin: 0;
+  background: center / cover no-repeat;
+  background-color: #080a0d;
+}
+
+/* 每屏的底图 */
+body .page.active.v15-l2 > .v15-plate { background-image: url("/curated/v15/plate-workbench-2880.webp"); }
+body .page.active.v15-diag > .v15-plate { background-image: url("/curated/v15/plate-workbench-2880.webp"); }
+body .page.active.v15-adopt > .v15-plate { background-image: url("/curated/v15/plate-03-2880.webp"); }
+body .page.active.v15-evidence > .v15-plate { background-image: url("/curated/v15/plate-04-2880.webp"); }
+
+body .page.active.v15-scr > .v15-kicker,
+body .page.active.v15-scr > .v15-title,
+body .page.active.v15-scr > .v15-row,
+body .page.active.v15-scr > .v15-meta,
+body .page.active.v15-scr > .v15-folio,
+body .page.active.v15-scr > .v15-track,
+body .page.active.v15-scr > .v15-sheet,
+body .page.active.v15-scr > .v15-ann,
+body .page.active.v15-scr > .v15-lead,
+body .page.active.v15-scr > .v15-cta {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  z-index: 2;
+}
+
+/* 13px Inter Regular / ls 3.2px @ (120, 250) */
+body .page.active.v15-scr > .v15-kicker {
+  left: 8.3333vw;
+  top: 24.2188vh;
+  width: 36.1111vw;
+  height: 1.9531vh;
+  font-family: "Inter", "Noto Sans SC", sans-serif;
+  font-size: 0.9028vw;
+  line-height: 1.9531vh;
+  font-weight: 400;
+  letter-spacing: 0.2462em;
+  color: var(--warm);
+  white-space: nowrap;
+}
+
+/* 96px Noto Serif SC Bold / ls 3px / lh 128% @ (112, 290) */
+body .page.active.v15-scr > .v15-title {
+  left: 7.7778vw;
+  top: 28.3203vh;
+  width: 62.5vw;
+  height: 22.4609vh;
+  font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
+  font-size: 6.6667vw;
+  line-height: 12vh;
+  font-weight: 700;
+  letter-spacing: 0.03125em;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+/* 行：序号 12px Inter Medium +2 / 内容 19px Noto Serif SC */
+body .page.active.v15-scr > .v15-row {
+  left: 8.3333vw;
+  top: 57.7148vh;
+  display: grid;
+  grid-template-columns: 3.8889vw 55.8333vw;
+  align-items: baseline;
+  width: 83.3333vw;
+  height: 6.25vh;
+  text-decoration: none;
+  color: inherit;
+}
+
+body .page.active.v15-scr > .v15-row:nth-of-type(1) { top: 57.7148vh; }
+body .page.active.v15-scr > .v15-row:nth-of-type(2) { top: 64.7461vh; }
+body .page.active.v15-scr > .v15-row:nth-of-type(3) { top: 71.7773vh; }
+
+body .page.active.v15-scr > .v15-row > .v15-row-num {
+  font-family: "Inter", "Noto Sans SC", sans-serif;
+  font-size: 0.8333vw;
+  font-weight: 500;
+  line-height: 1.9531vh;
+  letter-spacing: 0.1667em;
+  color: var(--num);
+  white-space: nowrap;
+}
+
+body .page.active.v15-scr > .v15-row > .v15-row-text {
+  font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
+  font-size: 1.3194vw;
+  line-height: 2.1484vh;
+  font-weight: 400;
+  color: #dcd5c7;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body .page.active.v15-scr > .v15-row:hover > .v15-row-text,
+body .page.active.v15-scr > .v15-row:focus-visible > .v15-row-text {
+  color: var(--name);
+}
+
+body .page.active.v15-scr > .v15-row:focus-visible {
+  outline: 2px solid var(--rule);
+  outline-offset: 4px;
+}
+
+/* 进度条：660 × 2 @ (120, 832) */
+body .page.active.v15-scr > .v15-track {
+  left: 8.3333vw;
+  top: 81.25vh;
+  width: 45.8333vw;
+  height: 0.1953vh;
+  background: rgba(235, 226, 211, 0.14);
+  overflow: hidden;
+}
+
+body .page.active.v15-scr > .v15-track > .v15-fill {
+  display: block;
+  width: 100%; /* 轨道满宽：设计稿里那截 216px 是「进度 32.7% 的时刻」，不是满格 */
+  transform-origin: left center;
+  transform: scaleX(0.327); /* 静止帧与设计稿同一时刻：216 / 660 */
+  height: 100%;
+  background: #8a3326;
+  transform-origin: left center;
+  animation: v15-grow 2.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes v15-grow {
+  from { transform: scaleX(0.06); }
+  to { transform: scaleX(1); }
+}
+
+/* 页脚 */
+body .page.active.v15-scr > .v15-meta {
+  left: 8.3333vw;
+  top: 89.4531vh;
+  width: 48.6111vw;
+  height: 1.9531vh;
+  font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
+  font-size: 0.9722vw;
+  line-height: 1.9531vh;
+  font-weight: 400;
+  letter-spacing: 0.0571em;
+  color: var(--foot);
+  opacity: 0.55;
+  white-space: nowrap;
+}
+
+body .page.active.v15-scr > .v15-folio {
+  left: 85.5556vw;
+  top: 89.1602vh;
+  width: 7.7778vw;
+  height: 1.9531vh;
+  font-family: "Inter", "Noto Sans SC", sans-serif;
+  font-size: 0.7639vw;
+  line-height: 1.9531vh;
+  font-weight: 400;
+  letter-spacing: 0.2727em;
+  color: var(--foot);
+  opacity: 0.55;
+  white-space: nowrap;
+}
+
+/* 校样纸：880 × 340 @ (96, 548)，旋转 -0.8° / -0.6° */
+body .page.active.v15-scr > .v15-sheet {
+  left: 6.6667vw;
+  top: 52.9297vh;
+  width: 61.1111vw;
+  height: 33.4961vh;
+  background: url("/curated/v15/sheet-paper.webp") center / 100% 100% no-repeat;
+  transform: rotate(-0.8deg);
+  /* 设计稿是矩形 DROP_SHADOW：y10/r26/a62 与 y18/r54/a72 两层 */
+  box-shadow: 0 0.977vh 1.806vw rgba(0, 0, 0, 0.62), 0 1.758vh 3.75vw rgba(0, 0, 0, 0.72);
+  z-index: 1;
+}
+
+body .page.active.v15-evidence > .v15-sheet { transform: rotate(-0.6deg); }
+
+body .page.active.v15-scr > .v15-sheet > .v15-line {
+  position: absolute;
+  left: 2.2222vw;
+  width: 54.1667vw;
+  font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
+  font-size: 1.1806vw;
+  line-height: 1.6602vh;
+  font-weight: 400;
+  color: #3a3024;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body .page.active.v15-scr > .v15-sheet > .v15-line.is-mark {
+  color: #8a3226;
+}
+
+/* 右栏批注：标题 12px Noto Sans SC Medium 赭 / 正文 16px Noto Serif SC 米 */
+body .page.active.v15-evidence > .v15-ann {
+  left: 70.2778vw;
+  width: 22.9167vw;
+  font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
+  font-size: 1.0417vw;
+  line-height: 2.0508vh;
+  font-weight: 400;
+  color: var(--ann-body);
+}
+
+body .page.active.v15-scr:not(.v15-evidence) > .v15-ann {
+  left: 70.2778vw;
+  width: 22.9167vw;
+  font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
+  font-size: 1.1111vw;
+  line-height: 2.0508vh;
+  font-weight: 400;
+  color: var(--ann-body);
+}
+
+body .page.active.v15-scr > .v15-ann > .v15-ann-k {
+  display: block;
+  margin-bottom: 0.586vh;
+  font-family: "Noto Sans SC", "PingFang SC", sans-serif;
+  font-size: 0.8333vw;
+  line-height: 1.7578vh;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--ann-head);
+}
+
+body .page.active.v15-scr > .v15-lead {
+  left: 66.3889vw;
+  width: 3.0556vw;
+  height: 0.1953vh;
+  background: var(--lead);
+  opacity: 0.55;
+}
+
+/* CTA：212 × 58 @ (1012, 826) */
+body .page.active.v15-scr > .v15-cta {
+  left: 70.2778vw;
+  top: 80.6641vh;
+  width: 14.7222vw;
+  height: 5.6641vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #8a2e21;
+  color: #fff7ed;
+  font-family: "Noto Sans SC", "PingFang SC", sans-serif;
+  font-size: 1.1111vw;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-decoration: none;
+  border: 0;
+  cursor: pointer;
+  transition: transform 0.18s ease, background-color 0.18s ease;
+}
+
+body .page.active.v15-scr > .v15-cta:hover { background: #9a3826; }
+body .page.active.v15-scr > .v15-cta:focus-visible { outline: 2px solid #fff7ed; outline-offset: 3px; }
+
+body .page-container:has(> .page.active.v15-scr) {
+  max-width: none;
+  padding: 0;
+}
+
+/* ============ 32:48 导出版本 / 38:1 空态 / 38:19 付费墙 / 38:31 下单回执 ============ */
+body .page.active.v15-export > .v15-plate { background-image: url("/curated/v15/plate-05-2880.webp"); }
+body .page.active.v15-empty > .v15-plate,
+body .page.active.v15-paywall > .v15-plate,
+body .page.active.v15-order > .v15-plate { background-image: url("/curated/v15/plate-workbench-2880.webp"); }
+
+/* 标题：05 的字母间距是 6px（其余 3px），付费墙标题两行 */
+body .page.active.v15-scr > .v15-title { white-space: pre-line; }
+body .page.active.v15-scr > .v15-title.is-loose { letter-spacing: 0.0625em; }
+
+/* 副标：20px @ (120, 590|596) */
+body .page.active.v15-scr > .v15-sub {
+  position: absolute;
+  left: 8.3333vw;
+  top: 57.6172vh;
+  width: 43.0556vw;
+  font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
+  font-size: 1.3889vw;
+  line-height: 1.9531vh;
+  font-weight: 400;
+  color: #ede5d6;
+  opacity: 0.62;
+  white-space: nowrap;
+}
+body .page.active.v15-paywall > .v15-sub,
+body .page.active.v15-order > .v15-sub { top: 58.2031vh; }
+
+/* 左置主按钮：212 × 58 @ (120, 648) */
+body .page.active.v15-scr > .v15-cta.is-left {
+  left: 8.3333vw;
+  top: 63.2813vh;
+  width: 14.7222vw;
+  height: 5.6641vh;
+}
+
+/* 按钮右侧说明：16px @ (352, 666) */
+body .page.active.v15-scr > .v15-hint {
+  position: absolute;
+  left: 24.4444vw;
+  top: calc(65.0391vh + 4px);
+  width: 24vw;
+  font-family: "Noto Sans SC", "Inter", sans-serif;
+  font-size: 1.1111vw;
+  line-height: 1.5625vh;
+  font-weight: 400;
+  color: #ede5d6;
+  opacity: 0.52;
+  white-space: nowrap;
+}
+
+/* 两行小字：16px @ (120, 748) 与 (120, 784) */
+body .page.active.v15-scr > .v15-items {
+  position: absolute;
+  left: 8.3333vw;
+  top: calc(73.0469vh + 4px);
+  width: 29.1667vw;
+  font-family: "Noto Sans SC", "Inter", sans-serif;
+  font-size: 1.1111vw;
+  line-height: 1.5625vh;
+  color: #ede5d6;
+  opacity: 0.6;
+}
+body .page.active.v15-scr > .v15-items > .v15-item + .v15-item { margin-top: 1.9531vh; }
+
+/* 05 的校样纸：880 × 340 @ (96, 548)，页内三行 + 朱砂竖条 + 留痕标签 + 校样框 */
+body .page.active.v15-export > .v15-sheet {
+  /* Ardot 把纸放在已旋转的 group 里，纸面被整体带偏约 2px；这里补回来 */
+  left: calc(6.6667vw - 2px);
+  top: calc(53.5156vh - 2px);
+  height: 33.2031vh;
+}
+body .page.active.v15-export > .v15-sheet > .v15-sheet-bar {
+  position: absolute;
+  left: 0.5556vw;
+  top: 11.1765%;
+  width: 0.2083vw;
+  height: 41.1765%;
+  background: #8a3326;
+  opacity: 0.62;
+}
+body .page.active.v15-export > .v15-sheet > .v15-sheet-tag {
+  position: absolute;
+  left: 54.5833vw;
+  top: 4.1176%;
+  font-family: "Noto Sans SC", sans-serif;
+  font-size: 0.6944vw;
+  line-height: 1.5625vh;
+  letter-spacing: 0.14em;
+  color: #6b5c47;
+  white-space: nowrap;
+}
+body .page.active.v15-export > .v15-sheet > .v15-sheet-proof {
+  position: absolute;
+  left: 47.9167vw;
+  top: 56.4706%;
+  width: 5.9722vw;
+  height: 4.4922vh;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "Noto Sans SC", sans-serif;
+  font-size: 0.7639vw;
+  letter-spacing: 0.08em;
+  color: #574736;
+  box-sizing: border-box;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body .page.active.v15-scr > .v15-track > .v15-fill { animation: none; transform: scaleX(0.327); }
+}
+
+/* 窄屏：等比缩放会把 12px 压成 3px，改单列 */
+@media (max-width: 900px) {
+  body .page.active.v15-scr {
+    width: 100%;
+    height: auto;
+    min-height: 100vh;
+    padding: 84px 24px 40px;
+    box-sizing: border-box;
+    overflow: visible;
+  }
+
+  body .page.active.v15-scr > .v15-plate { background-position: 62% center; }
+
+  body .page.active.v15-scr > .v15-kicker,
+  body .page.active.v15-scr > .v15-title,
+  body .page.active.v15-scr > .v15-row,
+  body .page.active.v15-scr > .v15-meta,
+  body .page.active.v15-scr > .v15-folio,
+  body .page.active.v15-scr > .v15-track,
+  body .page.active.v15-scr > .v15-sheet,
+  body .page.active.v15-scr > .v15-ann,
+  body .page.active.v15-scr > .v15-cta {
+    position: static;
+    width: auto;
+    height: auto;
+    transform: none;
+    filter: none;
+  }
+
+  body .page.active.v15-scr > .v15-kicker { font-size: 11px; line-height: 16px; margin-bottom: 16px; }
+  body .page.active.v15-scr > .v15-title { font-size: 38px; line-height: 48px; margin-bottom: 24px; }
+
+  body .page.active.v15-scr > .v15-row {
+    display: grid;
+    grid-template-columns: 44px 1fr;
+    gap: 6px;
+    padding: 14px 0;
+    border-top: 1px solid rgba(239, 230, 211, 0.16);
+  }
+  body .page.active.v15-scr > .v15-row > .v15-row-num { font-size: 12px; }
+  body .page.active.v15-scr > .v15-row > .v15-row-text { font-size: 15px; line-height: 24px; white-space: normal; }
+
+  body .page.active.v15-scr > .v15-track { margin-top: 24px; height: 2px; }
+  body .page.active.v15-scr > .v15-track > .v15-fill { width: 42%; }
+
+  body .page.active.v15-scr > .v15-sheet {
+    margin: 24px 0;
+    padding: 24px 20px;
+    height: auto;
+    background-size: 100% 100%;
+  }
+  body .page.active.v15-scr > .v15-sheet > .v15-line {
+    position: static;
+    width: auto;
+    font-size: 14px;
+    line-height: 26px;
+    white-space: normal;
+    margin-bottom: 8px;
+  }
+
+  body .page.active.v15-evidence > .v15-ann {
+  font-size: 1.0417vw;
+  line-height: 1.9531vh;
+}
+
+body .page.active.v15-scr > .v15-ann {
+    margin: 8px 0 16px;
+    padding-left: 12px;
+    border-left: 2px solid rgba(140, 71, 51, 0.55);
+    font-size: 14px;
+    line-height: 24px;
+  }
+  body .page.active.v15-scr > .v15-ann > .v15-ann-k { font-size: 11px; }
+
+  body .page.active.v15-scr > .v15-lead { display: none; }
+
+  body .page.active.v15-scr > .v15-cta {
+    display: inline-flex;
+    width: 100%;
+    height: 52px;
+    margin-top: 16px;
+    font-size: 15px;
+  }
+
+  body .page.active.v15-scr > .v15-meta { margin-top: 24px; font-size: 11px; line-height: 18px; }
+  body .page.active.v15-scr > .v15-folio { margin-top: 6px; font-size: 10px; }
+}
+
+/* 接了真实任务的两态：进度条交给 JS（关掉 CSS 动画），三行给出「已完成 / 进行中」 */
+body .page.active.v15-scr.is-live > .v15-track > .v15-fill {
+  animation: none;
+  transform-origin: 0 50%;
+  transform: scaleX(0.06);
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+body .page.active.v15-scr > .v15-row.is-done { opacity: 0.62; }
+body .page.active.v15-scr > .v15-row.is-done > .v15-row-num { color: var(--v15-foot, #dbccb3); }
+body .page.active.v15-scr > .v15-row.is-run { opacity: 1; }
+body .page.active.v15-scr > .v15-row.is-run > .v15-row-num { color: var(--v15-seal, #8a2e21); }
+
+/* 上传失败时的提示：只有出错才出现，正常运行时不渲染，不影响逐像素对齐 */
+/* 诊断屏的三行占到 79.8vh、进度轨在 81.25vh，所以提示只能落在轨下面那一条缝里 */
+body .page.active.v15-page > .v15-note,
+body .page.active.v15-scr > .v15-note {
+  position: absolute;
+  left: 8.3333vw;
+  top: 71.5vh;
+  max-width: 42vw;
+  font-family: var(--v15-serif);
+  font-size: 15px;
+  line-height: 1.6;
+  color: #e0b9a6;
+  opacity: 0;
+  transition: opacity 0.2s;
+  pointer-events: none;
+}
+body .page.active > .v15-note.is-on { opacity: 1; }
+
+/* 诊断屏：三行到 79.8vh、进度轨 81.25vh，提示放到 84.6vh 才不压任何一行 */
+body .page.active.v15-scr > .v15-note { top: 84.6vh; max-width: 46vw; }
+
+/* 失败一句用更冷的赭色，和「正常进行中」区分开；只换颜色，不改盒模型 */
+body .page.active.v15-scr > .v15-note.is-bad { color: #f2c4b2; }
+
+/* 总览条目超过三行时：三行收进一个滚动区，其余条目顺次排下去。
+   第一条的 y 仍是 57.7148vh，所以静止帧与设计稿一致。 */
+body .page.active.v15-scr.is-scroll > .v15-rows {
+  position: absolute;
+  left: 8.3333vw;
+  top: 57.7148vh;
+  width: 83.3333vw;
+  /* 行高 6.25vh + 行距 0.7813vh = 7.0313vh，装 4 行整 = 28.125vh，
+     正好落在行边界上，不会切半行被读成「压到页脚」 */
+  height: 28.125vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  z-index: 2;
+  padding-right: 0.6vw;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(239, 230, 211, 0.28) transparent;
+}
+body .page.active.v15-scr.is-scroll > .v15-rows > .v15-row {
+  position: static;
+  display: grid;
+  grid-template-columns: 3.8889vw 55.8333vw;
+  align-items: baseline;
+  width: 100%;
+  height: 6.25vh;
+  margin-bottom: 0.7813vh;
+}
+body .page.active.v15-scr.is-scroll > .v15-rows > .v15-row > .v15-row-num {
+  font-family: "Inter", "Noto Sans SC", sans-serif;
+  font-size: 0.8333vw;
+  font-weight: 500;
+  line-height: 1.9531vh;
+  letter-spacing: 0.1667em;
+  color: var(--num);
+  white-space: nowrap;
+}
+body .page.active.v15-scr.is-scroll > .v15-rows > .v15-row > .v15-row-text {
+  font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
+  font-size: 1.3194vw;
+  line-height: 2.1484vh;
+  color: #dcd5c7;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body .page.active.v15-scr.is-scroll > .v15-rows > .v15-row:hover > .v15-row-text,
+body .page.active.v15-scr.is-scroll > .v15-rows > .v15-row:focus-visible > .v15-row-text {
+  color: var(--name);
+}
+body .page.active.v15-scr.is-scroll > .v15-rows > .v15-row:focus-visible {
+  outline: 2px solid var(--rule);
+  outline-offset: 4px;
+}
+body .page.active.v15-scr.is-scroll > .v15-rows > .v15-row.is-current > .v15-row-num {
+  color: var(--v15-seal, #8a2e21);
+}
+
+/* 可滚动的提示放在右侧细轨上，不要用底部渐隐（渐隐会把第 4 行读成「被切了一半」） */
+body .page.active.v15-scr.is-scroll > .v15-rows::-webkit-scrollbar { width: 4px; }
+body .page.active.v15-scr.is-scroll > .v15-rows::-webkit-scrollbar-thumb {
+  background: rgba(239, 230, 211, 0.30);
+  border-radius: 2px;
+}
+body .page.active.v15-scr.is-scroll > .v15-rows::-webkit-scrollbar-track { background: transparent; }
+
+/* 真实批注可能三四百字：正文最多 6 行，超出截断（不撑破右栏、不压到下一条） */
+body .page.active.v15-scr > .v15-ann > .v15-ann-body {
+  display: -webkit-box;
+  -webkit-line-clamp: 6;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+body .page.active.v15-scr > .v15-ann > .v15-ann-k { display: block; margin-bottom: 0.5vh; }
+/* 真实数据时引导线是设计稿的固定位置，会指向错的地方，直接不画 */
+body .page.active.v15-scr.is-real > .v15-lead { display: none; }
+
+/* 右栏批注区：高度固定到按钮上沿，两条批注在里面顺排，长了就滚 */
+body .page.active.v15-scr.is-real > .v15-anns {
+  position: absolute;
+  left: 70.2778vw;
+  top: 55.6641vh;    /* 570：够了就整段放下，不够才滚 */
+  width: 22.9167vw;
+  height: 24.4141vh; /* 250 → 820，按钮 826 */
+  overflow-y: auto;
+  overflow-x: hidden;
+  z-index: 2;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(239, 230, 211, 0.26) transparent;
+}
+body .page.active.v15-scr.is-real > .v15-anns > .v15-ann {
+  position: static;
+  width: 100%;
+  margin-bottom: 2.2vh;
+}
+body .page.active.v15-scr.is-real > .v15-anns > .v15-ann > .v15-ann-body {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+/* 第二条是「改法」，压在 210px 的栏里只能给两行；再长就截断 */
+body .page.active.v15-scr.is-real > .v15-anns > .v15-ann:nth-of-type(2) { margin-bottom: 0; }
+body .page.active.v15-scr.is-real > .v15-anns > .v15-ann:nth-of-type(2) > .v15-ann-body {
+  -webkit-line-clamp: 2;
+}
+body .page.active.v15-scr.is-real > .v15-anns::-webkit-scrollbar { width: 4px; }
+body .page.active.v15-scr.is-real > .v15-anns::-webkit-scrollbar-thumb {
+  background: rgba(239, 230, 211, 0.30); border-radius: 2px;
+}
+
+/* 真实模式下右栏只有 210px，两条批注（3 行 + 2 行）必须收得下：
+   行高 26px、标题 24px、条间距 12px → 102 + 12 + 76 = 190 < 210 */
+body .page.active.v15-scr.is-real > .v15-anns > .v15-ann {
+  line-height: 24px; font-size: 1.0417vw; margin-bottom: 10px;
+}
+body .page.active.v15-scr.is-real > .v15-anns > .v15-ann > .v15-ann-k {
+  line-height: 22px; font-size: 0.7639vw; letter-spacing: 0.06em; margin-bottom: 2px;
+}
+/* 容器可滚：真实批注 100–300 字，两三条就会超过一屏；允许 6 行后再截，其余靠滚动 */
+body .page.active.v15-scr.is-real > .v15-anns > .v15-ann > .v15-ann-body { -webkit-line-clamp: 6; }
+body .page.active.v15-scr.is-real > .v15-anns > .v15-ann:nth-of-type(2) > .v15-ann-body { -webkit-line-clamp: 5; }
+body .page.active.v15-scr.is-real > .v15-anns::-webkit-scrollbar { width: 4px; }
+body .page.active.v15-scr.is-real > .v15-anns::-webkit-scrollbar-thumb {
+  background: rgba(233, 214, 190, 0.28); border-radius: 2px;
+}
+
+/* 可滚列表：一行放不下就折两行（行高 6.25vh 装得下两行 19px），不再靠省略号砍掉信息 */
+body .page.active.v15-scr.is-scroll > .v15-rows > .v15-row > .v15-row-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: normal;
+  line-height: 1.36;
+}
+
+/* 已看过 / 键盘选中：不改版式，只改颜色与左侧标记 */
+body .page.active.v15-scr.is-scroll > .v15-rows > .v15-row.is-seen > .v15-row-num { color: rgba(163, 150, 135, 0.38); }
+body .page.active.v15-scr.is-scroll > .v15-rows > .v15-row.is-seen > .v15-row-text {
+  color: rgba(242, 235, 220, 0.42);
+  text-decoration: line-through;
+  text-decoration-color: rgba(163, 150, 135, 0.42);
+  text-decoration-thickness: 1px;
+}
+body .page.active.v15-scr.is-scroll > .v15-rows > .v15-row.is-active { background: rgba(239, 230, 211, 0.06); }
+body .page.active.v15-scr.is-scroll > .v15-rows > .v15-row.is-active > .v15-row-num { color: #b4513c; }
+body .page.active.v15-scr.is-scroll > .v15-rows > .v15-row:focus-visible { outline: 2px solid rgba(200, 160, 120, 0.7); outline-offset: 2px; }
+
+/* ── 27.x 采纳屏：多选、跳过、diff 预览（真实数据态才出现，静态帧不受影响） ── */
+body .page.active.v15-adopt .v15-anns { position: absolute; left: 70.2778vw; top: 58.79vh; width: 22vw; max-height: 21vh; overflow: auto; }
+body .page.active.v15-adopt .v15-adopt-list { list-style: none; margin: 0; padding: 0; }
+body .page.active.v15-adopt .v15-adopt-row { position: relative; display: grid; grid-template-columns: 2.2vw 1fr auto; gap: 0 0.6vw; align-items: baseline; padding: 0.7vh 0 0.7vh 0.7vw; border-left: 2px solid transparent; cursor: pointer; transition: background-color .18s, border-color .18s; }
+body .page.active.v15-adopt .v15-adopt-row:hover { background: rgba(255, 252, 244, 0.05); }
+body .page.active.v15-adopt .v15-adopt-row:focus-visible { outline: 2px solid #efe6d3; outline-offset: 2px; }
+body .page.active.v15-adopt .v15-adopt-row.is-selected { border-left-color: #8a3226; background: rgba(138, 50, 38, 0.10); }
+body .page.active.v15-adopt .v15-adopt-row.is-skipped { opacity: 0.34; }
+body .page.active.v15-adopt .v15-adopt-row.is-skipped .v15-adopt-text { text-decoration: line-through; text-decoration-thickness: 1px; }
+body .page.active.v15-adopt .v15-adopt-no { font-family: Inter, "Helvetica Neue", sans-serif; font-size: 0.75vw; letter-spacing: 0.16em; color: #a39687; }
+body .page.active.v15-adopt .v15-adopt-row.is-selected .v15-adopt-no { color: #eb9e85; }
+body .page.active.v15-adopt .v15-adopt-body { display: flex; flex-direction: column; gap: 0.35vh; }
+body .page.active.v15-adopt .v15-adopt-head { font-size: 0.78vw; letter-spacing: 0.1em; color: #a39687; }
+body .page.active.v15-adopt .v15-adopt-text { font-family: "Noto Serif SC", STSong, SimSun, serif; font-size: 0.9vw; line-height: 1.5; color: #f2ebdc; }
+body .page.active.v15-adopt .v15-skip { opacity: 0; border: 0; background: transparent; color: #a39687; font-size: 0.75vw; letter-spacing: 0.08em; cursor: pointer; padding: 0.2vh 0 0.2vh 0.4vw; transition: opacity .18s, color .18s; }
+body .page.active.v15-adopt .v15-adopt-row:hover .v15-skip,
+body .page.active.v15-adopt .v15-adopt-row:focus-within .v15-skip { opacity: 1; }
+body .page.active.v15-adopt .v15-skip:hover { color: #eb9e85; }
+body .page.active.v15-adopt .v15-cta.is-idle { background: rgba(138, 50, 38, 0.35); }
+
+body .page.active.v15-adopt .v15-diff { position: absolute; left: 6.6667vw; top: 9vh; width: 60vw; max-height: 80vh; z-index: 6; display: flex; flex-direction: column; background: #141110; background-image: url("/curated/v15/sheet-paper.webp"); background-size: 100% 100%; background-blend-mode: multiply; border-left: 2px solid #8a3226; box-shadow: 0 2.4vh 6vw rgba(0, 0, 0, 0.66); padding: 2.6vh 2.4vw; }
+body .page.active.v15-adopt .v15-diff-head { display: flex; align-items: baseline; justify-content: space-between; padding-bottom: 1.4vh; border-bottom: 1px solid rgba(239, 230, 211, 0.28); }
+body .page.active.v15-adopt .v15-diff-kicker { font-family: Inter, "Helvetica Neue", sans-serif; font-size: 0.8vw; letter-spacing: 0.24em; color: #eb9e85; }
+body .page.active.v15-adopt .v15-diff-count { font-family: Inter, "Helvetica Neue", sans-serif; font-size: 0.8vw; letter-spacing: 0.14em; color: #a39687; }
+body .page.active.v15-adopt .v15-diff-list { list-style: none; margin: 0; padding: 0; overflow: auto; flex: 1; }
+body .page.active.v15-adopt .v15-diff-item { display: grid; grid-template-columns: 2vw 1fr; gap: 0 0.8vw; padding: 1.6vh 0; border-bottom: 1px solid rgba(239, 230, 211, 0.12); }
+body .page.active.v15-adopt .v15-diff-no { font-family: Inter, "Helvetica Neue", sans-serif; font-size: 0.75vw; letter-spacing: 0.16em; color: #a39687; padding-top: 0.3vh; }
+body .page.active.v15-adopt .v15-diff-body { font-family: "Noto Serif SC", STSong, SimSun, serif; font-size: 0.92vw; line-height: 1.72; }
+body .page.active.v15-adopt .v15-diff-del { margin: 0; color: #d98a7a; text-decoration: line-through; text-decoration-thickness: 1px; }
+body .page.active.v15-adopt .v15-diff-del::before { content: "− "; font-family: Inter, sans-serif; text-decoration: none; }
+body .page.active.v15-adopt .v15-diff-ins { margin: 0.3vh 0 0; color: #b9d2a8; }
+body .page.active.v15-adopt .v15-diff-ins::before { content: "+ "; font-family: Inter, sans-serif; }
+body .page.active.v15-adopt .v15-diff-why { margin: 0.6vh 0 0; font-family: Inter, "Noto Sans SC", sans-serif; font-size: 0.72vw; line-height: 1.6; color: #a39687; }
+body .page.active.v15-adopt .v15-diff-foot { display: flex; gap: 0.9vw; padding-top: 1.6vh; }
+body .page.active.v15-adopt .v15-diff-ok,
+body .page.active.v15-adopt .v15-diff-no-btn { font-family: "Noto Sans SC", Inter, sans-serif; font-size: 0.86vw; letter-spacing: 0.06em; padding: 1.15vh 1.6vw; border-radius: 1px; cursor: pointer; }
+body .page.active.v15-adopt .v15-diff-ok { background: #8a2e21; color: #fff7ed; border: 0; }
+body .page.active.v15-adopt .v15-diff-ok:hover { background: #9a3826; }
+body .page.active.v15-adopt .v15-diff-no-btn { background: transparent; color: #dbccb3; border: 1px solid rgba(219, 204, 179, 0.45); }
+body .page.active.v15-adopt .v15-diff-ok:focus-visible,
+body .page.active.v15-adopt .v15-diff-no-btn:focus-visible { outline: 2px solid #efe6d3; outline-offset: 3px; }
+
+/* 键盘游标：只用左侧细条标位置，不加背景（免得和 is-selected 的双色叠加打架） */
+body .page.active.v15-adopt .v15-adopt-row.is-cursor { box-shadow: inset 3px 0 0 rgba(235, 158, 133, 0.9); }
+body .page.active.v15-adopt .v15-adopt-row.is-cursor .v15-adopt-no { color: #eb9e85; }
+body .page.active.v15-adopt .v15-adopt-row:focus-visible { outline: 2px solid #efe6d3; outline-offset: 2px; }
+
+/* 整段预览：把补丁拼回段落，看改完读不读得通 */
+body .page.active.v15-adopt .v15-diff-para {
+  margin: 6px 0 0; padding: 8px 10px 9px;
+  border-left: 2px solid rgba(239, 230, 211, 0.28);
+  background: rgba(0, 0, 0, 0.22);
+  color: #cfc4ad; font-size: 13px; line-height: 1.7;
+}
+body .page.active.v15-adopt .v15-diff-para-mark {
+  color: #9fd39a; border-bottom: 1px solid rgba(159, 211, 154, 0.55);
+}

@@ -83,7 +83,8 @@ export function TopNav() {
 
   // 在 Landing Page 上隐藏工作区导航（Landing 有自己的全局导航）
   const updateVisibility = () => {
-    if (state.currentPage === 'landing') {
+    // v15 逐像素复刻页（landing / workspace）自带版式，不挂全局导航
+    if (['landing', 'workspace', 'review-overview', 'diagnosing', 'adopt', 'evidence', 'export', 'empty', 'paywall', 'order'].includes(state.currentPage)) {
       nav.style.display = 'none';
     } else {
       nav.style.display = '';

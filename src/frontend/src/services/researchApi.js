@@ -360,6 +360,18 @@ export function getFindings(taskId, params = {}) {
   );
 }
 
+// 诊断项的处置状态（跳过 / 撤销跳过）：跨设备同步，不再只存本机 localStorage。
+export function getFindingStates(taskId) {
+  return api.get(`${RESEARCH}/tasks/${encodeURIComponent(taskId)}/finding-states`);
+}
+
+export function setFindingState(taskId, findingId, state) {
+  return api.put(
+    `${RESEARCH}/tasks/${encodeURIComponent(taskId)}/findings/${encodeURIComponent(findingId)}/state`,
+    { state }
+  );
+}
+
 // 后端没有「逐条创建提案」路由（只有 revision-proposals/{id}/apply 与
 // kind=revision 任务），因此保留签名但显式失败，避免页面误以为能创建。
 export function createProposal() {
@@ -374,11 +386,17 @@ export function getRevisionProposal(proposalId) {
 }
 
 export function applyProposal(proposalId, payload = {}) {
+  // 应用提案是不可重放写操作：后端要求带 Idempotency-Key（缺了会 422）
   return api.post(
     `${RESEARCH}/revision-proposals/${encodeURIComponent(proposalId)}/apply`,
     {
       expected_version_id: payload.expected_version_id,
       hunk_ids: Array.isArray(payload.hunk_ids) ? payload.hunk_ids : [],
+    },
+    {
+      headers: {
+        'Idempotency-Key': assertIdempotencyKey(payload.idempotencyKey || newIdempotencyKey()),
+      },
     }
   );
 }

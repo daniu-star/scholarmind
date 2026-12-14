@@ -1,0 +1,147 @@
+/**
+ * V15 · 动效层样式
+ *
+ * 只对 transform / opacity 做动画；进入时长 420–560ms，退出更快；
+ * prefers-reduced-motion 时全部退化为「直接出现」，且不改变任何最终坐标。
+ */
+
+/* ---------- 底图视差：scale 1.03 防止位移出白边 ---------- */
+body .page.active.v15-page > .v15-plate,
+body .page.active.v15-wb > .v15-wb-plate,
+body .page.active.v15-scr > .v15-plate {
+  transform: translate3d(var(--px, 0px), var(--py, 0px), 0);
+  will-change: transform;
+  backface-visibility: hidden;
+}
+
+/* ---------- 标题视差 ---------- */
+body .page.active.v15-page > .v15-title,
+body .page.active.v15-wb > .v15-wb-title,
+body .page.active.v15-scr > .v15-title {
+  transform: translate3d(var(--px, 0px), var(--py, 0px), 0);
+  will-change: transform;
+}
+
+/* ---------- 标题逐字入场 ---------- */
+.v15-chars {
+  display: inline;
+}
+
+.v15-char {
+  display: inline-block;
+  opacity: 0;
+  transform: translate3d(0, 0.11em, 0);
+  transition:
+    opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.56s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.v15-chars.is-in .v15-char {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---------- 眉标 / 副标 / 按钮 / 页脚：依次上浮 ---------- */
+.v15-fade {
+  opacity: 0;
+  transform: translate3d(0, 10px, 0);
+  transition:
+    opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.v15-fade.is-in {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---------- 磁吸主按钮 ---------- */
+/* 关键：磁吸每帧改写 --mx/--my，若 CTA 上还挂着 transform 过渡，过渡会被每帧重启而永远停在起点，
+   表现为「变量写进去了但 transform 一直是恒等矩阵」。所以 CTA 只允许过渡背景色。 */
+body .page.active.v15-page > .v15-cta,
+body .page.active.v15-wb > .v15-cta,
+body .page.active.v15-scr > .v15-cta {
+  transform: translate3d(var(--mx, 0px), var(--my, 0px), 0);
+  transition: background-color 0.18s ease;
+  will-change: transform;
+}
+
+
+/* 悬停：在磁吸位移上再抬 1px；用同特异性+更高阶选择器压过旧规则 */
+body .page.active.v15-page > .v15-cta:hover,
+body .page.active.v15-scr > .v15-cta:hover {
+  transform: translate3d(var(--mx, 0px), calc(var(--my, 0px) - 1px), 0);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+body .page.active.v15-scr > .v15-cta:hover {
+  background-color: #9a3826;
+}
+
+/* ---------- 纸页入场：从 0.985 放大到 1，轻微上浮 ---------- */
+body .page.active.v15-page > .v15-sheet,
+body .page.active.v15-scr > .v15-sheet {
+  animation: v15-sheet-in 0.62s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes v15-sheet-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.985) rotate(var(--sheet-rot, -0.8deg));
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(var(--sheet-rot, -0.8deg));
+  }
+}
+
+body .page.active.v15-evidence > .v15-sheet {
+  --sheet-rot: -0.6deg;
+}
+
+body .page.active.v15-export > .v15-sheet {
+  --sheet-rot: -0.7deg;
+}
+
+/* ---------- 降级 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .v15-char,
+  .v15-fade,
+  body .page.active.v15-page > .v15-sheet,
+  body .page.active.v15-scr > .v15-sheet {
+    animation: none;
+    transition: none;
+    opacity: 1;
+    transform: none;
+  }
+
+  body .page.active.v15-page > .v15-plate,
+  body .page.active.v15-wb > .v15-wb-plate,
+  body .page.active.v15-scr > .v15-plate,
+  body .page.active.v15-page > .v15-title,
+  body .page.active.v15-wb > .v15-wb-title,
+  body .page.active.v15-scr > .v15-title,
+  body .page.active.v15-page > .v15-cta,
+  body .page.active.v15-scr > .v15-cta {
+    transform: none;
+  }
+}
+
+/* 窄屏：关掉视差与磁吸（触屏没有 hover，位移只会干扰点击） */
+@media (max-width: 900px), (hover: none) {
+  body .page.active.v15-page > .v15-plate,
+  body .page.active.v15-wb > .v15-wb-plate,
+  body .page.active.v15-scr > .v15-plate,
+  body .page.active.v15-page > .v15-title,
+  body .page.active.v15-wb > .v15-wb-title,
+  body .page.active.v15-scr > .v15-title,
+  body .page.active.v15-page > .v15-cta,
+  body .page.active.v15-scr > .v15-cta {
+    transform: none;
+  }
+}
+
+/* 视差把底图放大 1.03 倍，会把 1440 撑到 1483 —— 只在本页裁掉横向溢出 */
+body .page.active.v15-page,
+body .page.active.v15-wb,
+body .page.active.v15-scr { overflow-x: clip; }

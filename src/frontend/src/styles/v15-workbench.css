@@ -1,0 +1,284 @@
+/* ==========================================================================
+   V15 工作台 · 稿件列表
+   逐像素复刻 Ardot frame 39:94（1440 × 1024）。
+   坐标换算同首屏：x/1440 → vw，y/1024 → vh，字号/14.4 → vw。
+   选择器统一 body .page.active.v15-wb > …（0-3-1）压过 shell 的
+   `body .page.active > *` 与 `body .page.active p`（0-2-1），不用 !important。
+   ========================================================================== */
+
+body .page.active.v15-wb {
+  --warm: #eb9e84; /* 眉标：设计稿属性值 */
+  --ink: #fffcf4; /* 标题 */
+  --head: #a9a392; /* 表头 */
+  --num: #9e4233; /* 序号（朱砂） */
+  --name: #f2ebdc; /* 稿名 */
+  --when: #a39687; /* 时间 */
+  --rule: #efe6d3; /* 表头下那条 2px 米色实线 */
+  --foot: #dbccb3; /* 页脚 */
+
+  position: relative;
+  display: block;
+  width: 100vw;
+  height: 100vh;
+  min-height: 560px;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  background: #06080a;
+  font-family: "Inter", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+body .page.active.v15-wb > .v15-wb-plate {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  margin: 0;
+  background: url("/curated/v15/plate-workbench-2880.webp") center / cover no-repeat;
+  background-color: #06080a;
+}
+
+body .page.active.v15-wb > .v15-wb-kicker,
+body .page.active.v15-wb > .v15-wb-title,
+body .page.active.v15-wb > .v15-wb-head,
+body .page.active.v15-wb > .v15-wb-rule,
+body .page.active.v15-wb > .v15-wb-row,
+body .page.active.v15-wb > .v15-wb-meta,
+body .page.active.v15-wb > .v15-wb-folio {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  z-index: 2;
+}
+
+/* 39:96 —— 13px Inter Regular / ls 3.2px / @ (120, 250) */
+body .page.active.v15-wb > .v15-wb-kicker {
+  left: 8.3333vw;
+  top: 24.2188vh;
+  width: 36.1111vw;
+  height: 1.9531vh;
+  font-family: "Inter", "Noto Sans SC", sans-serif;
+  font-size: 0.9028vw;
+  line-height: 1.9531vh;
+  font-weight: 400;
+  letter-spacing: 0.2462em;
+  color: var(--warm);
+  white-space: nowrap;
+}
+
+/* 39:97 —— 96px Noto Serif SC Bold / ls 3px / lh 128% / @ (112, 290) */
+body .page.active.v15-wb > .v15-wb-title {
+  left: 7.7778vw;
+  top: 28.3203vh;
+  width: 62.5vw;
+  height: 22.4609vh;
+  font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
+  font-size: 6.6667vw;
+  /* 设计稿 lh 128% = 122.88px；行高把五字字形顶端摆到 y 311 */
+  line-height: 12vh;
+  font-weight: 700;
+  letter-spacing: 0.03125em;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+/* 39:106–39:108 —— 11px Inter Regular / ls 2.2px / @ y 552 */
+body .page.active.v15-wb > .v15-wb-head {
+  top: 53.6133vh;
+  height: 1.9531vh;
+  font-family: "Inter", "Noto Sans SC", sans-serif;
+  font-size: 0.7639vw;
+  line-height: 1.9531vh;
+  font-weight: 400;
+  letter-spacing: 0.2em;
+  color: var(--head);
+  white-space: nowrap;
+}
+
+body .page.active.v15-wb > .v15-wb-head-1 { left: 8.3333vw; width: 8.3333vw; }
+body .page.active.v15-wb > .v15-wb-head-2 { left: 12.2222vw; width: 40vw; }
+body .page.active.v15-wb > .v15-wb-head-3 { left: 68.0556vw; width: 15.2778vw; }
+
+/* 39:115 —— 1200 × 2 米色实线 @ (120, 576) */
+body .page.active.v15-wb > .v15-wb-rule {
+  left: 8.3333vw;
+  top: 56.25vh;
+  width: 83.3333vw;
+  height: 0.1953vh;
+  background: var(--rule);
+}
+
+/* 行 ×4 —— 行距 72px；序号 @120 / 稿名 @176 / 时间 @980 */
+body .page.active.v15-wb > .v15-wb-row {
+  left: 8.3333vw;
+  top: 57.2266vh;
+  display: grid;
+  grid-template-columns: 3.8889vw 55.8333vw 23.6111vw;
+  align-items: baseline;
+  width: 83.3333vw;
+  height: 6.25vh;
+  text-decoration: none;
+  color: inherit;
+}
+
+body .page.active.v15-wb > .v15-wb-row:nth-of-type(1) { top: 57.2266vh; }
+body .page.active.v15-wb > .v15-wb-row:nth-of-type(2) { top: 64.2578vh; }
+body .page.active.v15-wb > .v15-wb-row:nth-of-type(3) { top: 71.2891vh; }
+body .page.active.v15-wb > .v15-wb-row:nth-of-type(4) { top: 78.3203vh; }
+
+body .page.active.v15-wb > .v15-wb-row > .v15-wb-num {
+  font-family: "Inter", "Noto Sans SC", sans-serif;
+  font-size: 0.8333vw;
+  font-weight: 500;
+  letter-spacing: 0.1667em;
+  color: var(--num);
+  white-space: nowrap;
+}
+
+body .page.active.v15-wb > .v15-wb-row > .v15-wb-name {
+  font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
+  font-size: 1.3194vw;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--name);
+  opacity: 0.9;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body .page.active.v15-wb > .v15-wb-row > .v15-wb-when {
+  font-family: "Inter", "Noto Sans SC", sans-serif;
+  font-size: 0.9722vw;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--when);
+  white-space: nowrap;
+  /* 设计稿里 14px 的时间比 19px 稿名的字形顶端高 4px；
+     baseline 对齐后实测偏低 7px，这里拉回来 */
+  transform: translateY(-7px);
+}
+
+/* 第 4 行是已导出态：序号转灰、稿名不再压暗 */
+body .page.active.v15-wb > .v15-wb-row[data-state="exported"] > .v15-wb-num { color: var(--when); }
+body .page.active.v15-wb > .v15-wb-row[data-state="exported"] > .v15-wb-name {
+  color: #eae0d0;
+  opacity: 1;
+}
+
+body .page.active.v15-wb > .v15-wb-row:hover > .v15-wb-name,
+body .page.active.v15-wb > .v15-wb-row:focus-visible > .v15-wb-name {
+  opacity: 1;
+}
+
+body .page.active.v15-wb > .v15-wb-row:focus-visible {
+  outline: 2px solid var(--rule);
+  outline-offset: 4px;
+}
+
+/* 39:104 / 39:105 —— 页脚 */
+body .page.active.v15-wb > .v15-wb-meta {
+  left: 8.3333vw;
+  top: 89.4531vh;
+  width: 48.6111vw;
+  height: 1.9531vh;
+  font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
+  font-size: 0.9722vw;
+  line-height: 1.9531vh;
+  font-weight: 400;
+  letter-spacing: 0.0571em;
+  color: var(--foot);
+  opacity: 0.55;
+  white-space: nowrap;
+}
+
+body .page.active.v15-wb > .v15-wb-folio {
+  left: 85.5556vw;
+  top: 89.1602vh;
+  width: 7.7778vw;
+  height: 1.9531vh;
+  font-family: "Inter", "Noto Sans SC", sans-serif;
+  font-size: 0.7639vw;
+  line-height: 1.9531vh;
+  font-weight: 400;
+  letter-spacing: 0.2727em;
+  color: var(--foot);
+  opacity: 0.55;
+  white-space: nowrap;
+}
+
+/* 版心放开（shell 的 .page-container 只有 1280） */
+body .page-container:has(> .page.active.v15-wb) {
+  max-width: none;
+  padding: 0;
+}
+
+/* 窄屏：等比缩小后 11px 会变成 3px，改成一列 */
+@media (max-width: 900px) {
+  body .page.active.v15-wb {
+    width: 100%;
+    height: auto;
+    min-height: 100vh;
+    padding: 84px 24px 40px;
+    box-sizing: border-box;
+    overflow: visible;
+  }
+
+  body .page.active.v15-wb > .v15-wb-plate {
+    background-position: 62% center;
+  }
+
+  body .page.active.v15-wb > .v15-wb-kicker,
+  body .page.active.v15-wb > .v15-wb-title,
+  body .page.active.v15-wb > .v15-wb-head,
+  body .page.active.v15-wb > .v15-wb-row,
+  body .page.active.v15-wb > .v15-wb-meta,
+  body .page.active.v15-wb > .v15-wb-folio {
+    position: static;
+    width: auto;
+    height: auto;
+  }
+
+  body .page.active.v15-wb > .v15-wb-kicker {
+    font-size: 11px;
+    line-height: 16px;
+    margin-bottom: 16px;
+  }
+
+  body .page.active.v15-wb > .v15-wb-title {
+    font-size: 40px;
+    line-height: 50px;
+    margin-bottom: 28px;
+  }
+
+  body .page.active.v15-wb > .v15-wb-head,
+  body .page.active.v15-wb > .v15-wb-rule {
+    display: none;
+  }
+
+  body .page.active.v15-wb > .v15-wb-row {
+    display: grid;
+    grid-template-columns: 40px 1fr auto;
+    gap: 8px;
+    padding: 14px 0;
+    border-top: 1px solid rgba(239, 230, 211, 0.18);
+  }
+
+  body .page.active.v15-wb > .v15-wb-row > .v15-wb-num { font-size: 12px; }
+  body .page.active.v15-wb > .v15-wb-row > .v15-wb-name {
+    font-size: 15px;
+    white-space: normal;
+  }
+  body .page.active.v15-wb > .v15-wb-row > .v15-wb-when { font-size: 12px; }
+
+  body .page.active.v15-wb > .v15-wb-meta {
+    margin-top: 24px;
+    font-size: 11px;
+    line-height: 18px;
+  }
+
+  body .page.active.v15-wb > .v15-wb-folio {
+    margin-top: 6px;
+    font-size: 10px;
+  }
+}

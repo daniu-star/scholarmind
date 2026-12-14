@@ -1,0 +1,284 @@
+/* 滚动叙事：首屏之下的三段。只做 transform / opacity，全部由 --p 驱动。 */
+
+/* 首屏之外的部分要能滚：页面高度放开，底图仍只铺满第一屏 */
+/* 用 flex 列布局承载「首屏 + 滚动叙事」：flex 容器里子元素外边距不会塌陷，
+   上一版用 block + margin-top:100vh，页面的首个流内子元素把外边距塌到 .page-container 上，
+   整个页面被推下去一屏（实测标题 y 从 340 变成 1364）。 */
+body .page.active.v15-page {
+  display: flex;
+  flex-direction: column;
+  height: auto;
+  min-height: 100vh;
+  overflow: visible;
+}
+
+body .page.active.v15-page > .v15-plate {
+  inset: 0 0 auto 0;
+  height: 100vh;
+}
+
+.v15-acts {
+  position: relative;
+  margin-top: 100vh;
+  background: #0b0c0c;
+}
+
+.v15-act {
+  --p: 0;
+  position: relative;
+  height: 150vh;
+}
+
+.v15-act-stage {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: grid;
+  grid-template-columns: 30.5556vw 1fr; /* 440 / 1440 */
+  align-items: center;
+  gap: 4.1667vw;
+  padding: 0 8.3333vw;
+  box-sizing: border-box;
+}
+
+/* ---------- 左栏文字 ---------- */
+.v15-act-left {
+  align-self: center;
+  max-width: 30vw;
+}
+
+.v15-act-kicker {
+  font: 500 12px/20px var(--sans);
+  letter-spacing: 0.22em;
+  color: #8c7f6b;
+  margin-bottom: 18px;
+}
+
+.v15-act-title {
+  font: 700 56px/1.18 var(--serif);
+  letter-spacing: 0.02em;
+  color: #f4ecdc;
+  margin-bottom: 16px;
+}
+
+.v15-act-note {
+  font: 400 15px/26px var(--serif);
+  letter-spacing: 0.01em;
+  color: #9d9283;
+}
+
+/* ---------- 右栏纸页 ---------- */
+.v15-act-right {
+  justify-self: start;
+  width: 100%;
+  max-width: 46vw;
+}
+
+.v15-act-paper {
+  position: relative;
+  aspect-ratio: 880 / 340;
+  padding: 4.2% 4.6% 4.2% 4.2%;
+  box-sizing: border-box;
+  background: url("/curated/v15/sheet-paper.webp") 100% 100% / 100% 100% no-repeat,
+    #e9dfc9;
+  box-shadow: 0 10px 18px rgba(0, 0, 0, 0.55), 0 26px 64px rgba(0, 0, 0, 0.62);
+  transform: translate3d(0, calc(var(--p) * -22px), 0) rotate(-0.7deg);
+  will-change: transform;
+}
+
+.v15-act-grain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.5;
+  mix-blend-mode: multiply;
+  background-image: radial-gradient(rgba(90, 76, 54, 0.16) 0.6px, transparent 0.7px);
+  background-size: 3px 3px;
+}
+
+.v15-act-lines {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 1.4%;
+}
+
+.v15-act-line {
+  display: grid;
+  grid-template-columns: 2.6em 1fr;
+  align-items: baseline;
+  font: 400 15px/1.9 var(--serif);
+  color: #33291d;
+}
+
+.v15-act-no {
+  font: 500 11px/1 var(--sans);
+  color: #a2926f;
+  letter-spacing: 0.06em;
+}
+
+.v15-act-line.is-hit .v15-act-tx {
+  background-image: linear-gradient(transparent 58%, rgba(138, 50, 38, 0.16) 58%);
+}
+
+/* ---------- 第二段：批注逐条落下 ---------- */
+.v15-act.is-2 .v15-act-ann {
+  opacity: calc((var(--p) - 0.28) * 5);
+  transform: translate3d(0, calc((0.45 - var(--p)) * 26px), 0);
+}
+
+.v15-act.is-2 .v15-act-ann:nth-child(2) {
+  opacity: calc((var(--p) - 0.46) * 5);
+}
+
+.v15-act.is-2 .v15-act-line.is-hit .v15-act-tx {
+  background-image: linear-gradient(transparent 58%, rgba(138, 50, 38, 0.3) 58%);
+}
+
+.v15-act-anns {
+  position: absolute;
+  /* 舞台是 1440 宽：原来写 left:103% 等于摆到舞台外面（右缘 1713），
+     改成贴右栏，右缘落在 1320，正好压住视觉重量。 */
+  left: auto;
+  right: 8.3333vw;
+  top: 6%;
+  width: 26vw;
+  display: flex;
+  flex-direction: column;
+  gap: 9%;
+}
+
+.v15-act-ann {
+  position: relative;
+  padding-left: 14px;
+  border-left: 2px solid rgba(138, 50, 38, 0.55);
+}
+
+.v15-act-ann-head {
+  font: 500 11px/18px var(--sans);
+  letter-spacing: 0.12em;
+  color: #8a3226;
+  margin-bottom: 4px;
+}
+
+.v15-act-ann-body {
+  font: 400 13px/22px var(--serif);
+  color: #3b3125;
+}
+
+/* ---------- 第三段：修订与校样 ---------- */
+.v15-act.is-3 .v15-act-marks {
+  opacity: calc((var(--p) - 0.3) * 3.2);
+}
+
+.v15-act-marks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  font: 400 15px/1.9 var(--serif);
+}
+
+.v15-act-del,
+.v15-act-ins {
+  position: static;
+  font: inherit;
+}
+
+.v15-act-del {
+  color: rgba(160, 60, 44, 0.9);
+  text-decoration: line-through;
+  text-decoration-color: rgba(150, 45, 32, 0.92);
+  text-decoration-thickness: 1.5px;
+  margin-left: 0.1em;
+}
+
+.v15-act-ins {
+  color: #8a3226;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+  margin-left: 0.12em;
+}
+
+.v15-act-proof {
+  position: absolute;
+  right: 3.2%;
+  bottom: 4.4%;
+  padding: 6px 10px;
+  border: 1px solid rgba(90, 74, 52, 0.5);
+  font: 500 10px/1.4 var(--sans);
+  letter-spacing: 0.14em;
+  color: rgba(80, 66, 46, 0.72);
+}
+
+.v15-act-seal {
+  position: absolute;
+  right: 3.2%;
+  top: 5%;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 2px solid #8a3226;
+  color: #8a3226;
+  font: 700 15px/1 var(--serif);
+  border-radius: 3px;
+  transform: rotate(-7deg) scale(calc(0.86 + var(--p) * 0.14));
+}
+
+/* ---------- 窄屏 ---------- */
+@media (max-width: 900px), (hover: none) {
+  .v15-act {
+    height: auto;
+  }
+
+  .v15-act-stage {
+    position: static;
+    height: auto;
+    display: block;
+    padding: 64px 24px 72px;
+  }
+
+  .v15-act-left {
+    max-width: none;
+    margin-bottom: 32px;
+  }
+
+  .v15-act-title {
+    font-size: 34px;
+  }
+
+  .v15-act-right {
+    max-width: none;
+  }
+
+  .v15-act-paper {
+    transform: none;
+  }
+
+  .v15-act-anns {
+    position: static;
+    width: auto;
+    margin-top: 18px;
+    gap: 18px;
+  }
+
+  .v15-act-ann {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v15-act-paper,
+  .v15-act-ann,
+  .v15-act-marks,
+  .v15-act-seal {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+/* 视差漂移会让底图短暂越界 1–3px：只在横向裁掉，纵向仍可滚（三段叙事要滚） */
+body .page.active.v15-page { overflow-x: clip; }
+body .page.active.v15-wb { overflow-x: clip; }

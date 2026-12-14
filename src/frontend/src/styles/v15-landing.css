@@ -1,0 +1,290 @@
+/* ==========================================================================
+   V15 首屏 · 灯下校样
+   逐像素复刻 Ardot frame 32:2（1440 × 1024）。
+
+   坐标/字号一律用 vw·vh 表达「1440 × 1024 下的比例」：
+   1vw = 14.4px、1vh = 10.24px，所以 120px → 8.3333vw、
+   286px → 27.9297vh、126px → 8.75vw，与设计稿完全重合，
+   同时天然随视口等比缩放（不需要 JS 算 scale）。
+
+   ⚠ 为什么要写 `body .page.active.v15-page …` 这么长的选择器：
+   shell-v4.css 里有 `body .page.active > * { position: relative; z-index: 1 }`
+   （0-2-1）和 `body .page.active p { color: … }`（0-2-1），
+   它们会把绝对定位压回文档流、把颜色换成纸本 token。
+   这里统一用 0-3-1 写回，不用 !important。实测：
+   不写的话 .v15-cta 的 y 会从 648 变成 894（被当成流内元素堆叠）。
+   ========================================================================== */
+
+body .page.active.v15-page {
+  --seal: #8f3627; /* 朱砂方点，导出图实测 */
+  --cta: #8c3326; /* 主按钮底 */
+  --fg: #fffcf4; /* 标题 17.89:1 */
+  --fg2: #cec6bb; /* 副标 11.41:1 */
+  --fg3: #a49a8d; /* 眉标 6.31:1 */
+  --fg4: #857f6c; /* 说明：设计稿是 4.47:1，过不了 4.5，提 3 个灰阶 */
+  --fg5: #7c7a76; /* 页码：设计稿 4.29:1，提 3 个灰阶 */
+  --serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
+  --sans: "Inter", "Noto Sans SC", "Source Han Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+
+  position: relative;
+  display: block;
+  width: 100vw;
+  height: 100vh;
+  min-height: 560px;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  background: #0c0d0d;
+  color: var(--fg2);
+  font-family: var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 全幅底图：直接用 2880 宽的成品，不再叠加任何 filter / 渐变。
+   上一版把烘焙好的图缩到 1600 再 saturate(.55) brightness(.82)，
+   等于在成品上二次烘焙 —— 整体压暗 1.6 倍、色相偏冷。 */
+body .page.active.v15-page > .v15-plate {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  margin: 0;
+  background: url("/curated/v15/plate-desk-2880.webp") center / cover no-repeat;
+  background-color: #0c0d0d;
+}
+
+/* 七个元素统一：绝对定位、零外边距 */
+body .page.active.v15-page > .v15-kicker,
+body .page.active.v15-page > .v15-title,
+body .page.active.v15-page > .v15-sub,
+body .page.active.v15-page > .v15-meta,
+body .page.active.v15-page > .v15-folio,
+body .page.active.v15-page > .v15-cta,
+body .page.active.v15-page > .v15-seal {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  z-index: 2;
+}
+
+/* 32:4 —— 13px Inter Regular @ (120, 286) 420 × 20 */
+body .page.active.v15-page > .v15-kicker {
+  left: 8.3333vw;
+  top: 27.7344vh;
+  width: 29.1667vw;
+  height: 1.9531vh;
+  font-family: var(--sans);
+  font-size: 0.9028vw;
+  line-height: 1.9531vh;
+  font-weight: 400;
+  letter-spacing: 0.255em;
+  color: var(--fg3);
+  white-space: nowrap;
+}
+
+/* 32:5 —— 14 × 14 朱砂方点 @ (96, 322)，无内容 */
+body .page.active.v15-page > .v15-seal {
+  left: 6.6667vw;
+  top: 31.4453vh;
+  width: 0.9722vw;
+  height: 1.3672vh;
+  background: var(--seal);
+}
+
+/* 32:6 —— 126px Noto Serif SC Bold @ (112, 340) 820 × 190，单行 */
+body .page.active.v15-page > .v15-title {
+  left: 7.7778vw;
+  top: 33.2031vh;
+  width: 56.9444vw;
+  height: 18.5547vh;
+  font-family: var(--serif);
+  font-size: 8.75vw;
+  /* 设计稿 126px 字形墨迹实测 y 378–496、x 116–769（宽 654）。
+     行高 194px = 18.9453vh 把字形顶端摆到 378；
+     字距 0.05em 让六字宽从 622 补到 654（设计稿有 32px 的字距）。 */
+  line-height: 17.7734vh;
+  font-weight: 700;
+  letter-spacing: 0.061em;
+  color: var(--fg);
+  white-space: nowrap;
+}
+
+/* 32:7 —— 23px Noto Serif SC Regular @ (120, 572) 560 × 36 */
+body .page.active.v15-page > .v15-sub {
+  left: 8.3333vw;
+  top: 55.7617vh;
+  width: 38.8889vw;
+  height: 3.5156vh;
+  font-family: var(--serif);
+  font-size: 1.5972vw;
+  line-height: 3.5156vh;
+  font-weight: 400;
+  letter-spacing: 0.037em;
+  color: var(--fg2);
+  white-space: nowrap;
+}
+
+/* 32:8 —— 212 × 58 @ (120, 648)；32:11 —— 16px Noto Sans SC Medium */
+body .page.active.v15-page > .v15-cta {
+  left: 8.3333vw;
+  top: 63.2813vh;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding-left: 1.8056vw;
+  box-sizing: border-box;
+  width: 14.7222vw;
+  height: 5.6641vh;
+  background: var(--cta);
+  color: #fcf7ee;
+  text-decoration: none;
+  transition: background-color 0.18s ease, transform 0.18s ease;
+}
+
+body .page.active.v15-page > .v15-cta > .v15-cta-text {
+  font-family: var(--sans);
+  font-size: 1.1111vw;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  color: #fcf7ee;
+}
+
+body .page.active.v15-page > .v15-cta:hover {
+  background: #9c3a2b;
+  
+}
+
+body .page.active.v15-page > .v15-cta:focus-visible {
+  outline: 2px solid #fcf7ee;
+  outline-offset: 3px;
+}
+
+/* 32:9 —— 13px Inter @ (120, 916) 620 × 20 */
+body .page.active.v15-page > .v15-meta {
+  left: 8.3333vw;
+  top: 89.2578vh;
+  width: 43.0556vw;
+  height: 1.9531vh;
+  font-family: var(--sans);
+  font-size: 0.9028vw;
+  line-height: 1.9531vh;
+  font-weight: 400;
+  letter-spacing: 0.125em;
+  color: var(--fg4);
+  white-space: nowrap;
+}
+
+/* 32:10 —— 11px Inter @ (1228, 916) 116 × 20 */
+body .page.active.v15-page > .v15-folio {
+  left: 85.2778vw;
+  top: 89.2578vh;
+  width: 8.0556vw;
+  height: 1.9531vh;
+  font-family: var(--sans);
+  font-size: 0.7639vw;
+  line-height: 1.9531vh;
+  font-weight: 400;
+  letter-spacing: 0.24em;
+  color: var(--fg5);
+  text-align: left;
+  white-space: nowrap;
+}
+
+/* 版心：shell 的 .page-container 只有 1280 宽，首屏必须全幅 */
+body .page-container:has(> .page.active.v15-page) {
+  max-width: none;
+  padding: 0;
+}
+
+body .page.active.v15-page {
+  padding: 0;
+  min-height: 100vh;
+  background: #0c0d0d;
+  overflow: hidden;
+}
+
+/* ==========================================================================
+   窄屏（≤ 900）：等比缩小后文字不可读，改成一列流式排布
+   —— 与 Ardot 移动页 39:2（390 × 844）同构
+   ========================================================================== */
+@media (max-width: 900px) {
+  body .page.active.v15-page {
+    width: 100%;
+    height: auto;
+    min-height: 100vh;
+    padding: 96px 28px 40px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  body .page.active.v15-page > .v15-plate {
+    background-position: 58% center;
+  }
+
+  body .page.active.v15-page > .v15-kicker,
+  body .page.active.v15-page > .v15-title,
+  body .page.active.v15-page > .v15-sub,
+  body .page.active.v15-page > .v15-meta,
+  body .page.active.v15-page > .v15-folio,
+  body .page.active.v15-page > .v15-cta {
+    position: static;
+    width: auto;
+    height: auto;
+  }
+
+  body .page.active.v15-page > .v15-kicker {
+    font-size: 11px;
+    line-height: 16px;
+    letter-spacing: 0.14em;
+    margin-bottom: 18px;
+  }
+
+  body .page.active.v15-page > .v15-seal {
+    display: none;
+  }
+
+  body .page.active.v15-page > .v15-title {
+    font-size: 40px;
+    line-height: 50px;
+    margin-bottom: 20px;
+    white-space: normal;
+  }
+
+  body .page.active.v15-page > .v15-sub {
+    font-size: 15px;
+    line-height: 26px;
+    margin-bottom: 34px;
+  }
+
+  body .page.active.v15-page > .v15-cta {
+    display: flex;
+    width: 100%;
+    max-width: 340px;
+    height: 54px;
+    margin-bottom: 14px;
+  }
+
+  body .page.active.v15-page > .v15-cta > .v15-cta-text {
+    font-size: 15px;
+  }
+
+  body .page.active.v15-page > .v15-meta {
+    font-size: 11px;
+    line-height: 18px;
+    color: #8f887a;
+    margin-bottom: 8px;
+  }
+
+  body .page.active.v15-page > .v15-folio {
+    font-size: 10px;
+    text-align: left;
+    color: #6b6760;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body .page.active.v15-page > .v15-cta {
+    transition: none;
+  }
+}

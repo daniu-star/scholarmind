@@ -19,6 +19,13 @@
   <!-- v4 外壳层：补上「桌面 / 纸页 / 卡片」三层容器与 135° 单光源。
        必须排在最后 —— 它要压住前面所有样式里的平铺底色与卡片框。 -->
   <link rel="stylesheet" href="/src/styles/shell-v4.css">
+  <!-- V15 首屏层：作用域全部挂在 .v15 下，必须排在 shell-v4 之后，
+       否则 shell 的去卡片清零规则会把它压回平色。 -->
+  <link rel="stylesheet" href="/src/styles/v15-landing.css">
+  <link rel="stylesheet" href="/src/styles/v15-workbench.css">
+  <link rel="stylesheet" href="/src/styles/v15-screens.css">
+  <link rel="stylesheet" href="/src/styles/v15-motion.css">
+    <link rel="stylesheet" href="/src/styles/v15-acts.css">
 </head>
 <body>
   <div id="app"></div>
