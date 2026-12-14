@@ -1,0 +1,191 @@
+/* 采纳屏：段落索引尺。一条细线量段落位置，颜色只表示严重度，点一下跳过去。 */
+
+body .page.active.v15-adopt > .v15-idx {
+  position: absolute;
+  left: 70.2778vw;
+  top: 43.5547vh;
+  width: 24vw;
+  padding-bottom: 2.2461vh;
+  border-bottom: 1px solid rgba(239, 230, 211, 0.14);
+  z-index: 4;
+  font-family: Inter, "Noto Sans SC v15", "Noto Sans SC", sans-serif;
+}
+
+body .page.active.v15-adopt .v15-idx-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1vw;
+}
+
+body .page.active.v15-adopt .v15-idx-label {
+  font-size: 0.7639vw;
+  letter-spacing: 0.181vw;
+  text-transform: uppercase;
+  color: #a9a392;
+  white-space: nowrap;
+}
+
+body .page.active.v15-adopt .v15-idx-count {
+  font-size: 0.7639vw;
+  letter-spacing: 0.0694vw;
+  color: #8a8577;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+body .page.active.v15-adopt .v15-idx-rail {
+  position: relative;
+  z-index: 2;
+  height: 2.0508vh;
+  margin-top: 1.4648vh;
+}
+
+body .page.active.v15-adopt .v15-idx-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: rgba(239, 230, 211, 0.28);
+}
+
+body .page.active.v15-adopt .v15-idx-tick {
+  position: absolute;
+  top: 50%;
+  width: 1px;
+  height: 1.9531vh;
+  margin-top: -0.9766vh;
+  margin-left: -1px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  cursor: pointer;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+}
+
+body .page.active.v15-adopt .v15-idx-tick:hover {
+  transform: scaleY(1.35);
+}
+
+body .page.active.v15-adopt .v15-idx-tick:focus-visible {
+  outline: 2px solid #efe6d3;
+  outline-offset: 2px;
+}
+
+body .page.active.v15-adopt .v15-idx-tick.is-cur {
+  height: 1.9531vh;
+  margin-top: -0.9766vh;
+  box-shadow: 0 0 0 1px rgba(255, 252, 244, 0.55);
+}
+
+body .page.active.v15-adopt .v15-idx-tick.is-dim {
+  opacity: 0.26;
+}
+
+body .page.active.v15-adopt .v15-idx-tick.is-hidden {
+  display: none;
+}
+
+body .page.active.v15-adopt .v15-idx-filters {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: baseline;
+  gap: 1.111vw;
+  margin-top: 2.5391vh;
+}
+
+body .page.active.v15-adopt .v15-idx-f {
+  appearance: none;
+  border: 0;
+  border-radius: 0;
+  padding: 0 0 0.1953vh;
+  background: transparent;
+  cursor: pointer;
+  color: #8f8a7c;
+  font-family: inherit;
+  font-size: 0.7639vw;
+  letter-spacing: 0.0694vw;
+  border-bottom: 1px solid transparent;
+  transition: color 0.18s ease, border-color 0.18s ease;
+}
+
+body .page.active.v15-adopt .v15-idx-f:hover { color: #d9ceb9; }
+
+body .page.active.v15-adopt .v15-idx-f.is-on {
+  color: #efe6d3;
+  border-bottom-color: rgba(158, 66, 51, 0.85);
+}
+
+body .page.active.v15-adopt .v15-idx-f:focus-visible {
+  outline: 2px solid #efe6d3;
+  outline-offset: 2px;
+}
+
+body .page.active.v15-adopt .v15-idx-f > i {
+  font-style: normal;
+  margin-left: 0.208vw;
+  color: #6f6a5e;
+  font-variant-numeric: tabular-nums;
+}
+
+body .page.active.v15-adopt .v15-idx-f.is-on > i { color: #9e4233; }
+
+body .page.active.v15-adopt .v15-adopt-row.is-hidden { display: none; }
+
+/* 索引尺占掉了右栏上方 5vh，列表往下让位（只在有真数据时生效） */
+body .page.active.v15-adopt.is-real .v15-anns {
+  top: 55.0781vh;
+  max-height: 34vh;
+  overflow: hidden;
+}
+
+@media (max-width: 900px) {
+  body .page.active.v15-adopt > .v15-idx {
+    position: static;
+    width: auto;
+    margin: 14px 0 0;
+  }
+  body .page.active.v15-adopt .v15-idx-label,
+  body .page.active.v15-adopt .v15-idx-count,
+  body .page.active.v15-adopt .v15-idx-f { font-size: 12px; }
+  body .page.active.v15-adopt .v15-idx-rail { height: 14px; }
+  body .page.active.v15-adopt .v15-idx-tick { height: 12px; margin-top: -6px; }
+  body .page.active.v15-adopt.is-real .v15-anns { position: static; max-height: none; }
+}
+
+/* 索引尺在批注栏内：流式排布，不叠列表 */
+body .page.active.v15-adopt .v15-anns:has(> .v15-idx) {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1719vh;
+}
+body .page.active.v15-adopt .v15-idx.is-in-col {
+  position: static;
+  width: auto;
+  flex: 0 0 auto;
+}
+body .page.active.v15-adopt .v15-anns:has(> .v15-idx) .v15-adopt-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 0.35vw;
+  margin-bottom: 0.4vh;
+}
+
+/* 当前刻度：一根白光，读起来像游标 */
+body .page.active.v15-adopt .v15-idx-tick.is-cur {
+  box-shadow: 0 0 6px 1px rgba(255, 246, 226, 0.55);
+  width: 1px;
+}
+body .page.active.v15-adopt .v15-idx-tick.is-cur::after {
+  content: '';
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  top: -3px;
+  bottom: -3px;
+  border-left: 1px solid rgba(255, 247, 230, 0.85);
+  border-right: 1px solid rgba(255, 247, 230, 0.25);
+}

@@ -14,6 +14,7 @@ import {
   getFindings, getProject, getDocumentBlocks, getTask,
 } from '../../services/researchApi.js';
 import { hardGo } from '../../utils/v15Motion.js';
+import { mountIndex } from './v15Index.js';
 
 const SEVERITY = { critical: ['严重', 3], major: ['主要', 2], minor: ['轻微', 1] };
 const CATEGORY = {
@@ -324,10 +325,24 @@ export function bindAdopt(root, taskId) {
           col.className = 'v15-anns';
           anns[0].parentNode.insertBefore(col, anns[0]);
         }
+        // 右栏几何写死在这里：索引尺在上、列表在下，整列固定高度，列表内部滚动
+        col.style.cssText = 'position:absolute;left:69.3056vw;top:55.6641vh;width:23vw;'
+          + 'height:24.4141vh;display:flex;flex-direction:column;gap:1.1719vh;overflow:hidden;z-index:2';
         anns.forEach((a) => a.remove());
+        if (!root.querySelector('.v15-adopt-veil')) {
+          const veil = document.createElement('div');
+          veil.className = 'v15-adopt-veil';
+          veil.style.cssText = 'position:absolute;left:67.7vw;top:41.6016vh;width:29vw;'
+            + 'height:48vh;z-index:1;pointer-events:none;'
+            + 'background:linear-gradient(90deg,rgba(8,9,10,0) 0%,rgba(8,9,10,.62) 9%,'
+            + 'rgba(8,9,10,.78) 26%,rgba(8,9,10,.78) 100%);';
+          col.parentNode.insertBefore(veil, col);
+        }
         col.textContent = '';
         const list = document.createElement('ol');
         list.className = 'v15-adopt-list';
+        list.style.cssText = 'flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;'
+          + 'padding-right:0.28vw;scrollbar-width:thin;';
         data.items.forEach((item, i) => {
           const li = document.createElement('li');
           li.className = 'v15-adopt-row';
@@ -355,6 +370,18 @@ export function bindAdopt(root, taskId) {
         });
         col.appendChild(list);
         root.dataset.findingCount = String(data.items.length);
+
+        // 段落索引尺：每条批注按所在段落钉在一条细线上，点一下就跳过去
+        mountIndex(root, data.items, {
+          onPick(i) {
+            const item = data.items[i];
+            if (!item) return;
+            markSeen(taskId, item.id);
+            paintFocus(root, item, blocks, data.items);
+            const row = list.querySelector(`[data-finding-id="${item.id}"]`);
+            if (row && typeof row.scrollIntoView === 'function') row.scrollIntoView({ block: 'nearest' });
+          },
+        });
       }
 
       const meta = root.querySelector('.v15-meta');

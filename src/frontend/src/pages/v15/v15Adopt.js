@@ -471,6 +471,7 @@ export function wireAdoptActions(root) {
     if (id) root.dataset.findingId = id;
     // 纸页与页脚一起切到这一条，否则键盘选到第 5 条、正文还停在第 1 条
     const moved = focusFindingRow(root, id);
+    if (root.__v15Index) root.__v15Index.cursor(i);
     note(root, `${i + 1} / ${rows.length} · ${
       rows[i].classList.contains('is-skipped') ? '已跳过' : '空格勾选 · ⏎ 采纳'
     }${moved ? '' : ' · 正文没能切过去'}`);
