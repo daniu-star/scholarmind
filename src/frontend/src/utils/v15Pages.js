@@ -17,6 +17,8 @@ export const V15_PAGES = Object.freeze([
   'paywall',
   'order',
   'pricing',
+  'about',
+  'settings',
 ]);
 
 /** 当前页是不是 V15 自己的页面 */

@@ -1,0 +1,317 @@
+/* 版心豁免：与落地页/工作台/其它校样屏同一条 */
+body .page-container:has(> .page.active.v15-info) {
+  max-width: none;
+  padding: 0;
+}
+
+/* V15 关于 / 设置 —— 与校样室十屏同一套坐标：x/1440→vw，y/1024→vh，字号/14.4→vw */
+body .page.active.v15-info {
+  position: relative;
+  height: 1024px;
+  min-height: 100vh;
+  padding: 0;
+  overflow: hidden;
+  background: #0c0d0d;
+  color: #f2ebdc;
+  font-family: "Noto Serif SC v15", "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+body .page.active.v15-info > .v15-inf-bg {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 100vh;
+  background-size: cover;
+  background-position: center;
+}
+
+body .page.active.v15-info > .v15-inf-veil {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(8, 9, 9, 0.86) 0%, rgba(8, 9, 9, 0.62) 32%, rgba(8, 9, 9, 0.88) 100%);
+}
+
+body .page.active.v15-info > .v15-inf-kicker {
+  position: absolute;
+  left: 8.3333vw;
+  top: 24.2188vh;
+  font-family: Inter, "Noto Sans SC v15", sans-serif;
+  font-size: 0.9028vw;
+  letter-spacing: 0.222vw;
+  color: #eb9e85;
+  white-space: nowrap;
+}
+
+body .page.active.v15-info > .v15-inf-nums {
+  position: absolute;
+  right: 8.3333vw;
+  top: 24.2188vh;
+  display: flex;
+  align-items: baseline;
+  gap: 0.4167vw;
+  font-family: Inter, sans-serif;
+  font-size: 0.9028vw;
+  letter-spacing: 0.222vw;
+  color: #a9a392;
+  white-space: nowrap;
+}
+body .page.active.v15-info > .v15-inf-nums > span {
+  letter-spacing: 0.0694vw;
+  color: #7f7a6a;
+}
+
+body .page.active.v15-info > .v15-inf-title {
+  position: absolute;
+  left: 7.7778vw;
+  top: 28.3203vh;
+  width: 80vw;
+  height: 12vh;
+  margin: 0;
+  padding: 0;
+  font-size: 6.6667vw;
+  font-weight: 700;
+  line-height: 12vh;
+  letter-spacing: 0.045em;
+  color: #fffcf4;
+  white-space: nowrap;
+  /* shell-v4.css 的 `body .page.active h1` 会指定 var(--font-serif)，h1 必须显式写回 */
+  font-family: "Noto Serif SC v15", "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
+}
+
+body .page.active.v15-info > .v15-inf-cols {
+  position: absolute;
+  left: 8.3333vw;
+  top: 48.8281vh;
+  right: 8.3333vw;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 4.1667vw;
+  align-items: start;
+}
+
+body .page.active.v15-info .v15-inf-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1.0742vh;
+}
+
+body .page.active.v15-info .v15-inf-lead {
+  margin: 0;
+  font-size: 1.5278vw;
+  line-height: 1.72;
+  color: #f2ebdc;
+}
+
+body .page.active.v15-info .v15-inf-h {
+  margin: 0;
+  font-family: Inter, "Noto Sans SC v15", sans-serif;
+  font-size: 0.8333vw;
+  letter-spacing: 0.208vw;
+  color: #a9a392;
+}
+
+body .page.active.v15-info .v15-inf-steps,
+body .page.active.v15-info .v15-inf-limits {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+body .page.active.v15-info .v15-inf-step {
+  display: grid;
+  grid-template-columns: 3.4722vw 4.4444vw 1fr;
+  align-items: baseline;
+  padding: 1.1719vh 0;
+  border-top: 1px solid rgba(239, 230, 211, 0.18);
+}
+body .page.active.v15-info .v15-inf-step-no {
+  font-family: Inter, sans-serif;
+  font-size: 0.8333vw;
+  letter-spacing: 0.139vw;
+  color: #9e4233;
+}
+body .page.active.v15-info .v15-inf-step-t {
+  font-size: 1.1111vw;
+  color: #f2ebdc;
+}
+body .page.active.v15-info .v15-inf-step-d {
+  font-size: 0.9861vw;
+  line-height: 1.6;
+  color: #b3a795;
+}
+
+body .page.active.v15-info .v15-inf-limit {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5859vh;
+  padding: 1.1719vh 0;
+  border-top: 1px solid rgba(239, 230, 211, 0.18);
+}
+body .page.active.v15-info .v15-inf-limit-t {
+  font-size: 1.1111vw;
+  color: #f2ebdc;
+}
+body .page.active.v15-info .v15-inf-limit-d {
+  font-size: 0.9861vw;
+  line-height: 1.6;
+  color: #b3a795;
+}
+
+body .page.active.v15-info .v15-inf-p {
+  margin: 0;
+  font-size: 0.9861vw;
+  line-height: 1.72;
+  color: #cfc4ad;
+}
+
+body .page.active.v15-info .v15-inf-kv {
+  display: grid;
+  grid-template-columns: 7.6389vw 1fr;
+  row-gap: 0.8789vh;
+  width: 100%;
+  font-size: 0.9861vw;
+}
+body .page.active.v15-info .v15-inf-kv > span {
+  font-family: Inter, "Noto Sans SC v15", sans-serif;
+  font-size: 0.8333vw;
+  letter-spacing: 0.139vw;
+  color: #8f8a7c;
+  align-self: center;
+}
+body .page.active.v15-info .v15-inf-kv > b {
+  font-weight: 400;
+  color: #efe6d3;
+}
+
+body .page.active.v15-info .v15-inf-btn {
+  appearance: none;
+  border: 1px solid rgba(239, 230, 211, 0.42);
+  background: transparent;
+  color: #efe6d3;
+  padding: 0.8789vh 1.6667vw;
+  font-family: Inter, "Noto Sans SC v15", sans-serif;
+  font-size: 0.9028vw;
+  letter-spacing: 0.0694vw;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+body .page.active.v15-info .v15-inf-btn:hover {
+  background: rgba(239, 230, 211, 0.1);
+  border-color: rgba(239, 230, 211, 0.7);
+}
+body .page.active.v15-info .v15-inf-btn:focus-visible {
+  outline: 2px solid #efe6d3;
+  outline-offset: 2px;
+}
+body .page.active.v15-info .v15-inf-btn--danger {
+  border-color: rgba(158, 66, 51, 0.62);
+  color: #e9b4a6;
+}
+body .page.active.v15-info .v15-inf-btn--danger:hover {
+  background: rgba(158, 66, 51, 0.16);
+  border-color: rgba(158, 66, 51, 0.92);
+}
+
+body .page.active.v15-info .v15-inf-hint {
+  margin: 0;
+  min-height: 2.2vh;
+  font-family: Inter, "Noto Sans SC v15", sans-serif;
+  font-size: 0.8333vw;
+  color: #7fa87a;
+}
+
+body .page.active.v15-info .v15-inf-link {
+  font-family: Inter, "Noto Sans SC v15", sans-serif;
+  font-size: 0.9028vw;
+  letter-spacing: 0.0694vw;
+  color: #eb9e85;
+  text-decoration: none;
+  border-bottom: 1px solid rgba(235, 158, 133, 0.4);
+  padding-bottom: 0.1953vh;
+}
+body .page.active.v15-info .v15-inf-link:hover { border-bottom-color: #eb9e85; }
+
+body .page.active.v15-info > .v15-inf-meta {
+  position: absolute;
+  left: 8.3333vw;
+  top: 89.4531vh;
+  font-family: "Noto Serif SC v15", "Noto Serif SC", serif;
+  font-size: 0.9722vw;
+  letter-spacing: 0.0556vw;
+  color: rgba(219, 204, 179, 0.72);
+  white-space: nowrap;
+}
+
+body .page.active.v15-info > .v15-inf-folio {
+  position: absolute;
+  right: 8.3333vw;
+  top: 89.4531vh;
+  font-family: Inter, sans-serif;
+  font-size: 0.7639vw;
+  letter-spacing: 0.208vw;
+  color: rgba(219, 204, 179, 0.6);
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  body .page.active.v15-info {
+    height: auto;
+    min-height: 100vh;
+    overflow: visible;
+    padding: 11vh 8.3333vw 8vh;
+  }
+  body .page.active.v15-info > .v15-inf-bg { position: absolute; inset: 0 0 auto 0; height: 100%; z-index: 0; }
+  body .page.active.v15-info > .v15-inf-veil { position: absolute; inset: 0; z-index: 1; }
+  body .page.active.v15-info > .v15-inf-kicker,
+  body .page.active.v15-info > .v15-inf-nums,
+  body .page.active.v15-info > .v15-inf-title,
+  body .page.active.v15-info > .v15-inf-cols,
+  body .page.active.v15-info > .v15-inf-meta,
+  body .page.active.v15-info > .v15-inf-folio {
+    position: relative;
+    z-index: 2;
+    width: auto;
+    height: auto;
+  }
+  body .page.active.v15-info > .v15-inf-nums { display: none; }
+  body .page.active.v15-info > .v15-inf-title {
+    font-size: 34px;
+    line-height: 1.32;
+    white-space: normal;
+    margin: 12px 0 4px;
+  }
+  body .page.active.v15-info > .v15-inf-cols {
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    margin-top: 22px;
+  }
+  body .page.active.v15-info .v15-inf-lead { font-size: 19px; }
+  body .page.active.v15-info .v15-inf-step { grid-template-columns: 40px 56px 1fr; }
+  body .page.active.v15-info .v15-inf-step-t,
+  body .page.active.v15-info .v15-inf-limit-t { font-size: 16px; }
+  body .page.active.v15-info .v15-inf-step-d,
+  body .page.active.v15-info .v15-inf-limit-d,
+  body .page.active.v15-info .v15-inf-p,
+  body .page.active.v15-info .v15-inf-kv { font-size: 15px; }
+  body .page.active.v15-info .v15-inf-kv { grid-template-columns: 76px 1fr; }
+  body .page.active.v15-info .v15-inf-h { font-size: 12px; letter-spacing: 3px; }
+  body .page.active.v15-info .v15-inf-btn { font-size: 14px; padding: 12px 22px; }
+  body .page.active.v15-info .v15-inf-hint { font-size: 13px; }
+  body .page.active.v15-info .v15-inf-link { font-size: 14px; }
+  body .page.active.v15-info > .v15-inf-meta,
+  body .page.active.v15-info > .v15-inf-folio { font-size: 13px; margin-top: 18px; }
+}
+
+/* 眉标在深色底图上要提亮（落地页是浅纸，这里的底是暗桌） */
+body .page.active.v15-info .v15-topnav a {
+  color: rgba(240, 231, 213, 0.95);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
+}
+body .page.active.v15-info .v15-topnav a:hover {
+  color: #fffcf4;
+}
