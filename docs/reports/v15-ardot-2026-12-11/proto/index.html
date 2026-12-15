@@ -1,0 +1,531 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>V15 · 校样室 — 可点原型</title>
+<style>
+:root{
+  --ink:#1B1812; --paper:#EFE6D2; --paper-dim:#E2D7BE;
+  --fg:#EAE0D0; --fg2:#C9BEA8; --fg3:#A39687; --fg4:#7C7264;
+  --seal:#8A3226; --seal-lo:#6E281E;
+  --hair:rgba(234,224,208,.14); --hair2:rgba(234,224,208,.28);
+  --serif:"Noto Serif SC","Source Han Serif SC","Songti SC",STSong,SimSun,serif;
+  --sans:"Inter","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#07090B;overflow:hidden}
+body{font-family:var(--serif);-webkit-font-smoothing:antialiased;color:var(--fg)}
+
+#viewport{position:fixed;inset:0;display:grid;place-items:center}
+#stage{position:relative;width:1440px;height:1024px;transform-origin:center center;
+  box-shadow:0 40px 120px rgba(0,0,0,.8);overflow:hidden;background:var(--ink)}
+
+/* ---------- 屏 ---------- */
+.screen{position:absolute;inset:0;opacity:0;visibility:hidden;
+  transition:opacity .55s cubic-bezier(.22,1,.36,1),transform .55s cubic-bezier(.22,1,.36,1);
+  transform:scale(1.012)}
+.screen.on{opacity:1;visibility:visible;transform:none}
+.screen::before{content:"";position:absolute;inset:0;
+  background-image:var(--plate);background-size:cover;background-position:center;
+  transform:scale(1.04);filter:saturate(.55) brightness(.82)}
+.screen::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:
+    radial-gradient(1100px 700px at 22% 12%, rgba(255,206,138,.10), transparent 62%),
+    radial-gradient(900px 900px at 88% 96%, rgba(0,0,0,.55), transparent 60%),
+    linear-gradient(180deg,rgba(6,8,10,.72) 0,rgba(6,8,10,.10) 14%,rgba(6,8,10,.10) 86%,rgba(6,8,10,.82) 100%)}
+.screen[data-plate="p2"]::before{background-image:var(--plate2)}
+.screen[data-plate="p3"]::before{background-image:var(--plate3)}
+.screen[data-plate="p4"]::before{background-image:var(--plate4)}
+.letterbox{position:absolute;left:0;right:0;height:24px;background:#05070A;z-index:9}
+.letterbox.t{top:0} .letterbox.b{bottom:0}
+
+.inner{position:relative;z-index:2;height:100%}
+.kicker{position:absolute;font:400 13px/20px var(--sans);letter-spacing:.2em;
+  color:var(--fg3);text-transform:uppercase}
+.title{position:absolute;font-weight:600;color:var(--fg);letter-spacing:.02em;
+  font-size:96px;line-height:1.16;text-shadow:0 2px 30px rgba(0,0,0,.45)}
+.title.sm{font-size:64px}
+.title.xs{font-size:44px;line-height:1.3}
+.sub{position:absolute;font:400 20px/1.7 var(--serif);color:var(--fg2);letter-spacing:.02em}
+.meta{position:absolute;font:400 14px/20px var(--sans);letter-spacing:.06em;color:var(--fg3)}
+.folio{position:absolute;right:112px;bottom:64px;font:400 11px/20px var(--sans);
+  letter-spacing:.22em;color:var(--fg4)}
+
+/* 朱砂印 */
+.seal{position:absolute;width:52px;height:52px;background:var(--seal);border-radius:1px;
+  box-shadow:0 2px 14px rgba(138,50,38,.28)}
+.seal::after{content:"校";position:absolute;inset:0;display:grid;place-items:center;
+  font:600 24px/1 var(--serif);color:rgba(255,246,232,.92)}
+.seal.lg{width:64px;height:64px}
+.seal.lg::after{font-size:30px}
+
+/* 主按钮 */
+.cta{position:absolute;display:inline-flex;align-items:center;justify-content:center;
+  width:212px;height:58px;background:var(--seal);color:#FDF9EE;border:0;cursor:pointer;
+  font:500 16px/1 var(--sans);letter-spacing:.08em;border-radius:2px;
+  box-shadow:0 10px 30px rgba(138,50,38,.30);
+  transition:transform .2s cubic-bezier(.22,1,.36,1),background .2s,box-shadow .2s}
+.cta:hover{background:var(--seal-lo);transform:translateY(-1px);
+  box-shadow:0 16px 40px rgba(138,50,38,.42)}
+.cta:active{transform:translateY(0) scale(.987)}
+.cta:focus-visible{outline:2px solid #FFD9A8;outline-offset:4px}
+
+/* ---------- 00 工作台 ---------- */
+.rows{position:absolute;left:120px;top:432px;width:1200px}
+.row{display:grid;grid-template-columns:76px 1fr 220px;align-items:baseline;
+  padding:26px 4px;border-top:1px solid var(--hair);cursor:pointer;position:relative;
+  transition:background .25s,padding-left .25s}
+.row:hover{background:rgba(255,246,232,.045);padding-left:14px}
+.row:hover .row-n{color:#E8B98A}
+.row:last-child{border-bottom:1px solid var(--hair)}
+.row-n{font:400 15px/1 var(--sans);letter-spacing:.1em;color:var(--fg3);transition:color .25s}
+.row-n b{font:600 26px/1 var(--sans);letter-spacing:0;color:var(--fg);margin-right:2px}
+.row-name{font:400 21px/1.5 var(--serif);color:var(--fg)}
+.row-name i{font-style:normal;color:var(--fg4);font-size:15px;margin-left:12px;
+  font-family:var(--sans);letter-spacing:.08em}
+.row-time{font:400 14px/1 var(--sans);letter-spacing:.08em;color:var(--fg4);text-align:right}
+
+/* ---------- 03 总览 ---------- */
+.find{position:absolute;left:120px;top:452px;width:1010px}
+.find-item{display:grid;grid-template-columns:132px 1fr;align-items:baseline;
+  padding:24px 4px;border-top:1px solid var(--hair);cursor:pointer;position:relative;
+  transition:background .25s,padding-left .25s}
+.find-item:hover{background:rgba(255,246,232,.045);padding-left:14px}
+.find-item:last-child{border-bottom:1px solid var(--hair)}
+.find-item:hover .find-n{color:#E8B98A}
+.find-n{font:400 13px/1 var(--sans);letter-spacing:.12em;color:var(--fg3);transition:color .25s}
+.find-t{font:400 19px/1.5 var(--serif);color:var(--fg)}
+.find-go{position:absolute;right:6px;top:50%;transform:translate(6px,-50%);opacity:0;
+  font:400 13px/1 var(--sans);letter-spacing:.1em;color:#E8B98A;transition:.25s}
+.find-item:hover .find-go{opacity:1;transform:translate(0,-50%)}
+
+/* ---------- 纸页（撕边） ---------- */
+.sheet{position:absolute;width:880px;height:340px;
+  background:var(--torn) center/100% 100% no-repeat;
+  filter:drop-shadow(0 18px 34px rgba(0,0,0,.55))}
+.sheet .body{position:absolute;inset:0;padding:30px 40px 0 32px;
+  font:400 17px/1.85 var(--serif);color:#3A3024}
+.sheet .body p{display:grid;grid-template-columns:34px 1fr;gap:10px}
+.sheet .body p span:first-child{font:400 12px/1.85 var(--sans);color:#9A8B72;
+  text-align:right;letter-spacing:.04em}
+.sheet .body p.hit span:last-child{color:#8A3226;font-weight:600}
+.sheet .body p.dim span:last-child{color:#6B5A45}
+
+/* 批注 */
+.ann{position:absolute;width:360px}
+.ann-n{font:400 11px/1 var(--sans);letter-spacing:.18em;color:#C98560;
+  display:flex;align-items:center;gap:10px}
+.ann-n::after{content:"";flex:1;height:1px;background:rgba(201,133,96,.32)}
+.ann-t{margin-top:12px;font:400 15px/1.7 var(--serif);color:var(--fg2)}
+.link{position:absolute;height:1px;background:rgba(201,133,96,.5);
+  transform-origin:0 50%}
+
+/* ---------- 06 导出版本 ---------- */
+.ex{position:absolute;left:120px;top:430px;width:760px}
+.ex-item{display:grid;grid-template-columns:150px 1fr;align-items:baseline;gap:20px;
+  padding:22px 4px;border-top:1px solid var(--hair)}
+.ex-item:last-child{border-bottom:1px solid var(--hair)}
+.ex-tag{font:500 12px/1 var(--sans);letter-spacing:.18em;color:#E2B183}
+.ex-txt{font:400 17px/1.6 var(--serif);color:var(--fg2)}
+
+/* ---------- 02 诊断中 ---------- */
+.steps{position:absolute;left:120px;top:440px;width:700px}
+.step{display:grid;grid-template-columns:60px 1fr 110px;align-items:baseline;
+  padding:22px 4px;border-top:1px solid var(--hair)}
+.step:last-child{border-bottom:1px solid var(--hair)}
+.step-n{font:400 12px/1 var(--sans);letter-spacing:.16em;color:var(--fg4)}
+.step-t{font:400 19px/1.5 var(--serif);color:var(--fg2)}
+.step-s{font:400 13px/1 var(--sans);letter-spacing:.1em;color:var(--fg4);text-align:right}
+.step.run .step-t{color:var(--fg)} .step.run .step-s{color:#E8B98A}
+.track{position:absolute;left:120px;top:702px;width:660px;height:2px;background:rgba(234,224,208,.16)}
+.fill{position:absolute;left:0;top:0;height:2px;background:var(--seal);
+  width:32%;transition:width 2.4s cubic-bezier(.2,.7,.3,1)}
+
+/* ---------- 07/08/09 竖排说明 ---------- */
+.items{position:absolute;left:120px;width:520px}
+.items div{padding:12px 0;border-top:1px solid var(--hair);
+  font:400 15px/1.6 var(--serif);color:var(--fg2)}
+.items div:last-child{border-bottom:1px solid var(--hair)}
+.hint{position:absolute;font:400 13px/20px var(--sans);letter-spacing:.06em;color:var(--fg4)}
+
+/* ---------- 导航（原型工具条，不属于设计稿） ---------- */
+#nav{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:50;
+  display:flex;gap:6px;padding:8px 12px;border-radius:999px;
+  background:rgba(12,15,18,.82);border:1px solid rgba(234,224,208,.14);
+  backdrop-filter:blur(16px);font-family:var(--sans)}
+#nav button{background:0;border:0;color:#8C8274;cursor:pointer;padding:6px 10px;
+  font:500 12px/1 var(--sans);letter-spacing:.06em;border-radius:999px;transition:.2s}
+#nav button:hover{color:#EAE0D0;background:rgba(234,224,208,.08)}
+#nav button.on{color:#0B0F12;background:#EAE0D0}
+#nav .sep{width:1px;background:rgba(234,224,208,.14);margin:4px 4px}
+#hint{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:50;
+  font:400 11px/1 var(--sans);letter-spacing:.14em;color:#5D574C}
+@media (prefers-reduced-motion:reduce){
+  .screen{transition:none} .fill{transition:none} .cta{transition:none}
+}
+
+/* ---------- 窄屏：真手机版（九屏静态稿，可左右切换） ---------- */
+#mob{display:none;position:fixed;inset:0;background:#07090B;
+  align-items:center;justify-content:center;flex-direction:column;gap:14px;z-index:20}
+#mob .phone{position:relative;width:min(86vw,360px);aspect-ratio:390/844;
+  border-radius:22px;overflow:hidden;background:#0B0F12;
+  box-shadow:0 24px 70px rgba(0,0,0,.66), 0 0 0 1px rgba(234,224,208,.10)}
+#mob .phone img{width:100%;height:100%;object-fit:cover;display:block}
+#mob .tap{position:absolute;inset:0;display:flex}
+#mob .tap b{flex:1;cursor:pointer}
+#mob .cap{font:400 11px/1 var(--sans);letter-spacing:.16em;color:#7C7364}
+#mob .dots{display:flex;gap:5px}
+#mob .dots i{width:5px;height:5px;border-radius:50%;background:rgba(234,224,208,.22)}
+#mob .dots i.on{background:#C4693C}
+@media (max-width:1024px){
+  #viewport{display:none}
+  #mob{display:flex}
+  #hint{bottom:56px}
+}
+</style>
+</head>
+<body>
+
+<div id="viewport">
+  <div id="stage">
+
+    <!-- ===== 00 工作台 ===== -->
+    <section class="screen" data-screen="00" data-plate="p2">
+      <div class="letterbox t"></div><div class="letterbox b"></div>
+      <div class="inner">
+        <div class="seal" style="left:120px;top:96px"></div>
+        <div class="kicker" style="left:200px;top:112px">工作台</div>
+        <h1 class="title" style="left:112px;top:170px">稿件工作台</h1>
+        <div class="rows">
+          <div class="row" data-go="02">
+            <div class="row-n"><b>38</b> 条</div>
+            <div class="row-name">弱关系与求职：一个需要限定条件的结论<i>18,412 字</i></div>
+            <div class="row-time">刚才</div>
+          </div>
+          <div class="row" data-go="02">
+            <div class="row-n"><b>14</b> 条</div>
+            <div class="row-name">县域医保报销比例与门诊流向<i>语料待补</i></div>
+            <div class="row-time">昨天</div>
+          </div>
+          <div class="row" data-go="02">
+            <div class="row-n"><b>6</b> 条</div>
+            <div class="row-name">平台骑手算法调度与工伤认定<i>待核 2 条</i></div>
+            <div class="row-time">3 天前</div>
+          </div>
+          <div class="row" data-go="06">
+            <div class="row-n"><b>0</b> 条</div>
+            <div class="row-name">夜间经济与社区噪声投诉分布<i>已导出</i></div>
+            <div class="row-time">上周</div>
+          </div>
+        </div>
+        <div class="meta" style="left:120px;bottom:64px">4 篇稿件 · 3 篇在改 · 导出保留 30 天</div>
+        <div class="folio">000 / 稿庫</div>
+      </div>
+    </section>
+
+    <!-- ===== 01 上传 / 首屏 ===== -->
+    <section class="screen" data-screen="01" data-plate="p1">
+      <div class="letterbox t"></div><div class="letterbox b"></div>
+      <div class="inner">
+        <div class="seal lg" style="left:120px;top:96px"></div>
+        <div class="kicker" style="left:212px;top:112px">按行号批注</div>
+        <h1 class="title" style="left:112px;top:196px">批注落到行</h1>
+        <div class="sub" style="left:120px;top:372px">Word 或 PDF · 3 万字内 · 约 3 分钟</div>
+        <button class="cta" style="left:120px;top:470px" data-go="02">上传稿件</button>
+        <div class="meta" style="left:120px;bottom:64px">单篇 4.99 元 · 原样导出，不套期刊模板</div>
+        <div class="folio">001 / 試樣</div>
+      </div>
+    </section>
+
+    <!-- ===== 02 诊断中 ===== -->
+    <section class="screen" data-screen="02" data-plate="p1">
+      <div class="letterbox t"></div><div class="letterbox b"></div>
+      <div class="inner">
+        <div class="kicker" style="left:120px;top:112px">诊断中</div>
+        <h1 class="title sm" style="left:112px;top:170px">正在逐行跑批注</h1>
+        <div class="steps">
+          <div class="step">
+            <div class="step-n">01</div><div class="step-t">读取全文与行号</div><div class="step-s">已完成</div>
+          </div>
+          <div class="step run">
+            <div class="step-n">02</div><div class="step-t">逐段生成批注</div><div class="step-s">进行中</div>
+          </div>
+          <div class="step">
+            <div class="step-n">03</div><div class="step-t">回链原始文献页码</div><div class="step-s">排队中</div>
+          </div>
+        </div>
+        <div class="track"><div class="fill"></div></div>
+        <div class="meta" style="left:120px;bottom:64px">共 18,412 字 · 约 3 分钟 · 离开不中断</div>
+        <div class="folio">002 / 意見</div>
+      </div>
+    </section>
+
+    <!-- ===== 03 总览 ===== -->
+    <section class="screen" data-screen="03" data-plate="p1">
+      <div class="letterbox t"></div><div class="letterbox b"></div>
+      <div class="inner">
+        <div class="kicker" style="left:120px;top:112px">批注总览</div>
+        <h1 class="title" style="left:112px;top:170px">顺着行号找</h1>
+        <div class="find">
+          <div class="find-item" data-go="04">
+            <div class="find-n">第 41 行</div>
+            <div class="find-t">效应量 0.08 写成显著相关<span class="find-go">进去改 →</span></div>
+          </div>
+          <div class="find-item" data-go="04">
+            <div class="find-n">第 12 行</div>
+            <div class="find-t">低流动表述缺少数字线<span class="find-go">进去改 →</span></div>
+          </div>
+          <div class="find-item" data-go="05">
+            <div class="find-n">第 67 行</div>
+            <div class="find-t">引文用词与原件页 1362 有出入<span class="find-go">核原始文献 →</span></div>
+          </div>
+        </div>
+        <div class="meta" style="left:120px;bottom:64px">共 41 条批注 · 已采纳 3 条 · 剩 38 条</div>
+        <div class="folio">003 / 採用</div>
+      </div>
+    </section>
+
+    <!-- ===== 04 逐条采纳 ===== -->
+    <section class="screen" data-screen="04" data-plate="p3">
+      <div class="letterbox t"></div><div class="letterbox b"></div>
+      <div class="inner">
+        <div class="kicker" style="left:120px;top:112px">逐条采纳</div>
+        <h1 class="title" style="left:112px;top:170px">改完回原行</h1>
+        <div class="sheet" style="left:96px;top:540px;transform:rotate(-.8deg)">
+          <div class="body">
+            <p><span>38</span><span>样本覆三省十二城，有效问卷 1,420 份。</span></p>
+            <p><span>39</span><span>控制学历与工龄后，弱关系路径呈正向趋势。</span></p>
+            <p><span>40</span><span>但在高流动行业组中，该项系数明显收窄。</span></p>
+            <p class="hit"><span>41</span><span>弱关系与起薪呈显著相关（效应量 0.08）。</span></p>
+            <p><span>42</span><span>因此前文关于跨层跳槽的推论需要加上边界。</span></p>
+            <p><span>43</span><span>下节将按行业流动率分组，重估交互项。</span></p>
+          </div>
+        </div>
+        <div class="ann" style="left:1080px;top:560px">
+          <div class="ann-n">第 41 行 · 措辞过强</div>
+          <div class="ann-t">效应量 0.08 不宜写显著相关，改弱相关</div>
+        </div>
+        <div class="ann" style="left:1080px;top:720px">
+          <div class="ann-n">第 41 行 · 边界提示</div>
+          <div class="ann-t">此处补一句行业条件，免得与第 42 行冲突</div>
+        </div>
+        <button class="cta" style="left:1080px;top:850px;width:212px" data-go="05">下一条批注 →</button>
+        <div class="meta" style="left:120px;bottom:64px">第 41 行 · 已采纳 3 条 · 剩 38 条</div>
+        <div class="folio">004 / 採用</div>
+      </div>
+    </section>
+
+    <!-- ===== 05 证据回链 ===== -->
+    <section class="screen" data-screen="05" data-plate="p4">
+      <div class="letterbox t"></div><div class="letterbox b"></div>
+      <div class="inner">
+        <div class="kicker" style="left:120px;top:112px">证据回链</div>
+        <h1 class="title" style="left:112px;top:170px">翻出底本核</h1>
+        <div class="sheet" style="left:96px;top:540px;transform:rotate(-.6deg)">
+          <div class="body">
+            <p><span>65</span><span>既有研究多把弱关系直接等同于内推机会。</span></p>
+            <p><span>66</span><span>这一用法在中文转引中常被默认放大。</span></p>
+            <p class="hit"><span>67</span><span>原文称弱关系直接带来求职内推。</span></p>
+            <p><span>68</span><span>本文后续测量沿用这一操作定义。</span></p>
+          </div>
+        </div>
+        <div class="ann" style="left:1080px;top:560px">
+          <div class="ann-n">第 67 行 · 引文出入</div>
+          <div class="ann-t">原文用词是 information，未提内推（页 1362）</div>
+        </div>
+        <div class="ann" style="left:1080px;top:720px">
+          <div class="ann-n">原件 · 第 1362 页</div>
+          <div class="ann-t">weak ties … information and influence</div>
+        </div>
+        <button class="cta" style="left:1080px;top:850px" data-go="06">看导出版本 →</button>
+        <div class="meta" style="left:120px;bottom:64px">第 67 行 · 已回链原件页 1362</div>
+        <div class="folio">005 / 出處</div>
+      </div>
+    </section>
+
+    <!-- ===== 06 导出版本 ===== -->
+    <section class="screen" data-screen="06" data-plate="p5">
+      <div class="letterbox t"></div><div class="letterbox b"></div>
+      <div class="inner">
+        <div class="kicker" style="left:120px;top:112px">导出版本</div>
+        <h1 class="title" style="left:112px;top:170px">带批注出稿</h1>
+        <div class="ex">
+          <div class="ex-item"><div class="ex-tag">WORD 修订</div><div class="ex-txt">保留修订红线与批注，原样导出</div></div>
+          <div class="ex-item"><div class="ex-tag">PDF 校样</div><div class="ex-txt">页边带校样框与行号，方便打印</div></div>
+          <div class="ex-item"><div class="ex-tag">批注清单</div><div class="ex-txt">按行号汇总 41 条，含采纳状态</div></div>
+        </div>
+        <button class="cta" style="left:1080px;top:850px" data-go="08">导出 Word →</button>
+        <div class="meta" style="left:120px;bottom:64px">原样版式，不套期刊模板 · 保留 30 天</div>
+        <div class="folio">006 / 匯出</div>
+      </div>
+    </section>
+
+    <!-- ===== 07 空态 ===== -->
+    <section class="screen" data-screen="07" data-plate="p1">
+      <div class="letterbox t"></div><div class="letterbox b"></div>
+      <div class="inner">
+        <div class="kicker" style="left:120px;top:112px">空态</div>
+        <h1 class="title" style="left:112px;top:170px">还没有稿件</h1>
+        <div class="sub" style="left:120px;top:352px">Word 或 PDF · 单篇 3 万字内 · 约 3 分钟</div>
+        <button class="cta" style="left:120px;top:452px" data-go="02">上传第一篇稿件</button>
+        <div class="hint" style="left:352px;top:472px">约 3 分钟出批注，导出保留 30 天</div>
+        <div class="meta" style="left:120px;bottom:64px">单篇 4.99 元 · 原样导出，不套期刊模板</div>
+        <div class="folio">007 / 空態</div>
+      </div>
+    </section>
+
+    <!-- ===== 08 付费墙 ===== -->
+    <section class="screen" data-screen="08" data-plate="p1">
+      <div class="letterbox t"></div><div class="letterbox b"></div>
+      <div class="inner">
+        <div class="kicker" style="left:120px;top:112px">解锁本篇</div>
+        <h1 class="title" style="left:112px;top:170px">4.99 元<br>解锁本篇</h1>
+        <div class="sub" style="left:120px;top:410px">本篇 18,412 字，41 条批注待查看</div>
+        <button class="cta" style="left:120px;top:490px" data-go="09">支付 4.99 元解锁</button>
+        <div class="hint" style="left:356px;top:510px">不自动续费，解锁后导出保留 30 天</div>
+        <div class="items" style="top:620px">
+          <div>5 篇包 19.99 元，按篇扣次</div>
+          <div>月付 39.90 元（1M token）</div>
+        </div>
+        <div class="meta" style="left:120px;bottom:64px">另有 59.90 元（10M token）· 不自动续费</div>
+        <div class="folio">008 / 付費</div>
+      </div>
+    </section>
+
+    <!-- ===== 09 下单回执 ===== -->
+    <section class="screen" data-screen="09" data-plate="p2">
+      <div class="letterbox t"></div><div class="letterbox b"></div>
+      <div class="inner">
+        <div class="kicker" style="left:120px;top:112px">已付款</div>
+        <h1 class="title sm" style="left:112px;top:180px">单篇已解锁</h1>
+        <div class="sub" style="left:120px;top:360px">订单号 SP-2026-1211-0347</div>
+        <button class="cta" style="left:120px;top:470px" data-go="02">查看诊断进度</button>
+        <div class="hint" style="left:356px;top:490px">约 3 分钟出结果，离开不中断</div>
+        <div class="items" style="top:600px">
+          <div>实付 4.99 元 · 单篇解锁</div>
+          <div>稿件 18,412 字 · 保留 30 天</div>
+        </div>
+        <div class="meta" style="left:120px;bottom:64px">不自动续费 · 原样导出，不套期刊模板</div>
+        <div class="folio">009 / 回執</div>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<div id="hint">← → 换屏　·　点按钮走完整流程　·　点稿名进诊断</div>
+<div id="nav"></div>
+
+<!-- 窄屏分支：真手机版九屏（左右切换） -->
+<div id="mob">
+  <div class="phone">
+    <img id="mobimg" src="assets/m1.webp" alt="手机版首页">
+    <div class="tap"><b data-mv="-1"></b><b data-mv="1"></b></div>
+  </div>
+  <div class="dots" id="mobdots"></div>
+  <div class="cap" id="mobcap">01 / 09　首页</div>
+</div>
+
+<script>
+const ORDER = ['00','01','02','03','04','05','06','07','08','09'];
+const LABEL = {'00':'工作台','01':'上传','02':'诊断中','03':'总览','04':'改','05':'核','06':'导出','07':'空态','08':'付费','09':'回执'};
+
+/* 底图：真照片，烘焙时已压暗去饱和 */
+const PLATES = {
+  p1:'assets/bg.jpg', p2:'assets/bg2.jpg', p3:'assets/bg3.jpg', p4:'assets/bg4.jpg', p5:'assets/bg5.jpg'
+};
+const root = document.documentElement.style;
+root.setProperty('--plate',`url("${PLATES.p1}")`);
+root.setProperty('--plate2',`url("${PLATES.p2}")`);
+root.setProperty('--plate3',`url("${PLATES.p3}")`);
+root.setProperty('--plate4',`url("${PLATES.p4}")`);
+root.setProperty('--plate5',`url("${PLATES.p5}")`);
+root.setProperty('--torn','url("assets/torn-0340.webp")');
+
+/* 自适应缩放 */
+function fit(){
+  const s = Math.min(innerWidth/1440, innerHeight/1024) * 0.94;
+  document.getElementById('stage').style.transform = `scale(${s})`;
+}
+addEventListener('resize',fit); fit();
+
+/* 导航 */
+const nav = document.getElementById('nav');
+ORDER.forEach(k=>{
+  const b = document.createElement('button');
+  b.textContent = LABEL[k]; b.dataset.k = k;
+  b.onclick = ()=>go(k);
+  nav.appendChild(b);
+});
+
+/* 路由 */
+let cur = null, timer = null;
+function go(k){
+  if (!ORDER.includes(k) || k===cur) return;
+  clearTimeout(timer);
+  document.querySelectorAll('.screen').forEach(s=>{
+    s.classList.toggle('on', s.dataset.screen===k);
+  });
+  nav.querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.k===k));
+  cur = k;
+  history.replaceState(null,'','#'+k);
+
+  if (k==='02'){                    // 诊断中：进度条动画后自动进总览
+    const f = document.querySelector('.screen[data-screen="02"] .fill');
+    f.style.transition='none'; f.style.width='6%';
+    requestAnimationFrame(()=>{ f.style.transition=''; f.style.width='88%'; });
+    timer = setTimeout(()=>go('03'), 2600);
+  }
+}
+
+/* 点击流 */
+document.addEventListener('click', e=>{
+  const t = e.target.closest('[data-go]');
+  if (t){ e.preventDefault(); go(t.dataset.go); }
+});
+
+/* 键盘 */
+addEventListener('keydown', e=>{
+  if (e.key==='ArrowRight'||e.key===' ') { e.preventDefault();
+    go(ORDER[Math.min(ORDER.indexOf(cur)+1, ORDER.length-1)]); }
+  if (e.key==='ArrowLeft') { e.preventDefault();
+    go(ORDER[Math.max(ORDER.indexOf(cur)-1, 0)]); }
+  if (e.key==='Home') go('00');
+  if (e.key==='End') go('09');
+});
+
+/* 起 */
+go(location.hash.slice(1) || '00');
+
+/* ---------- 窄屏：真手机版九屏 ---------- */
+const MOB = [
+  ['m1','首页 · 标题场'],
+  ['m2','空态'],
+  ['m3','诊断中'],
+  ['m4','总览'],
+  ['m5','逐条采纳'],
+  ['m6','证据回链'],
+  ['m7','导出版本'],
+  ['m8','付费墙'],
+  ['m9','下单回执']
+];
+let mi = 0;
+function mshow(i){
+  mi = (i + MOB.length) % MOB.length;
+  const [f,label] = MOB[mi];
+  document.getElementById('mobimg').src = `assets/${f}.webp`;
+  document.getElementById('mobcap').textContent =
+    `${String(mi+1).padStart(2,'0')} / 09　${label}`;
+  document.querySelectorAll('#mobdots i').forEach((d,j)=>d.classList.toggle('on', j===mi));
+}
+const dots = document.getElementById('mobdots');
+MOB.forEach(()=>dots.appendChild(document.createElement('i')));
+document.querySelectorAll('#mob [data-mv]').forEach(b=>{
+  b.addEventListener('click', ()=> mshow(mi + Number(b.dataset.mv)));
+});
+addEventListener('resize', ()=>{ if (matchMedia('(max-width:1024px)').matches) fit(); });
+mshow(0);
+</script>
+</body>
+</html>
