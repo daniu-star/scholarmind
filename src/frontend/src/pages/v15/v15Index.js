@@ -120,6 +120,8 @@ export function mountIndex(root, items, opts = {}) {
     const tick = e.target.closest('.v15-idx-tick');
     if (tick) { pick(Number(tick.dataset.i)); return; }
     const fb = e.target.closest('.v15-idx-f');
+    // 鼠标点完不该留下焦点环（只有键盘 Tab 过来才配 focus-visible）
+    if (fb && e.detail > 0) fb.blur();
     if (fb) applyFilter(fb.dataset.f);
   });
 
