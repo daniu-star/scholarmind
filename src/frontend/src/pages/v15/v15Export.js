@@ -91,7 +91,7 @@ function kb(n) {
   return n >= 1024 ? `${(n / 1024).toFixed(0)} KB` : `${n} B`;
 }
 
-async function doExport(root) {
+async function doExport(root, format = 'docx') {
   const tid = taskId();
   if (!tid) {
     note(root, '这一屏要先有一份稿子：回工作台上传后再来导出。');
@@ -128,7 +128,7 @@ async function doExport(root) {
       artifact = await exportArtifact({
         project_id: chain.projectId,
         document_version_id: chain.versionId,
-        format: 'docx',
+        format,
         journal_style: 'generic',
         include_report: a.report,
         include_change_log: a.log,
@@ -177,6 +177,6 @@ export function wireExport(root) {
     ev.preventDefault();
     if (el.dataset.busy === '1') return;
     el.dataset.busy = '1';
-    doExport(root).finally(() => { delete el.dataset.busy; });
+    doExport(root, el.dataset.v15Export === 'pdf' ? 'pdf' : 'docx').finally(() => { delete el.dataset.busy; });
   });
 }

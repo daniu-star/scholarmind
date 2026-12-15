@@ -38,7 +38,7 @@ function shell({ page, plate, kicker, title, meta, folio, cta, sub, hint, items,
     const a = el('a', 'v15-cta' + (cta.left ? ' is-left' : ''), cta.text);
     a.href = cta.href;
     if (cta.upload) a.dataset.v15Upload = '1';
-    if (cta.export) a.dataset.v15Export = '1';
+    if (cta.export) a.dataset.v15Export = cta.export === 'pdf' ? 'pdf' : '1';
     root.appendChild(a);
   }
 
@@ -288,8 +288,17 @@ export function V15Export() {
     meta: '原样版式，不套期刊模板 · 保留 30 天',
     folio: '005 / 匯出',
     cta: { text: '导出 Word →', href: '#export', export: true },
-    loose: true,
   });
+
+  // PDF 入口放在 CTA 下方一行：不挤动标题、纸页与页脚，只是多一条更小的选择。
+  const pdf = document.createElement('a');
+  pdf.className = 'v15-export-alt';
+  pdf.href = '#export';
+  pdf.dataset.v15Export = 'pdf';
+  pdf.textContent = '或导出 PDF · 带校样框';
+  root.appendChild(pdf);
+
+  queueMicrotask(() => wireExport(root));
 
   const s = el('div', 'v15-sheet v15-sheet--wide');
   s.style.transform = 'rotate(-0.7deg)';

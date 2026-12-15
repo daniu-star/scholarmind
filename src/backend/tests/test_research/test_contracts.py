@@ -206,7 +206,7 @@ def test_r0_limits_match_prd():
         "citations",
     }
     assert c.SUPPORTED_JOURNAL_STYLES == frozenset({"generic"})
-    assert c.SUPPORTED_EXPORT_FORMATS == frozenset({"md", "docx"})
+    assert c.SUPPORTED_EXPORT_FORMATS == frozenset({"md", "docx", "pdf"})
 
 
 # ── TaskScope / TaskConstraints ─────────────────────────────

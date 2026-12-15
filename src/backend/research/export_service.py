@@ -140,6 +140,112 @@ def _render_docx(text: str) -> bytes:
     return data
 
 
+def _render_pdf(text: str) -> bytes:
+    """用 reportlab 生成 PDF：中文字体走内置 CID 字体，避免额外字体文件。
+
+    与 DOCX 一样做一次“重新打开校验”，不允许空页或 0 页成功返回。
+    """
+    try:
+        from reportlab.lib.pagesizes import A4
+        from reportlab.lib.styles import ParagraphStyle
+        from reportlab.lib.units import mm
+        from reportlab.pdfbase import pdfmetrics
+        from reportlab.pdfbase.cidfonts import UnicodeCIDFont
+        from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
+    except Exception as exc:  # pragma: no cover - 依赖缺失时给出可诊断错误
+        raise internal("PDF 导出组件不可用，请稍后重试") from exc
+
+    try:
+        pdfmetrics.registerFont(UnicodeCIDFont("STSong-Light"))
+    except Exception:  # pragma: no cover - 已注册时忽略
+        pass
+
+    body = ParagraphStyle(
+        "cn-body",
+        fontName="STSong-Light",
+        fontSize=10.5,
+        leading=18,
+        firstLineIndent=21,
+        spaceAfter=5,
+        wordWrap="CJK",
+    )
+    headings = {
+        level: ParagraphStyle(
+            "cn-h%d" % level,
+            fontName="STSong-Light",
+            fontSize=max(12.0, 16.5 - level * 1.6),
+            leading=max(17.0, 24.0 - level * 2.0),
+            spaceBefore=10,
+            spaceAfter=6,
+            wordWrap="CJK",
+        )
+        for level in (1, 2, 3, 4)
+    }
+    bullet = ParagraphStyle("cn-bullet", parent=body, leftIndent=16, firstLineIndent=0, bulletIndent=4)
+
+    story: list = []
+    paragraphs = 0
+    for raw_line in normalize_text(text).split("\n"):
+        line = raw_line.strip()
+        if not line:
+            continue
+        safe = (
+            line.replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+        )
+        if safe.startswith("#"):
+            hashes = len(safe) - len(safe.lstrip("#"))
+            heading = safe.lstrip("#").strip()
+            if heading:
+                story.append(Paragraph(heading, headings[max(1, min(4, hashes))]))
+                paragraphs += 1
+            continue
+        if safe.startswith(("- ", "* ")):
+            story.append(Paragraph(safe[2:].strip(), bullet, bulletText="\u2022"))
+            paragraphs += 1
+            continue
+        story.append(Paragraph(safe, body))
+        paragraphs += 1
+
+    if paragraphs == 0:
+        raise invalid("EMPTY_EXPORT_CONTENT", "正文为空，无法导出")
+
+    buffer = io.BytesIO()
+
+    def _noop(canvas, doc):  # pragma: no cover - 只为了拿到总页数之外不做事
+        return None
+
+    try:
+        doc = SimpleDocTemplate(
+            buffer,
+            pagesize=A4,
+            leftMargin=22 * mm,
+            rightMargin=22 * mm,
+            topMargin=22 * mm,
+            bottomMargin=20 * mm,
+            title="ScholarMind 导出稿",
+            author="ScholarMind",
+        )
+        doc.build(story, onFirstPage=_noop, onLaterPages=_noop)
+        data = buffer.getvalue()
+    except Exception as exc:  # pragma: no cover - 渲染失败必须显式失败
+        raise internal("PDF 渲染失败，请稍后重试") from exc
+    if not data:
+        raise internal("PDF 渲染结果为空，请稍后重试")
+
+    try:
+        from pypdf import PdfReader
+
+        reader = PdfReader(io.BytesIO(data))
+        pages = len(reader.pages)
+    except Exception as exc:  # pragma: no cover
+        raise internal("导出 PDF 无法重新打开，已中止交付") from exc
+    if pages == 0:
+        raise internal("导出 PDF 重新打开后没有页面，已中止交付")
+    return data
+
+
 #: 诊断摘要的固定免责声明；与 review_workflow 保持一致，但不反向依赖该模块。
 _EXPORT_DIAGNOSIS_DISCLAIMER = (
     "诊断摘要由自动流程生成，供投稿前自检参考，不构成期刊评审意见；"
@@ -491,6 +597,15 @@ async def export(
         filename = f"{title}.md"
         validation["encoding"] = "utf-8"
         validation["binary"] = False
+    elif format_name == "pdf":
+        data = _render_pdf(text)
+        body = base64.b64encode(data).decode("ascii")
+        mime = "application/pdf"
+        filename = f"{title}.pdf"
+        validation["encoding"] = "base64"
+        validation["binary"] = True
+        validation["reopen_ok"] = True
+        validation["sha256"] = content_hash(data)
     else:
         data = _render_docx(text)
         body = base64.b64encode(data).decode("ascii")

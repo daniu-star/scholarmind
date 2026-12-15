@@ -327,7 +327,7 @@ async def test_export_rejects_unknown_style_and_format(db, honesty_env):
             honesty_env["actor"],
             project_id=honesty_env["project_id"],
             document_version_id=honesty_env["version_id"],
-            fmt="pdf",
+            fmt="epub",
             journal_style="generic",
         )
     assert (fmt.value.status_code, fmt.value.code) == (

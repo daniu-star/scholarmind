@@ -738,3 +738,23 @@ body .page.active.v15-adopt .v15-diff-para {
 body .page.active.v15-adopt .v15-diff-para-mark {
   color: #9fd39a; border-bottom: 1px solid rgba(159, 211, 154, 0.55);
 }
+
+/* 导出版本屏：CTA 下方一行 PDF 入口（不参与主网格，避免挤动设计稿坐标） */
+body .page.active.v15-scr > .v15-export-alt {
+  position: absolute;
+  left: calc(1012 * var(--u, 1px));
+  top: calc(900 * var(--u, 1px));
+  font-family: "Noto Sans SC v15", "Noto Sans SC", sans-serif;
+  font-size: calc(13 * var(--u, 1px));
+  letter-spacing: calc(1.2 * var(--u, 1px));
+  color: rgba(219, 204, 178, 0.72);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(219, 204, 178, 0.28);
+  padding-bottom: calc(2 * var(--u, 1px));
+  z-index: 4;
+}
+body .page.active.v15-scr > .v15-export-alt:hover,
+body .page.active.v15-scr > .v15-export-alt:focus-visible {
+  color: #efe6d3;
+  border-bottom-color: rgba(239, 230, 211, 0.6);
+}
