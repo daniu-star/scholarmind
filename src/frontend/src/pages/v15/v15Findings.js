@@ -379,6 +379,9 @@ export function bindAdopt(root, taskId) {
             markSeen(taskId, item.id);
             paintFocus(root, item, blocks, data.items);
             const row = list.querySelector(`[data-finding-id="${item.id}"]`);
+            // 点刻度也要把「当前是哪一条」标出来，否则键盘游标与刻度对不上
+            list.querySelectorAll('.v15-adopt-row').forEach((r) => r.classList.toggle('is-cursor', r === row));
+            if (item.id) root.dataset.findingId = item.id;
             if (row && typeof row.scrollIntoView === 'function') row.scrollIntoView({ block: 'nearest' });
           },
         });
