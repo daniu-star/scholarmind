@@ -55,7 +55,8 @@ export function mountIndex(root, items, opts = {}) {
     seenAt.set(blocks[i], dup + 1);
     t.dataset.dup = String(dup);
     if (dup) t.style.marginTop = (-0.6348 + dup * 1.45).toFixed(2) + 'vh';
-    t.style.left = (((blocks[i] - lo) / span) * 100).toFixed(2) + '%';
+    // 刻度内缩 1.4%：否则处于首/末段的刻度会有一半落在尺子外面被裁掉
+    t.style.left = (1.4 + ((blocks[i] - lo) / span) * 97.2).toFixed(2) + '%';
     t.style.background = sev.color;
     if (dup === 0) t.classList.add('is-first');
     t.setAttribute('aria-label', `跳到第 ${blocks[i] + 1} 段`);

@@ -29,7 +29,7 @@ body .page.active.v15-adopt .v15-idx-label {
 body .page.active.v15-adopt .v15-idx-count {
   font-size: 0.7639vw;
   letter-spacing: 0.0694vw;
-  color: #8a8577;
+  color: #a49e8c;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -103,7 +103,7 @@ body .page.active.v15-adopt .v15-idx-f {
   padding: 0 0 0.1953vh;
   background: transparent;
   cursor: pointer;
-  color: #a9a392;
+  color: #bcb4a1;
   font-family: inherit;
   font-size: 0.7639vw;
   letter-spacing: 0.0694vw;
@@ -126,7 +126,7 @@ body .page.active.v15-adopt .v15-idx-f:focus-visible {
 body .page.active.v15-adopt .v15-idx-f > i {
   font-style: normal;
   margin-left: 0.208vw;
-  color: #8c866f;
+  color: #9d9682;
   font-variant-numeric: tabular-nums;
 }
 
