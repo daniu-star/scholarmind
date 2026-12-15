@@ -33,44 +33,44 @@ body .page.active.v15-info > .v15-inf-veil {
 
 body .page.active.v15-info > .v15-inf-kicker {
   position: absolute;
-  left: 8.3333vw;
-  top: 24.2188vh;
+  left: calc(119.9995 * var(--u));
+  top: calc(248.0005 * var(--u));
   font-family: Inter, "Noto Sans SC v15", sans-serif;
-  font-size: 0.9028vw;
-  letter-spacing: 0.222vw;
+  font-size: calc(13.0003 * var(--u));
+  letter-spacing: calc(3.1968 * var(--u));
   color: #eb9e85;
   white-space: nowrap;
 }
 
 body .page.active.v15-info > .v15-inf-nums {
   position: absolute;
-  right: 8.3333vw;
-  top: 24.2188vh;
+  right: calc(119.9995 * var(--u));
+  top: calc(248.0005 * var(--u));
   display: flex;
   align-items: baseline;
-  gap: 0.4167vw;
+  gap: calc(6.0005 * var(--u));
   font-family: Inter, sans-serif;
-  font-size: 0.9028vw;
-  letter-spacing: 0.222vw;
+  font-size: calc(13.0003 * var(--u));
+  letter-spacing: calc(3.1968 * var(--u));
   color: #a9a392;
   white-space: nowrap;
 }
 body .page.active.v15-info > .v15-inf-nums > span {
-  letter-spacing: 0.0694vw;
+  letter-spacing: calc(0.9994 * var(--u));
   color: #7f7a6a;
 }
 
 body .page.active.v15-info > .v15-inf-title {
   position: absolute;
-  left: 7.7778vw;
-  top: 28.3203vh;
-  width: 80vw;
-  height: 12vh;
+  left: calc(112.0003 * var(--u));
+  top: calc(289.9999 * var(--u));
+  width: calc(1152 * var(--u));
+  height: calc(122.88 * var(--u));
   margin: 0;
   padding: 0;
-  font-size: 6.6667vw;
+  font-size: calc(96.0005 * var(--u));
   font-weight: 700;
-  line-height: 12vh;
+  line-height: calc(122.88 * var(--u));
   letter-spacing: 0.045em;
   color: #fffcf4;
   white-space: nowrap;
@@ -80,12 +80,12 @@ body .page.active.v15-info > .v15-inf-title {
 
 body .page.active.v15-info > .v15-inf-cols {
   position: absolute;
-  left: 8.3333vw;
-  top: 48.8281vh;
-  right: 8.3333vw;
+  left: calc(119.9995 * var(--u));
+  top: calc(499.9997 * var(--u));
+  right: calc(119.9995 * var(--u));
   display: grid;
   grid-template-columns: 1fr 1fr;
-  column-gap: 4.1667vw;
+  column-gap: calc(60.0005 * var(--u));
   align-items: start;
 }
 
@@ -93,12 +93,12 @@ body .page.active.v15-info .v15-inf-col {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 1.0742vh;
+  gap: calc(10.9998 * var(--u));
 }
 
 body .page.active.v15-info .v15-inf-lead {
   margin: 0;
-  font-size: 1.5278vw;
+  font-size: calc(22.0003 * var(--u));
   line-height: 1.72;
   color: #f2ebdc;
 }
@@ -106,8 +106,8 @@ body .page.active.v15-info .v15-inf-lead {
 body .page.active.v15-info .v15-inf-h {
   margin: 0;
   font-family: Inter, "Noto Sans SC v15", sans-serif;
-  font-size: 0.8333vw;
-  letter-spacing: 0.208vw;
+  font-size: calc(11.9995 * var(--u));
+  letter-spacing: calc(2.9952 * var(--u));
   color: #a9a392;
 }
 
@@ -123,23 +123,23 @@ body .page.active.v15-info .v15-inf-limits {
 
 body .page.active.v15-info .v15-inf-step {
   display: grid;
-  grid-template-columns: 3.4722vw 4.4444vw 1fr;
+  grid-template-columns: calc(49.9997 * var(--u)) calc(63.9994 * var(--u)) 1fr;
   align-items: baseline;
-  padding: 1.1719vh 0;
+  padding: calc(12.0003 * var(--u)) 0;
   border-top: 1px solid rgba(239, 230, 211, 0.18);
 }
 body .page.active.v15-info .v15-inf-step-no {
   font-family: Inter, sans-serif;
-  font-size: 0.8333vw;
-  letter-spacing: 0.139vw;
+  font-size: calc(11.9995 * var(--u));
+  letter-spacing: calc(2.0016 * var(--u));
   color: #9e4233;
 }
 body .page.active.v15-info .v15-inf-step-t {
-  font-size: 1.1111vw;
+  font-size: calc(15.9998 * var(--u));
   color: #f2ebdc;
 }
 body .page.active.v15-info .v15-inf-step-d {
-  font-size: 0.9861vw;
+  font-size: calc(14.1998 * var(--u));
   line-height: 1.6;
   color: #b3a795;
 }
@@ -147,38 +147,38 @@ body .page.active.v15-info .v15-inf-step-d {
 body .page.active.v15-info .v15-inf-limit {
   display: flex;
   flex-direction: column;
-  gap: 0.5859vh;
-  padding: 1.1719vh 0;
+  gap: calc(5.9996 * var(--u));
+  padding: calc(12.0003 * var(--u)) 0;
   border-top: 1px solid rgba(239, 230, 211, 0.18);
 }
 body .page.active.v15-info .v15-inf-limit-t {
-  font-size: 1.1111vw;
+  font-size: calc(15.9998 * var(--u));
   color: #f2ebdc;
 }
 body .page.active.v15-info .v15-inf-limit-d {
-  font-size: 0.9861vw;
+  font-size: calc(14.1998 * var(--u));
   line-height: 1.6;
   color: #b3a795;
 }
 
 body .page.active.v15-info .v15-inf-p {
   margin: 0;
-  font-size: 0.9861vw;
+  font-size: calc(14.1998 * var(--u));
   line-height: 1.72;
   color: #cfc4ad;
 }
 
 body .page.active.v15-info .v15-inf-kv {
   display: grid;
-  grid-template-columns: 7.6389vw 1fr;
-  row-gap: 0.8789vh;
+  grid-template-columns: calc(110.0002 * var(--u)) 1fr;
+  row-gap: calc(8.9999 * var(--u));
   width: 100%;
-  font-size: 0.9861vw;
+  font-size: calc(14.1998 * var(--u));
 }
 body .page.active.v15-info .v15-inf-kv > span {
   font-family: Inter, "Noto Sans SC v15", sans-serif;
-  font-size: 0.8333vw;
-  letter-spacing: 0.139vw;
+  font-size: calc(11.9995 * var(--u));
+  letter-spacing: calc(2.0016 * var(--u));
   color: #8f8a7c;
   align-self: center;
 }
@@ -192,10 +192,10 @@ body .page.active.v15-info .v15-inf-btn {
   border: 1px solid rgba(239, 230, 211, 0.42);
   background: transparent;
   color: #efe6d3;
-  padding: 0.8789vh 1.6667vw;
+  padding: calc(8.9999 * var(--u)) calc(24.0005 * var(--u));
   font-family: Inter, "Noto Sans SC v15", sans-serif;
-  font-size: 0.9028vw;
-  letter-spacing: 0.0694vw;
+  font-size: calc(13.0003 * var(--u));
+  letter-spacing: calc(0.9994 * var(--u));
   cursor: pointer;
   transition: background-color 0.18s ease, border-color 0.18s ease;
 }
@@ -218,41 +218,41 @@ body .page.active.v15-info .v15-inf-btn--danger:hover {
 
 body .page.active.v15-info .v15-inf-hint {
   margin: 0;
-  min-height: 2.2vh;
+  min-height: calc(22.528 * var(--u));
   font-family: Inter, "Noto Sans SC v15", sans-serif;
-  font-size: 0.8333vw;
+  font-size: calc(11.9995 * var(--u));
   color: #7fa87a;
 }
 
 body .page.active.v15-info .v15-inf-link {
   font-family: Inter, "Noto Sans SC v15", sans-serif;
-  font-size: 0.9028vw;
-  letter-spacing: 0.0694vw;
+  font-size: calc(13.0003 * var(--u));
+  letter-spacing: calc(0.9994 * var(--u));
   color: #eb9e85;
   text-decoration: none;
   border-bottom: 1px solid rgba(235, 158, 133, 0.4);
-  padding-bottom: 0.1953vh;
+  padding-bottom: calc(1.9999 * var(--u));
 }
 body .page.active.v15-info .v15-inf-link:hover { border-bottom-color: #eb9e85; }
 
 body .page.active.v15-info > .v15-inf-meta {
   position: absolute;
-  left: 8.3333vw;
-  top: 89.4531vh;
+  left: calc(119.9995 * var(--u));
+  top: calc(915.9997 * var(--u));
   font-family: "Noto Serif SC v15", "Noto Serif SC", serif;
-  font-size: 0.9722vw;
-  letter-spacing: 0.0556vw;
+  font-size: calc(13.9997 * var(--u));
+  letter-spacing: calc(0.8006 * var(--u));
   color: rgba(219, 204, 179, 0.72);
   white-space: nowrap;
 }
 
 body .page.active.v15-info > .v15-inf-folio {
   position: absolute;
-  right: 8.3333vw;
-  top: 89.4531vh;
+  right: calc(119.9995 * var(--u));
+  top: calc(915.9997 * var(--u));
   font-family: Inter, sans-serif;
-  font-size: 0.7639vw;
-  letter-spacing: 0.208vw;
+  font-size: calc(11.0002 * var(--u));
+  letter-spacing: calc(2.9952 * var(--u));
   color: rgba(219, 204, 179, 0.6);
   white-space: nowrap;
 }

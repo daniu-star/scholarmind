@@ -1,0 +1,43 @@
+/* ------------------------------------------------------------------
+   v15-stage.css — 把「视口百分比」换回「设计稿等比像素」。
+
+   设计稿是固定的 1440 × 1024 画框。之前所有坐标都写成 vw/vh，于是在
+   16:9 的屏上横向按 1.33 放大、纵向只按 1.05 放大，整幅构图被横向拉宽
+   26%，和 Ardot 稿完全对不上。
+
+   现在统一成 1 设计 px = var(--u)（取宽高中更小的那个比例），并把整页
+   平移到居中位置：只改大小，不改比例。
+   ------------------------------------------------------------------ */
+
+html,
+body {
+  overflow-x: clip;
+}
+
+body .page.active.v15-page,
+body .page.active.v15-wb,
+body .page.active.v15-scr,
+body .page.active.v15-pr,
+body .page.active.v15-info {
+  --u: min(calc(100vw / 1440), calc(100vh / 1024));
+  position: relative;
+  left: calc((100vw - 1440 * var(--u)) / 2);
+  top: calc((100vh - 1024 * var(--u)) / 2);
+  box-sizing: border-box;
+}
+
+/* 整幅底图必须吃满视口，不能跟着构图一起缩/移 */
+body .page.active > .v15-plate,
+body .page.active > .v15-wb-plate {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+}
+
+/* 首屏之外的三段叙事仍按视口高度滚，且要抵掉整页的居中偏移 */
+body .page.active.v15-page > .v15-acts {
+  width: 100vw;
+  margin-left: calc(-1 * (100vw - 1440 * var(--u)) / 2);
+}

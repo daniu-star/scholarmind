@@ -3,8 +3,8 @@
    逐像素复刻 Ardot frame 32:2（1440 × 1024）。
 
    坐标/字号一律用 vw·vh 表达「1440 × 1024 下的比例」：
-   1vw = 14.4px、1vh = 10.24px，所以 120px → 8.3333vw、
-   286px → 27.9297vh、126px → 8.75vw，与设计稿完全重合，
+   calc(14.4 * var(--u)) = 14.4px、calc(10.24 * var(--u)) = 10.24px，所以 120px → calc(119.9995 * var(--u))、
+   286px → calc(286.0001 * var(--u))、126px → calc(126 * var(--u))，与设计稿完全重合，
    同时天然随视口等比缩放（不需要 JS 算 scale）。
 
    ⚠ 为什么要写 `body .page.active.v15-page …` 这么长的选择器：
@@ -68,13 +68,13 @@ body .page.active.v15-page > .v15-seal {
 
 /* 32:4 —— 13px Inter Regular @ (120, 286) 420 × 20 */
 body .page.active.v15-page > .v15-kicker {
-  left: 8.3333vw;
-  top: 27.7344vh;
-  width: 29.1667vw;
-  height: 1.9531vh;
+  left: calc(119.9995 * var(--u));
+  top: calc(284.0003 * var(--u));
+  width: calc(420.0005 * var(--u));
+  height: calc(19.9997 * var(--u));
   font-family: var(--sans);
-  font-size: 0.9028vw;
-  line-height: 1.9531vh;
+  font-size: calc(13.0003 * var(--u));
+  line-height: calc(19.9997 * var(--u));
   font-weight: 400;
   letter-spacing: 0.255em;
   color: var(--fg3);
@@ -83,25 +83,25 @@ body .page.active.v15-page > .v15-kicker {
 
 /* 32:5 —— 14 × 14 朱砂方点 @ (96, 322)，无内容 */
 body .page.active.v15-page > .v15-seal {
-  left: 6.6667vw;
-  top: 31.4453vh;
-  width: 0.9722vw;
-  height: 1.3672vh;
+  left: calc(96.0005 * var(--u));
+  top: calc(321.9999 * var(--u));
+  width: calc(13.9997 * var(--u));
+  height: calc(14.0001 * var(--u));
   background: var(--seal);
 }
 
 /* 32:6 —— 126px Noto Serif SC Bold @ (112, 340) 820 × 190，单行 */
 body .page.active.v15-page > .v15-title {
-  left: 7.7778vw;
-  top: 33.2031vh;
-  width: 56.9444vw;
-  height: 18.5547vh;
+  left: calc(112.0003 * var(--u));
+  top: calc(339.9997 * var(--u));
+  width: calc(819.9994 * var(--u));
+  height: calc(190.0001 * var(--u));
   font-family: var(--serif);
-  font-size: 8.75vw;
+  font-size: calc(126 * var(--u));
   /* 设计稿 126px 字形墨迹实测 y 378–496、x 116–769（宽 654）。
-     行高 194px = 18.9453vh 把字形顶端摆到 378；
+     行高 194px = calc(193.9999 * var(--u)) 把字形顶端摆到 378；
      字距 0.05em 让六字宽从 622 补到 654（设计稿有 32px 的字距）。 */
-  line-height: 17.7734vh;
+  line-height: calc(181.9996 * var(--u));
   font-weight: 700;
   letter-spacing: 0.061em;
   color: var(--fg);
@@ -110,13 +110,13 @@ body .page.active.v15-page > .v15-title {
 
 /* 32:7 —— 23px Noto Serif SC Regular @ (120, 572) 560 × 36 */
 body .page.active.v15-page > .v15-sub {
-  left: 8.3333vw;
-  top: 55.7617vh;
-  width: 38.8889vw;
-  height: 3.5156vh;
+  left: calc(119.9995 * var(--u));
+  top: calc(570.9998 * var(--u));
+  width: calc(560.0002 * var(--u));
+  height: calc(35.9997 * var(--u));
   font-family: var(--serif);
-  font-size: 1.5972vw;
-  line-height: 3.5156vh;
+  font-size: calc(22.9997 * var(--u));
+  line-height: calc(35.9997 * var(--u));
   font-weight: 400;
   letter-spacing: 0.037em;
   color: var(--fg2);
@@ -125,15 +125,15 @@ body .page.active.v15-page > .v15-sub {
 
 /* 32:8 —— 212 × 58 @ (120, 648)；32:11 —— 16px Noto Sans SC Medium */
 body .page.active.v15-page > .v15-cta {
-  left: 8.3333vw;
-  top: 63.2813vh;
+  left: calc(119.9995 * var(--u));
+  top: calc(648.0005 * var(--u));
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  padding-left: 1.8056vw;
+  padding-left: calc(26.0006 * var(--u));
   box-sizing: border-box;
-  width: 14.7222vw;
-  height: 5.6641vh;
+  width: calc(211.9997 * var(--u));
+  height: calc(58.0004 * var(--u));
   background: var(--cta);
   color: #fcf7ee;
   text-decoration: none;
@@ -142,7 +142,7 @@ body .page.active.v15-page > .v15-cta {
 
 body .page.active.v15-page > .v15-cta > .v15-cta-text {
   font-family: var(--sans);
-  font-size: 1.1111vw;
+  font-size: calc(15.9998 * var(--u));
   font-weight: 500;
   letter-spacing: 0.1em;
   color: #fcf7ee;
@@ -160,13 +160,13 @@ body .page.active.v15-page > .v15-cta:focus-visible {
 
 /* 32:9 —— 13px Inter @ (120, 916) 620 × 20 */
 body .page.active.v15-page > .v15-meta {
-  left: 8.3333vw;
-  top: 89.2578vh;
-  width: 43.0556vw;
-  height: 1.9531vh;
+  left: calc(119.9995 * var(--u));
+  top: calc(913.9999 * var(--u));
+  width: calc(620.0006 * var(--u));
+  height: calc(19.9997 * var(--u));
   font-family: var(--sans);
-  font-size: 0.9028vw;
-  line-height: 1.9531vh;
+  font-size: calc(13.0003 * var(--u));
+  line-height: calc(19.9997 * var(--u));
   font-weight: 400;
   letter-spacing: 0.125em;
   color: var(--fg4);
@@ -175,13 +175,13 @@ body .page.active.v15-page > .v15-meta {
 
 /* 32:10 —— 11px Inter @ (1228, 916) 116 × 20 */
 body .page.active.v15-page > .v15-folio {
-  left: 85.2778vw;
-  top: 89.2578vh;
-  width: 8.0556vw;
-  height: 1.9531vh;
+  left: calc(1228.0003 * var(--u));
+  top: calc(913.9999 * var(--u));
+  width: calc(116.0006 * var(--u));
+  height: calc(19.9997 * var(--u));
   font-family: var(--sans);
-  font-size: 0.7639vw;
-  line-height: 1.9531vh;
+  font-size: calc(11.0002 * var(--u));
+  line-height: calc(19.9997 * var(--u));
   font-weight: 400;
   letter-spacing: 0.24em;
   color: var(--fg5);

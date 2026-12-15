@@ -2,10 +2,10 @@
 
 body .page.active.v15-adopt > .v15-idx {
   position: absolute;
-  left: 70.2778vw;
-  top: 43.5547vh;
-  width: 24vw;
-  padding-bottom: 2.2461vh;
+  left: calc(1012.0003 * var(--u));
+  top: calc(446.0001 * var(--u));
+  width: calc(345.6 * var(--u));
+  padding-bottom: calc(23.0001 * var(--u));
   border-bottom: 1px solid rgba(239, 230, 211, 0.14);
   z-index: 4;
   font-family: Inter, "Noto Sans SC v15", "Noto Sans SC", sans-serif;
@@ -15,20 +15,20 @@ body .page.active.v15-adopt .v15-idx-head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 1vw;
+  gap: calc(14.4 * var(--u));
 }
 
 body .page.active.v15-adopt .v15-idx-label {
-  font-size: 0.7639vw;
-  letter-spacing: 0.181vw;
+  font-size: calc(11.0002 * var(--u));
+  letter-spacing: calc(2.6064 * var(--u));
   text-transform: uppercase;
   color: #a9a392;
   white-space: nowrap;
 }
 
 body .page.active.v15-adopt .v15-idx-count {
-  font-size: 0.7639vw;
-  letter-spacing: 0.0694vw;
+  font-size: calc(11.0002 * var(--u));
+  letter-spacing: calc(0.9994 * var(--u));
   color: #a49e8c;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -37,8 +37,8 @@ body .page.active.v15-adopt .v15-idx-count {
 body .page.active.v15-adopt .v15-idx-rail {
   position: relative;
   z-index: 2;
-  height: 2.0508vh;
-  margin-top: 1.4648vh;
+  height: calc(21.0002 * var(--u));
+  margin-top: calc(14.9996 * var(--u));
 }
 
 body .page.active.v15-adopt .v15-idx-line {
@@ -54,7 +54,7 @@ body .page.active.v15-adopt .v15-idx-tick {
   position: absolute;
   top: 50%;
   width: 1px;
-  height: 1.9531vh;
+  height: calc(19.9997 * var(--u));
   margin-top: -0.9766vh;
   margin-left: -1px;
   padding: 0;
@@ -74,7 +74,7 @@ body .page.active.v15-adopt .v15-idx-tick:focus-visible {
 }
 
 body .page.active.v15-adopt .v15-idx-tick.is-cur {
-  height: 1.9531vh;
+  height: calc(19.9997 * var(--u));
   margin-top: -0.9766vh;
   box-shadow: 0 0 0 1px rgba(255, 252, 244, 0.55);
 }
@@ -92,21 +92,21 @@ body .page.active.v15-adopt .v15-idx-filters {
   z-index: 3;
   display: flex;
   align-items: baseline;
-  gap: 1.111vw;
-  margin-top: 2.5391vh;
+  gap: calc(15.9984 * var(--u));
+  margin-top: calc(26.0004 * var(--u));
 }
 
 body .page.active.v15-adopt .v15-idx-f {
   appearance: none;
   border: 0;
   border-radius: 0;
-  padding: 0 0 0.1953vh;
+  padding: 0 0 calc(1.9999 * var(--u));
   background: transparent;
   cursor: pointer;
   color: #bcb4a1;
   font-family: inherit;
-  font-size: 0.7639vw;
-  letter-spacing: 0.0694vw;
+  font-size: calc(11.0002 * var(--u));
+  letter-spacing: calc(0.9994 * var(--u));
   border-bottom: 1px solid transparent;
   transition: color 0.18s ease, border-color 0.18s ease;
 }
@@ -125,7 +125,7 @@ body .page.active.v15-adopt .v15-idx-f:focus-visible {
 
 body .page.active.v15-adopt .v15-idx-f > i {
   font-style: normal;
-  margin-left: 0.208vw;
+  margin-left: calc(2.9952 * var(--u));
   color: #9d9682;
   font-variant-numeric: tabular-nums;
 }
@@ -134,10 +134,10 @@ body .page.active.v15-adopt .v15-idx-f.is-on > i { color: #9e4233; }
 
 body .page.active.v15-adopt .v15-adopt-row.is-hidden { display: none; }
 
-/* 索引尺占掉了右栏上方 5vh，列表往下让位（只在有真数据时生效） */
+/* 索引尺占掉了右栏上方 calc(51.2 * var(--u))，列表往下让位（只在有真数据时生效） */
 body .page.active.v15-adopt.is-real .v15-anns {
-  top: 55.0781vh;
-  max-height: 34vh;
+  top: calc(563.9997 * var(--u));
+  max-height: calc(348.16 * var(--u));
   overflow: hidden;
 }
 
@@ -159,7 +159,7 @@ body .page.active.v15-adopt.is-real .v15-anns {
 body .page.active.v15-adopt .v15-anns:has(> .v15-idx) {
   display: flex;
   flex-direction: column;
-  gap: 1.1719vh;
+  gap: calc(12.0003 * var(--u));
 }
 body .page.active.v15-adopt .v15-idx.is-in-col {
   position: static;
@@ -170,8 +170,8 @@ body .page.active.v15-adopt .v15-anns:has(> .v15-idx) .v15-adopt-list {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  padding-right: 0.35vw;
-  margin-bottom: 0.4vh;
+  padding-right: calc(5.04 * var(--u));
+  margin-bottom: calc(4.096 * var(--u));
 }
 
 /* 当前刻度：一根白光，读起来像游标 */

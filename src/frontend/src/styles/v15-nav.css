@@ -13,14 +13,14 @@
 body .page.active.v15-page > .v15-topnav,
 body .page.active.v15-wb > .v15-topnav {
   position: absolute;
-  left: 8.3333vw;
-  right: 8.3333vw;
-  top: 27.9297vh;
+  left: calc(119.9995 * var(--u));
+  right: calc(119.9995 * var(--u));
+  top: calc(286.0001 * var(--u));
   z-index: 5;
   display: flex;
   align-items: baseline;
   justify-content: flex-end;
-  gap: 2.2222vw;
+  gap: calc(31.9997 * var(--u));
   font-family: Inter, "Noto Sans SC v15", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
   font-size: 13px;
   font-weight: 400;
@@ -51,7 +51,7 @@ body .page.active.v15-wb > .v15-topnav .v15-topnav-link:focus-visible {
 }
 
 body .page.active.v15-wb > .v15-topnav {
-  top: 24.2188vh;
+  top: calc(248.0005 * var(--u));
 }
 
 /* 账户/登录那一项单独提亮，让它成为三个里最容易被看见的一个 */
@@ -64,8 +64,8 @@ body .page.active.v15-wb > .v15-topnav .is-account {
 
 body .page.active.v15-wb > .v15-wb-empty {
   position: absolute;
-  left: 8.3333vw;
-  top: calc(57.7148vh + 2px);
+  left: calc(119.9995 * var(--u));
+  top: calc(calc(590.9996 * var(--u)) + 2px);
   margin: 0;
   font-family: var(--v15-serif, "Noto Serif SC v15", "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif);
   font-size: 19px;
@@ -76,8 +76,8 @@ body .page.active.v15-wb > .v15-wb-empty {
 
 body .page.active.v15-wb > .v15-wb-empty-note {
   position: absolute;
-  left: 8.3333vw;
-  top: calc(57.7148vh + 42px);
+  left: calc(119.9995 * var(--u));
+  top: calc(calc(590.9996 * var(--u)) + 42px);
   margin: 0;
   font-family: Inter, "Noto Sans SC v15", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
   font-size: 13px;
@@ -87,10 +87,10 @@ body .page.active.v15-wb > .v15-wb-empty-note {
 
 body .page.active.v15-wb > .v15-wb-cta {
   position: absolute;
-  left: 8.3333vw;
-  top: 68.3594vh;
-  width: 14.7222vw;
-  height: 5.6641vh;
+  left: calc(119.9995 * var(--u));
+  top: calc(700.0003 * var(--u));
+  width: calc(211.9997 * var(--u));
+  height: calc(58.0004 * var(--u));
   display: inline-flex;
   align-items: center;
   justify-content: center;

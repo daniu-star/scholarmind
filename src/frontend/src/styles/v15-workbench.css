@@ -53,13 +53,13 @@ body .page.active.v15-wb > .v15-wb-folio {
 
 /* 39:96 —— 13px Inter Regular / ls 3.2px / @ (120, 250) */
 body .page.active.v15-wb > .v15-wb-kicker {
-  left: 8.3333vw;
-  top: 24.2188vh;
-  width: 36.1111vw;
-  height: 1.9531vh;
+  left: calc(119.9995 * var(--u));
+  top: calc(248.0005 * var(--u));
+  width: calc(519.9998 * var(--u));
+  height: calc(19.9997 * var(--u));
   font-family: "Inter", "Noto Sans SC v15", "Noto Sans SC", sans-serif;
-  font-size: 0.9028vw;
-  line-height: 1.9531vh;
+  font-size: calc(13.0003 * var(--u));
+  line-height: calc(19.9997 * var(--u));
   font-weight: 400;
   letter-spacing: 0.2462em;
   color: var(--warm);
@@ -68,14 +68,14 @@ body .page.active.v15-wb > .v15-wb-kicker {
 
 /* 39:97 —— 96px Noto Serif SC Bold / ls 3px / lh 128% / @ (112, 290) */
 body .page.active.v15-wb > .v15-wb-title {
-  left: 7.7778vw;
-  top: 28.3203vh;
-  width: 62.5vw;
-  height: 22.4609vh;
+  left: calc(112.0003 * var(--u));
+  top: calc(289.9999 * var(--u));
+  width: calc(900 * var(--u));
+  height: calc(229.9996 * var(--u));
   font-family: "Noto Serif SC v15", "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
-  font-size: 6.6667vw;
+  font-size: calc(96.0005 * var(--u));
   /* 设计稿 lh 128% = 122.88px；行高把五字字形顶端摆到 y 311 */
-  line-height: 12vh;
+  line-height: calc(122.88 * var(--u));
   font-weight: 700;
   letter-spacing: 0.03125em;
   color: var(--ink);
@@ -84,51 +84,51 @@ body .page.active.v15-wb > .v15-wb-title {
 
 /* 39:106–39:108 —— 11px Inter Regular / ls 2.2px / @ y 552 */
 body .page.active.v15-wb > .v15-wb-head {
-  top: 53.6133vh;
-  height: 1.9531vh;
+  top: calc(549.0002 * var(--u));
+  height: calc(19.9997 * var(--u));
   font-family: "Inter", "Noto Sans SC v15", "Noto Sans SC", sans-serif;
-  font-size: 0.7639vw;
-  line-height: 1.9531vh;
+  font-size: calc(11.0002 * var(--u));
+  line-height: calc(19.9997 * var(--u));
   font-weight: 400;
   letter-spacing: 0.2em;
   color: var(--head);
   white-space: nowrap;
 }
 
-body .page.active.v15-wb > .v15-wb-head-1 { left: 8.3333vw; width: 8.3333vw; }
-body .page.active.v15-wb > .v15-wb-head-2 { left: 12.2222vw; width: 40vw; }
-body .page.active.v15-wb > .v15-wb-head-3 { left: 68.0556vw; width: 15.2778vw; }
+body .page.active.v15-wb > .v15-wb-head-1 { left: calc(119.9995 * var(--u)); width: calc(119.9995 * var(--u)); }
+body .page.active.v15-wb > .v15-wb-head-2 { left: calc(175.9997 * var(--u)); width: calc(576 * var(--u)); }
+body .page.active.v15-wb > .v15-wb-head-3 { left: calc(980.0006 * var(--u)); width: calc(220.0003 * var(--u)); }
 
 /* 39:115 —— 1200 × 2 米色实线 @ (120, 576) */
 body .page.active.v15-wb > .v15-wb-rule {
-  left: 8.3333vw;
-  top: 56.25vh;
-  width: 83.3333vw;
-  height: 0.1953vh;
+  left: calc(119.9995 * var(--u));
+  top: calc(576 * var(--u));
+  width: calc(1199.9995 * var(--u));
+  height: calc(1.9999 * var(--u));
   background: var(--rule);
 }
 
 /* 行 ×4 —— 行距 72px；序号 @120 / 稿名 @176 / 时间 @980 */
 body .page.active.v15-wb > .v15-wb-row {
-  left: 8.3333vw;
-  top: 57.2266vh;
+  left: calc(119.9995 * var(--u));
+  top: calc(586.0004 * var(--u));
   display: grid;
-  grid-template-columns: 3.8889vw 55.8333vw 23.6111vw;
+  grid-template-columns: calc(56.0002 * var(--u)) calc(803.9995 * var(--u)) calc(339.9998 * var(--u));
   align-items: baseline;
-  width: 83.3333vw;
-  height: 6.25vh;
+  width: calc(1199.9995 * var(--u));
+  height: calc(64 * var(--u));
   text-decoration: none;
   color: inherit;
 }
 
-body .page.active.v15-wb > .v15-wb-row:nth-of-type(1) { top: 57.2266vh; }
-body .page.active.v15-wb > .v15-wb-row:nth-of-type(2) { top: 64.2578vh; }
-body .page.active.v15-wb > .v15-wb-row:nth-of-type(3) { top: 71.2891vh; }
-body .page.active.v15-wb > .v15-wb-row:nth-of-type(4) { top: 78.3203vh; }
+body .page.active.v15-wb > .v15-wb-row:nth-of-type(1) { top: calc(586.0004 * var(--u)); }
+body .page.active.v15-wb > .v15-wb-row:nth-of-type(2) { top: calc(657.9999 * var(--u)); }
+body .page.active.v15-wb > .v15-wb-row:nth-of-type(3) { top: calc(730.0004 * var(--u)); }
+body .page.active.v15-wb > .v15-wb-row:nth-of-type(4) { top: calc(801.9999 * var(--u)); }
 
 body .page.active.v15-wb > .v15-wb-row > .v15-wb-num {
   font-family: "Inter", "Noto Sans SC v15", "Noto Sans SC", sans-serif;
-  font-size: 0.8333vw;
+  font-size: calc(11.9995 * var(--u));
   font-weight: 500;
   letter-spacing: 0.1667em;
   color: var(--num);
@@ -137,7 +137,7 @@ body .page.active.v15-wb > .v15-wb-row > .v15-wb-num {
 
 body .page.active.v15-wb > .v15-wb-row > .v15-wb-name {
   font-family: "Noto Serif SC v15", "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
-  font-size: 1.3194vw;
+  font-size: calc(18.9994 * var(--u));
   font-weight: 400;
   letter-spacing: 0;
   color: var(--name);
@@ -149,7 +149,7 @@ body .page.active.v15-wb > .v15-wb-row > .v15-wb-name {
 
 body .page.active.v15-wb > .v15-wb-row > .v15-wb-when {
   font-family: "Inter", "Noto Sans SC v15", "Noto Sans SC", sans-serif;
-  font-size: 0.9722vw;
+  font-size: calc(13.9997 * var(--u));
   font-weight: 400;
   letter-spacing: 0;
   color: var(--when);
@@ -178,13 +178,13 @@ body .page.active.v15-wb > .v15-wb-row:focus-visible {
 
 /* 39:104 / 39:105 —— 页脚 */
 body .page.active.v15-wb > .v15-wb-meta {
-  left: 8.3333vw;
-  top: 89.4531vh;
-  width: 48.6111vw;
-  height: 1.9531vh;
+  left: calc(119.9995 * var(--u));
+  top: calc(915.9997 * var(--u));
+  width: calc(699.9998 * var(--u));
+  height: calc(19.9997 * var(--u));
   font-family: "Noto Serif SC v15", "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
-  font-size: 0.9722vw;
-  line-height: 1.9531vh;
+  font-size: calc(13.9997 * var(--u));
+  line-height: calc(19.9997 * var(--u));
   font-weight: 400;
   letter-spacing: 0.0571em;
   color: var(--foot);
@@ -193,13 +193,13 @@ body .page.active.v15-wb > .v15-wb-meta {
 }
 
 body .page.active.v15-wb > .v15-wb-folio {
-  left: 85.5556vw;
-  top: 89.1602vh;
-  width: 7.7778vw;
-  height: 1.9531vh;
+  left: calc(1232.0006 * var(--u));
+  top: calc(913.0004 * var(--u));
+  width: calc(112.0003 * var(--u));
+  height: calc(19.9997 * var(--u));
   font-family: "Inter", "Noto Sans SC v15", "Noto Sans SC", sans-serif;
-  font-size: 0.7639vw;
-  line-height: 1.9531vh;
+  font-size: calc(11.0002 * var(--u));
+  line-height: calc(19.9997 * var(--u));
   font-weight: 400;
   letter-spacing: 0.2727em;
   color: var(--foot);

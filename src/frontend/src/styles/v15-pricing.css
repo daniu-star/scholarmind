@@ -21,7 +21,7 @@ body .page.active.v15-pr > .v15-pr-scrim {
   position: absolute;
   left: 0;
   right: 0;
-  top: 36vh;
+  top: calc(368.64 * var(--u));
   bottom: 0;
   background: linear-gradient(
     to bottom,
@@ -40,11 +40,11 @@ body .page.active.v15-pr > .v15-pr-plate {
 
 body .page.active.v15-pr > .v15-pr-kicker {
   position: absolute;
-  left: 8.3333vw;
-  top: 24.2188vh;
+  left: calc(119.9995 * var(--u));
+  top: calc(248.0005 * var(--u));
   margin: 0;
   font-family: Inter, sans-serif;
-  font-size: 0.9028vw;
+  font-size: calc(13.0003 * var(--u));
   font-weight: 400;
   letter-spacing: 3.2px;
   color: #eb9e84;
@@ -52,13 +52,13 @@ body .page.active.v15-pr > .v15-pr-kicker {
 
 body .page.active.v15-pr > .v15-pr-title {
   position: absolute;
-  left: 7.7778vw;
-  top: 28.3203vh;
+  left: calc(112.0003 * var(--u));
+  top: calc(289.9999 * var(--u));
   margin: 0;
   font-family: "Noto Serif SC v15", "Noto Serif SC", serif;
-  font-size: 6.6667vw;
+  font-size: calc(96.0005 * var(--u));
   font-weight: 900;
-  line-height: 12vh;
+  line-height: calc(122.88 * var(--u));
   letter-spacing: 0.03125em;
   color: #fffcf4;
   white-space: nowrap;
@@ -67,7 +67,7 @@ body .page.active.v15-pr > .v15-pr-title {
 /* 四档：每一档是一列，没有盒子，只有一条米线与一条朱砂短线 */
 body .page.active.v15-pr > .v15-pr-col {
   position: absolute;
-  top: 53.125vh;
+  top: calc(544 * var(--u));
   display: flex;
   flex-direction: column;
   text-decoration: none;
@@ -79,27 +79,27 @@ body .page.active.v15-pr > .v15-pr-col.is-hot {
 }
 body .page.active.v15-pr .v15-pr-name {
   font-family: Inter, sans-serif;
-  font-size: 0.9028vw;
+  font-size: calc(13.0003 * var(--u));
   letter-spacing: 2.6px;
   color: #a9a392;
 }
 body .page.active.v15-pr .v15-pr-price {
-  margin-top: 1.5625vh;
+  margin-top: calc(16 * var(--u));
   font-family: Georgia, serif;
-  font-size: 3.0556vw;
+  font-size: calc(44.0006 * var(--u));
   line-height: 1;
   color: #fffcf4;
 }
 body .page.active.v15-pr .v15-pr-unit {
-  margin-top: 1.1719vh;
+  margin-top: calc(12.0003 * var(--u));
   font-family: Inter, sans-serif;
-  font-size: 0.9028vw;
+  font-size: calc(13.0003 * var(--u));
   letter-spacing: 1.2px;
   color: #a39687;
 }
 body .page.active.v15-pr .v15-pr-rule {
   position: relative;
-  margin-top: 2.3438vh;
+  margin-top: calc(24.0005 * var(--u));
   height: 2px;
   background: #efe6d3;
 }
@@ -107,16 +107,16 @@ body .page.active.v15-pr .v15-pr-col.is-hot .v15-pr-rule {
   background: linear-gradient(to right, #eb9e84 96px, #efe6d3 96px);
 }
 body .page.active.v15-pr .v15-pr-line {
-  margin-top: 1.3672vh;
+  margin-top: calc(14.0001 * var(--u));
   font-family: "Noto Serif SC v15", "Noto Serif SC", serif;
-  font-size: 0.9722vw;
+  font-size: calc(13.9997 * var(--u));
   line-height: 1.55;
   color: #cec8b8;
 }
 body .page.active.v15-pr .v15-pr-cta {
-  margin-top: 2.9297vh;
+  margin-top: calc(30.0001 * var(--u));
   font-family: Inter, sans-serif;
-  font-size: 0.9028vw;
+  font-size: calc(13.0003 * var(--u));
   letter-spacing: 1.4px;
   color: #eb9e84;
   border-bottom: 1px solid currentColor;
@@ -127,11 +127,11 @@ body .page.active.v15-pr .v15-pr-cta {
 
 body .page.active.v15-pr > .v15-pr-meta {
   position: absolute;
-  left: 8.3333vw;
-  top: 89.4531vh;
+  left: calc(119.9995 * var(--u));
+  top: calc(915.9997 * var(--u));
   margin: 0;
   font-family: "Noto Serif SC v15", "Noto Serif SC", serif;
-  font-size: 0.9722vw;
+  font-size: calc(13.9997 * var(--u));
   letter-spacing: 0.8px;
   color: rgba(226, 214, 192, 0.86);
   white-space: nowrap;
@@ -139,11 +139,11 @@ body .page.active.v15-pr > .v15-pr-meta {
 body .page.active.v15-pr > .v15-pr-folio {
   white-space: nowrap;
   position: absolute;
-  left: 85.5556vw;
-  top: 89.4531vh;
+  left: calc(1232.0006 * var(--u));
+  top: calc(915.9997 * var(--u));
   margin: 0;
   font-family: Inter, sans-serif;
-  font-size: 0.7639vw;
+  font-size: calc(11.0002 * var(--u));
   letter-spacing: 3px;
   color: rgba(219, 204, 179, 0.55);
 }
