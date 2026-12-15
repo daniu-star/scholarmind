@@ -1691,3 +1691,78 @@ diff 面板原来只给「删掉哪句 / 换成哪句」。补丁本身看不出
 
 CLI 67.0.0 与原生二进制 66.6.0 在这台机器上都报 `Cannot convert argument to a ByteString because the character at index 0 has a value of 20113`。20113 是「云」——主机名是中文「云上」，CLI 把 `os.hostname()` 写进 HTTP 头，非 ASCII 直接崩。`DO_NOT_TRACK=1` 能绕过其中一处（`whoami` 恢复），但 `login` 仍崩；旧凭证又已在 12-14 18:10 过期，刷新接口返回 `not_found`。最后是用户手动建了一个 token（`vcp_` 前缀），`vercel whoami` 才认出 `daniu-star`。
 结论：**中文主机名会让 Vercel CLI 全系列命令不可用**，`--token` 是唯一稳定通道。
+
+## 三十九、为什么在 16:9 的屏上和稿子长得不一样
+
+### 39.1 根因：把固定画框写成了视口比例
+
+Ardot 的每一屏都是 **1440 × 1024**（1.406 : 1）。实现里把横坐标除以 1440、纵坐标除以 1024，再分别写成 `vw` / `vh`。在 16:9 的屏上，横向和纵向的放大率不同：
+
+| 视口 | 横向放大 | 纵向放大 | 结果 |
+| --- | --- | --- | --- |
+| 1920 × 1080 | 1.333 | 1.055 | 整屏被横向拉宽 **26%**，标题 126px 变成 168px，标题宽 820 变成 1093 |
+| 2560 × 1440 | 1.778 | 1.406 | 标题 224px，右侧内容被推出屏外 |
+| 1366 × 768 | 0.949 | 0.750 | 纵向被压扁，页脚与按钮挤在一起 |
+
+像素对比在 1440 × 1024 上是 0.70%，所以本地一直“验过了”，但换一台电脑看就是另一个版面。
+
+### 39.2 修法：全站共用一个比例尺
+
+- 新增 `src/frontend/src/styles/v15-stage.css`：`--u: min(calc(100vw / 1440), calc(100vh / 1024))`，整屏按设计稿尺寸乘以 `--u` 后居中；`plate` 改成 `position: fixed; inset: 0` 铺满视口；`html, body { overflow-x: clip }`。
+- 七个桌面样式（landing / screens / workbench / pricing / nav / info / index）里的 `vw`、`vh` 全部换算成 `calc(N * var(--u))`，`@media` 块与 `100vw/100vh` 除外（脚本 `tmp/v15/stage/convert_units.py`，可重跑）。
+- `src/frontend/index.html` 在 `v15-acts.css` 之后引入，必须排在最后：`v15-stage.css` 的 `--u` 要被前面所有文件用到。
+
+### 39.3 线上实测（`www.quannengyanjiu.cn`，已部署 `32d9ab3`）
+
+| 视口 | 标题 x | 标题字号 | 标题宽 | 主按钮 x | 横向滚动 |
+| --- | --- | --- | --- | --- | --- |
+| 1920 × 1080 | 319（居中） | 133px | 865 | 327 | 无 |
+| 1440 × 1024 | 112（与稿一致） | 126px | 820 | 120 | 无 |
+| 1366 × 768 | 227（居中） | 95px | 615 | 233 | 无 |
+
+1920 的 133px = 126 × 1.055（等比），不再是 126 × 1.333。1440 下与 Ardot 导出图逐像素仍为 **0.70%**。
+
+### 39.4 另一件容易被当成“和稿子不一样”的事
+
+弱网时首屏会停在「正在准备…」：底图 `plate-desk-2880.webp`（314 KB）和中文字体片（450 KB）偶发挂起，重试一次就好。这不是渲染错误，是资源没下来；本次排查里出现了 2 次，均刷新后恢复。
+
+### 39.5 顺手核掉的两件事
+
+- 站点根 `/` 没有 hash 时已经是 V15（不是旧首页）：`page.active = page active v15-page`，标题“批注落到行”。
+- 价格、关于、设置三个旧页已经全部迁进校样室（`#pricing` / `#about` / `#settings` 均命中 `v15-pr` / `v15-info`），不再存在“点眉标掉回旧壳”的问题。
+
+### 39.6 还没做
+
+- PDF 导出：后端只支持 `md` 与 `docx`，`pdf` 需要新增依赖；本轮未动。
+- 采纳撤销、跳过撤销历史。
+- 旧的 `research` / `writing` 等功能页仍在旧外壳里，V15 只接管了首屏到付费这一条主线。
+
+## 四十、PDF 导出
+
+### 40.1 之前为什么没有
+
+后端 `SUPPORTED_EXPORT_FORMATS` 只有 `{"md", "docx"}`（`src/backend/research/contracts.py:194`），导出屏上写「带批注出稿」但只能给 Word。补 PDF 需要新增依赖，所以一直挂着。
+
+### 40.2 做了什么
+
+- `src/backend/research/export_service.py` 新增 `_render_pdf(text)`：reportlab + `UnicodeCIDFont("STSong-Light")`，正文 10.5pt / 行距 18pt / 首行缩进两字、标题四档、列表带破折点；A4、上下左右 20–22mm。**不打包字体文件**（CID 字体由阅读器提供），单页 PDF 约 3.3 KB。
+- 和 DOCX 一样做「重新打开校验」：用 `pypdf` 读回页数，0 页直接失败，避免空文件成功。
+- `format_name == "pdf"` 分支：`application/pdf`、`{标题}.pdf`、base64 落 artifact、记录 sha256。
+- `requirements.txt` 增加 `reportlab==5.1.3`（Vercel 构建自动安装）。
+- 前端 `src/frontend/src/pages/v15/v15Export.js` 的 `doExport(root, format)` 支持格式参数；导出屏主按钮右侧下方新增一条小链接「或导出 PDF · 带校样框」（`(1012, 900)`，154×32，13px，位置在 CTA 与 folio 之间，与两者都不重叠）。
+
+### 40.3 实测
+
+| 位置 | 结果 |
+| --- | --- |
+| 本地 `_render_pdf` | 2,653 B、1 页、中文可提取（`弱关系与求职` / `效应量` 均命中） |
+| 本地端到端（建号→建项目→上传→诊断→导 PDF→下载） | 3,385 B、magic `%PDF-`、1 页、335 字、正文中文正确 |
+| 生产端到端（`www.quannengyanjiu.cn`，纯原稿导出，不跑诊断） | **3,379 B**、`%PDF-`、1 页 —— 说明 Vercel 上 reportlab 装好了 |
+| 线上导出屏 | `.v15-export-alt` 在 `[1012,900,154]`、`data-v15-export="pdf"`、0 console error |
+| 后端测试 | `pytest -k "export or contract"` **140 passed**（其中 `test_export_rejects_unknown_style_and_format` 的非法格式从 `pdf` 改成 `epub`） |
+
+### 40.4 还没做
+
+- PDF 里没有页边批注与修订红线（Word 版才有），目前是排好版的干净稿。
+- 没有页眉页脚与页码。
+- 期刊模板仍只支持 `generic`（`src/backend/research/contracts.py:193`）。
