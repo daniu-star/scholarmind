@@ -2,6 +2,7 @@ import { state, watch } from './store.js';
 import { refreshInteractions } from '../utils/interactions.js';
 import { createElement } from '../utils/dom.js';
 import { iconGraduationCap } from '../utils/icons.js';
+import { isV15Page } from '../utils/v15Pages.js';
 
 function NotFoundPage() {
   const page = createElement('div', { className: 'page active not-found-page' });
@@ -192,6 +193,19 @@ export function initRouter(container) {
       }
 
       container.appendChild(newPage);
+
+      // V15 十屏是整屏绝对定位：旧页淡出期间仍占文档流，直接改 hash 跳屏时
+      // 会把新屏顶到几千像素之下（实测 h 5632 的 landing 把 evidence 挤到
+      // top 6532，撤销链接跑到屏幕外）。进 V15 屏时同步清掉其它页面，不做淡出。
+      if (isV15Page(pageId)) {
+        Array.prototype.slice.call(container.querySelectorAll('.page')).forEach(function (el) {
+          if (el !== newPage) el.remove();
+        });
+        newPage.style.opacity = '1';
+        newPage.style.transition = '';
+        requestAnimationFrame(function () { refreshInteractions(); });
+        return;
+      }
 
       if (currentPage) {
         currentPage.style.transition = 'opacity 0.18s ease, transform 0.22s ease';

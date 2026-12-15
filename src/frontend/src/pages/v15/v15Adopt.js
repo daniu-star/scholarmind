@@ -369,6 +369,12 @@ async function adoptSelected(root) {
     expected_version_id: proposal.base_version_id || version,
     hunk_ids: hunks.map((h) => h.id),
   });
+  try {
+    sessionStorage.setItem(
+      'sm_v15_last_apply',
+      JSON.stringify({ proposalId, versionId: applied.new_version_id || proposal.base_version_id || '', taskId: taskId() })
+    );
+  } catch { /* 无痕模式：没有存储也能继续 */ }
   const n = countHunks(applied) || hunks.length;
   note(root, `已采纳 · 写回 ${n} 处修改 · 第 ${(picked[0].locator?.block_ordinal ?? 0) + 1} 段`);
   // 采纳成功的这几条不再需要跳过记录（服务端同步撤销）

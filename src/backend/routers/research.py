@@ -418,6 +418,14 @@ class ApplyRequest(BaseModel):
     hunk_ids: List[str] = Field(default_factory=list, max_length=500)
 
 
+class RevertRequest(BaseModel):
+    """撤销采纳：只需说明"预期当前版本"，避免覆盖别人后来的修改。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    expected_version_id: str = Field(min_length=1, max_length=64)
+
+
 class UploadCompleteRequest(BaseModel):
     """POST /research/uploads/{upload_id}/complete 请求体。"""
 
@@ -1514,6 +1522,30 @@ async def apply_revision_proposal(
     )
     await _commit(db)
     return _coerce(C.ApplyResult, result)
+
+
+@router.post(
+    "/revision-proposals/{proposal_id}/revert", response_model=C.RevertResult
+)
+async def revert_revision_proposal(
+    proposal_id: str,
+    payload: RevertRequest,
+    idempotency_key: Optional[str] = Header(default=None, alias="Idempotency-Key"),
+    user_id: int = Depends(require_research_user),
+    db: AsyncSession = Depends(get_db),
+) -> C.RevertResult:
+    """撤销一次已采纳的修改：追加一个恢复到采纳前的新版本，不删除旧版本。"""
+    result = await _service_call(
+        "revision_service",
+        "revert_proposal",
+        db,
+        _actor(user_id),
+        proposal_id,
+        expected_version_id=payload.expected_version_id,
+        idempotency_key=_idempotency_key(idempotency_key),
+    )
+    await _commit(db)
+    return _coerce(C.RevertResult, result)
 
 
 @router.post("/exports", status_code=status.HTTP_201_CREATED)

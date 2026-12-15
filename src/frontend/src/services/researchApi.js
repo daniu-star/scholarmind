@@ -385,6 +385,15 @@ export function getRevisionProposal(proposalId) {
   return api.get(`${RESEARCH}/revision-proposals/${encodeURIComponent(proposalId)}`);
 }
 
+export function revertProposal(proposalId, payload = {}) {
+  // 撤销采纳同样是写操作：带幂等键，重复点击只会拿到同一次撤销的结果
+  return api.post(
+    `${RESEARCH}/revision-proposals/${encodeURIComponent(proposalId)}/revert`,
+    { expected_version_id: payload.expected_version_id },
+    { headers: { 'Idempotency-Key': payload.idempotency_key || newIdempotencyKey() } }
+  );
+}
+
 export function applyProposal(proposalId, payload = {}) {
   // 应用提案是不可重放写操作：后端要求带 Idempotency-Key（缺了会 422）
   return api.post(

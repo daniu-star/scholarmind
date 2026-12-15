@@ -11,6 +11,7 @@ import { bindLiveProgress, currentTaskId, pendingUpload } from './v15Live.js';
 import { bindReview, bindAdopt, bindEvidence } from './v15Findings.js';
 import { wireUpload } from './v15Upload.js';
 import { wireExport } from './v15Export.js';
+import { wireUndo, lastApply } from './v15Undo.js';
 import { wireAdoptActions } from './v15Adopt.js';
 import { wirePay, lastOrder, currentProduct, productCopy } from './v15Pay.js';
 
@@ -275,7 +276,18 @@ export function V15Evidence() {
     body: '原文用词 information，未提内推（页 1362）',
     leadTop: 65.82,
   });
-  queueMicrotask(() => bindEvidence(root, currentTaskId()));
+  queueMicrotask(() => {
+    bindEvidence(root, currentTaskId());
+    if (lastApply()) {
+      const a = document.createElement('a');
+      a.className = 'v15-export-alt v15-undo-alt';
+      a.href = '#evidence';
+      a.dataset.v15Undo = '1';
+      a.textContent = '撤销刚才的采纳';
+      root.appendChild(a);
+    }
+    wireUndo(root);
+  });
   return root;
 }
 

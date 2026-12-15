@@ -529,6 +529,18 @@ class ApplyResult(BaseModel):
 # ── 任务快照、事件、成果引用与错误 ──────────────────────────
 
 
+class RevertResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    proposal_id: str
+    document_id: str
+    reverted_from_version_id: str
+    restored_version_text_version_id: str
+    new_version_id: str
+    change_log_artifact_id: Optional[str] = None
+    state_revision: int = Field(ge=1)
+
+
 class TaskSnapshot(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

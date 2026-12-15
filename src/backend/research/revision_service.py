@@ -27,6 +27,7 @@ from .contracts import (
     PRESERVE_DEFAULTS,
     Actor,
     ApplyResult,
+    RevertResult,
     QualityVerdict,
     RevisionHunk,
     new_id,
@@ -1014,6 +1015,175 @@ async def apply_proposal(
         **report,
         "apply_result": result.model_dump(mode="json"),
         "applied_at": proposal.applied_at.isoformat(),
+    }
+    await db.flush()
+    return result
+
+
+async def revert_proposal(
+    db: AsyncSession,
+    actor: Actor,
+    proposal_id: str,
+    *,
+    expected_version_id: str,
+    idempotency_key: Optional[str] = None,
+) -> RevertResult:
+    """撤销一次已采纳的修改：把被采纳前的正文写回成一个新版本。
+
+    历史只追加不改写：撤销不是删除旧版本，而是再追加一个"恢复到采纳前"的版本，
+    这样审计链完整、导出留痕也能对得上。
+    """
+    proposal = await require_proposal(db, actor, proposal_id)
+
+    key: Optional[str] = None
+    if idempotency_key:
+        try:
+            validate_idempotency_key(idempotency_key)
+        except ValueError as exc:
+            raise invalid(
+                "INVALID_IDEMPOTENCY_KEY", "幂等键格式不合法（8–128 位字母数字 ._:-）"
+            ) from exc
+        key = idempotency_key
+
+    report = _as_dict(proposal.validation_report)
+
+    if proposal.status == "reverted":
+        if key and proposal.idempotency_key == key:
+            stored = report.get("revert_result")
+            if isinstance(stored, dict):
+                try:
+                    return RevertResult.model_validate(stored)
+                except ValidationError:
+                    pass
+        raise conflict(
+            "PROPOSAL_ALREADY_REVERTED",
+            "这次采纳已经撤销过了",
+            {"proposal_id": proposal.id, "reverted_version_id": report.get("reverted_version_id")},
+        )
+    if proposal.status != "applied":
+        raise conflict(
+            "PROPOSAL_NOT_APPLIED",
+            "只有已采纳的提案才能撤销",
+            {"proposal_id": proposal.id, "status": proposal.status},
+        )
+
+    applied_version_id = proposal.applied_version_id
+    if not applied_version_id:
+        raise conflict("PROPOSAL_NOT_APPLIED", "该提案没有记录采纳后的版本")
+
+    if not isinstance(expected_version_id, str) or not expected_version_id.strip():
+        raise invalid("MISSING_EXPECTED_VERSION", "必须提供预期版本")
+    if expected_version_id != applied_version_id:
+        raise conflict(
+            "VERSION_CONFLICT",
+            "该提案采纳后又产生了新的修改，请先处理最新版本",
+            {"applied_version_id": applied_version_id, "expected_version_id": expected_version_id},
+        )
+
+    version = await require_version(db, actor, expected_version_id)
+    document = await require_document(db, actor, version.document_id)
+    if document.current_version_id != expected_version_id:
+        raise conflict(
+            "VERSION_CONFLICT",
+            "文档当前版本已变化，无法撤销这次采纳",
+            {"current_version_id": document.current_version_id, "expected_version_id": expected_version_id},
+        )
+
+    base_version = await require_version(db, actor, proposal.base_version_id)
+    restored_text = normalize_text(base_version.text or "")
+    if not restored_text:
+        raise invalid("EMPTY_REVERT_TEXT", "采纳前的版本没有正文，无法撤销")
+
+    max_version_result = await db.execute(
+        select(func.max(DocumentVersion.version_no)).where(
+            DocumentVersion.document_id == document.id
+        )
+    )
+    current_version_no = max_version_result.scalar_one_or_none() or 0
+    new_version = DocumentVersion(
+        id=new_id("ver"),
+        document_id=document.id,
+        version_no=int(current_version_no) + 1,
+        content_hash=text_hash(restored_text),
+        text=restored_text,
+        codepoints=len(restored_text),
+        parse_status="complete",
+        page_count=None,
+        source="revision_rollback",
+    )
+    db.add(new_version)
+    await db.flush()
+
+    for block in _split_blocks(restored_text):
+        db.add(
+            DocumentBlock(
+                id=new_id("blk"),
+                version_id=new_version.id,
+                ordinal=int(block["ordinal"]),
+                kind=str(block["kind"]),
+                text=str(block["text"]),
+                start=int(block["start"]),
+                end=int(block["end"]),
+                section_path=str(block["section_path"]),
+                eligible=bool(block["eligible"]),
+            )
+        )
+
+    document.current_version_id = new_version.id
+    document.content_hash = new_version.content_hash
+    document.updated_at = utcnow()
+
+    hunks = proposal.hunks_json if isinstance(proposal.hunks_json, list) else []
+    log_lines = [
+        "# 撤销记录",
+        "",
+        f"- 提案 {proposal.id}：{len(hunks)} 处修改已撤销",
+        f"- 撤销：第 {version.version_no} 版 → 第 {new_version.version_no} 版（正文恢复到第 {base_version.version_no} 版）",
+        f"- 时间：{utcnow().isoformat()}",
+        "",
+        "撤销不做删除：旧版本仍在版本历史里，导出与审计都能回看到。",
+    ]
+    change_log = await artifact_service.create_artifact(
+        db,
+        owner_id=actor.user_id,
+        task_id=proposal.task_id,
+        kind="change_log",
+        body="\n".join(log_lines),
+        mime="text/markdown",
+        filename=f"revert_log_v{new_version.version_no}.md",
+        validation={
+            "proposal_id": proposal.id,
+            "reverted_from_version_id": version.id,
+            "new_version_id": new_version.id,
+            "hunk_count": len(hunks) if isinstance(hunks, list) else 0,
+        },
+    )
+
+    task_row = (
+        await db.execute(select(ResearchTask).where(ResearchTask.id == proposal.task_id))
+    ).scalar_one_or_none()
+    state_revision = _task_state_revision(task_row)
+    if task_row is not None:
+        task_row.state_revision = state_revision
+        task_row.updated_at = utcnow()
+
+    result = RevertResult(
+        proposal_id=proposal.id,
+        document_id=document.id,
+        reverted_from_version_id=version.id,
+        restored_version_text_version_id=base_version.id,
+        new_version_id=new_version.id,
+        change_log_artifact_id=change_log.id,
+        state_revision=state_revision,
+    )
+
+    proposal.status = "reverted"
+    proposal.idempotency_key = key or proposal.idempotency_key
+    proposal.validation_report = {
+        **report,
+        "revert_result": result.model_dump(mode="json"),
+        "reverted_at": utcnow().isoformat(),
+        "reverted_version_id": new_version.id,
     }
     await db.flush()
     return result
