@@ -103,7 +103,7 @@ body .page.active.v15-adopt .v15-idx-f {
   padding: 0 0 0.1953vh;
   background: transparent;
   cursor: pointer;
-  color: #8f8a7c;
+  color: #a9a392;
   font-family: inherit;
   font-size: 0.7639vw;
   letter-spacing: 0.0694vw;
@@ -111,22 +111,22 @@ body .page.active.v15-adopt .v15-idx-f {
   transition: color 0.18s ease, border-color 0.18s ease;
 }
 
-body .page.active.v15-adopt .v15-idx-f:hover { color: #d9ceb9; }
+body .page.active.v15-adopt .v15-idx-f:hover { color: #ede2cd; }
 
 body .page.active.v15-adopt .v15-idx-f.is-on {
-  color: #efe6d3;
-  border-bottom-color: rgba(158, 66, 51, 0.85);
+  color: #f4ecdb;
+  border-bottom-color: rgba(158, 66, 51, 0.9);
 }
 
 body .page.active.v15-adopt .v15-idx-f:focus-visible {
-  outline: 2px solid #efe6d3;
-  outline-offset: 2px;
+  outline: 1px solid rgba(239, 230, 211, 0.72);
+  outline-offset: 3px;
 }
 
 body .page.active.v15-adopt .v15-idx-f > i {
   font-style: normal;
   margin-left: 0.208vw;
-  color: #6f6a5e;
+  color: #8c866f;
   font-variant-numeric: tabular-nums;
 }
 
