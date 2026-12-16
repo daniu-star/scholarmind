@@ -1867,3 +1867,51 @@ Ardot 的每一屏都是 **1440 × 1024**（1.406 : 1）。实现里把横坐标
 2. **支付关闭时的报错是误导**：`POST /payment/orders` 返回 `503 INTERNAL_ERROR`「服务器内部错误，请稍后重试」，实际是 `PAYMENT_ENABLED=false`；应返回明确文案（`PAYMENT_DISABLED`）。因此付费墙目前只能「看得见、点不动」。
 3. **并发上限 1**：同账号在上一任务未结束时再建任务 → 429 `CONCURRENCY_LIMIT`（文案已可读：「你已有进行中的研究任务，请等待其结束后再提交」）。
 4. 360 网关按 360 账户计费，本次全链测试消耗的是 360 额度。
+
+### 43.4 部署记录（2026-12-16）
+- 提交 `42a3aea docs: record 360 gateway full-chain verification on production`，推送 `origin/main`（`bde9f7a..42a3aea`）与 `origin/merge/main-20261207`。
+- `vercel deploy --prod` → `scholarmind-1usmgto6u`，别名 `www.quannengyanjiu.cn`；线上包 `assets/index-B6scl9cO.js`（与上一版一致，源码未变）。
+- 部署后冒烟：注册 200 → 建项目 201 → 上传 201 → 导出 PDF 201 → 下载 2,749 B `%PDF-1.4`；诊断 7 条 findings；revision 202；连发第二次触发 429 `CONCURRENCY_LIMIT`（设计内）。`/api/v1/health` 返回 `status ok / environment production / version 3.0.0`。
+- 报告目录 `docs/reports/` 体积 552 MB（含各轮截图），只把 `README.md` 提交入库，大图不推送 GitHub。
+
+## 四十四、支付没开的时候，别再报「服务器内部错误」
+
+线上原来点「支付 4.99 元解锁」会弹出 `INTERNAL_ERROR · 服务器内部错误，请稍后重试`。
+用户看到这句话会以为系统坏了、钱可能已经被扣了、过一会儿再来试——其实只是
+`PAYMENT_ENABLED=false`，一个开关没开。
+
+### 44.1 为什么会变成 INTERNAL_ERROR
+
+`src/backend/routers/payment.py` 的 `create_order()` 原本抛的是裸 `HTTPException(503, "支付尚未启用。请在服务端配置商户凭证并设置 PAYMENT_ENABLED=true")`。
+全局异常处理器只对 `AppException` 保留结构化 code，其余 5xx 一律折叠成
+`INTERNAL_ERROR / 服务器内部错误，请稍后重试`——既丢掉了真因，也丢掉了「该怎么办」。
+
+### 44.2 改了什么
+
+- `src/backend/models/error_codes.py` 新增错误码 `PAYMENT_DISABLED`（与既有的
+  `PAYMENT_REQUIRED` 分开：前者是功能没开，后者是用户没买）。
+- `src/backend/routers/payment.py` 的关闭分支改抛 `AppException`：
+  - `code = PAYMENT_DISABLED`
+  - `status_code = 503`
+  - `message = 支付还没开放，稿子先存着，开了就能直接付`
+  - `details = {"payment_enabled": false}`（前端据此判断是不是开关问题）
+- `src/frontend/src/pages/v15/v15Errors.js` 增加 `PAYMENT_DISABLED` 的人话映射：
+  标题「支付还没开放」、建议「稿子先存着，开了就能直接付」。
+
+### 44.3 实测（线上 2026-12-16）
+
+| 项 | 结果 |
+| --- | --- |
+| `POST /api/v1/payment/orders`（新注册账号，已登录） | **503**，`{"success":false,"error":{"code":"PAYMENT_DISABLED","message":"支付还没开放，稿子先存着，开了就能直接付","details":{"payment_enabled":false}}}` |
+| `GET /api/v1/payment/packages` | 200，`payment_enabled: false`（前端可据此禁用按钮） |
+| 页面上点「支付 4.99 元解锁」 | 按钮下方出一行 `支付还没开放 · 稿子先存着，开了就能直接付`，**页面不跳转、不新建订单** |
+| 该行位置 | `x=120 y=866 w=298 h=24`，与按钮（y 648–706）、价格说明（y 916）均无重叠 |
+| 静止帧（未点击时） | 该行 `opacity:0` 不渲染，付费墙与设计稿的逐像素差不变 |
+| 测试 | `src/backend/tests/test_routers/test_payment.py::test_create_order_reports_payment_disabled`（新增）；`pytest -k "payment or error_code or errors or contract"` → **182 passed, 1 skipped** |
+
+### 44.4 还没做
+
+- 前端仍未在 `payment_enabled=false` 时**预先禁用**按钮，而是点击后才告知。
+  更好的做法是进屏读一次 `packages`，若关闭就把 CTA 文案改成「支付暂未开放」并置灰。
+- 真正的收费还需要：`PAYMENT_ENABLED=true` + 支付宝/微信商户参数 + 回签验证，
+  这三项都属于上线前的配置，不在本轮。
