@@ -1766,3 +1766,104 @@ Ardot 的每一屏都是 **1440 × 1024**（1.406 : 1）。实现里把横坐标
 - PDF 里没有页边批注与修订红线（Word 版才有），目前是排好版的干净稿。
 - 没有页眉页脚与页码。
 - 期刊模板仍只支持 `generic`（`src/backend/research/contracts.py:193`）。
+
+## 四十一、采纳也能反悔了（撤销 + 叠页修复）
+
+### 41.1 为什么做这件事
+前一轮上了 PDF 导出，但采纳是单向门：写错了只能重传稿子。校样场景里「改坏了要能退回去」比多一个导出格式重要，所以这一轮补撤销。
+
+### 41.2 撤销是「回到采纳前」的新版本，不是删记录
+- 后端 `POST /api/v1/research/revision-proposals/{id}/revert`（`src/backend/routers/research.py`），实现 `revert_proposal()`（`src/backend/research/revision_service.py`）：要求提案 `status=='applied'`、`expected_version_id` 同时等于 `proposal.applied_version_id` 与文档当前版本，否则 409 `VERSION_CONFLICT`；把 `base_version_id` 的正文追加为**新版本**（`source="revision_rollback"`），并把提案标记 `reverted`。
+- 重复撤销返回 409 `PROPOSAL_ALREADY_REVERTED`（带相同幂等键则返回上次结果），旧版本撤销同样 409 —— 历史只增不改。
+
+### 41.3 实测（本地源码站 + 真后端）
+| 步骤 | 结果 |
+| --- | --- |
+| 采纳一次 | 版本 `ver_a70b5745…` |
+| 点「撤销刚才的采纳」 | 版本变为 `ver_895dc945…`，正文回到采纳前 |
+| 页面 | 自动回到 `#adopt`，0 console error |
+| 二次撤销 | 409 `PROPOSAL_ALREADY_REVERTED` |
+| 旧的版本撤销 | 409 |
+| 后端测试 | `pytest src/backend/tests/test_research -k "revision or revert or apply or export or contract"` → 173 passed |
+
+### 41.4 顺手修掉一个叠页 bug
+直接改 hash 跳 V15 屏（浏览器前进/后退、复制链接打开）时，`src/frontend/src/app/router.js` 的新旧页淡出竞态会把旧页留在文档流：实测 landing（高 5632）把 evidence 顶到 `top=6532`，撤销链接被推到屏幕外。修法：进 V15 屏时同步移除其它 `.page`，不做淡出。修后 `pages=1`、`docH=1024`、撤销链接 `[1012,900]`。
+
+### 41.5 线上
+- 提交 `670077d` → `vercel deploy --prod` → `scholarmind-in0sie2gw`，别名 `www.quannengyanjiu.cn`。
+- 线上分块 `assets/V15Screens-BaV-QTHy.js` 已含「撤销刚才的采纳」，主包 `assets/index-B6scl9cO.js`。
+- **未做线上端到端**：撤销要真采纳过才有入口，而线上账号没有可用额度（`monthly_all` 只写在本地 sqlite），所以线上只验证到「代码已带上、路由正常」。
+
+### 41.6 还没做
+撤销后 `#adopt` 仍按旧任务加载批注（版本已前进，点采纳会 409 → 触发重诊断，行为正确但多一次等待）；撤销没有二次确认（100ms 内连点会打到 409）；撤销历史在 `artifact.validation_report` 里，界面没有「查看撤销记录」。
+
+## 四十二、线上真链路复验（2026-12-15 夜）
+
+### 42.1 能跑通的（线上 www.quannengyanjiu.cn，真库真接口）
+| 步骤 | 结果 |
+| --- | --- |
+| 注册 | 200，`uid 63` |
+| 建项目 | 201 `rproj_fd3c6fb4…` |
+| 上传 Markdown | 201，版本 `rver_4add3f9c…` |
+| 导出 PDF | 201 `art_3c04ac88…` → 下载 **2,749 B，`%PDF-1.4`** |
+
+导出接口的入参有两个坑：必须带 `project_id`（缺了 422 `body.project_id Field required`），必须带 `Idempotency-Key`（缺了 422 `INVALID_IDEMPOTENCY_KEY`）。
+
+### 42.2 跑不通的，以及为什么
+| 步骤 | 结果 | 说明 |
+| --- | --- | --- |
+| 发起诊断（review 任务） | **402 `PAYMENT_REQUIRED`** | `details.capability = external_review`，文案「研究管线仅对付费用户开放」 |
+| 看套餐 | 200，但 `payment_enabled: false`、`methods: []` | 线上 `PAYMENT_ENABLED="false"` |
+| 下单 | **503 `INTERNAL_ERROR`** | 支付关闭时接口没走到「支付未开启」的友好分支，直接抛了内部错误 |
+
+把三条放在一起看，就是一条死路：**诊断要付费 → 支付关着 → 没人付得成 → 没人能诊断**。注册、上传、导出原稿这些不依赖 entitlement 的路径仍然可用。
+
+### 42.3 这不是代码 bug，是配置与商业决策
+环境变量实测（`vercel env pull`）：`FREE_TRIAL_GENERATION_CREDITS="1"`、`PAYMENT_ENABLED="false"`、`PAID_ONLY_MODE` 是 Secret（运行时报「仅对付费用户开放」，即它是开的）。
+两条出路，需要产品侧拍板：
+1. **开试用**：`PAID_ONLY_MODE=false`，让新账号凭 `FREE_TRIAL_GENERATION_CREDITS` 跑通一次（本地一直是这样跑的），付费墙负责第二次起。
+2. **开支付**：`PAYMENT_ENABLED=true` + 配支付宝/微信商户参数，再把「支付关闭」时的 503 从 `INTERNAL_ERROR` 改成 `PAYMENT_DISABLED`（`src/backend/routers/payment.py`）。
+
+### 42.4 顺带记一笔
+`POST /payment/orders` 在支付关闭时返回 `503 INTERNAL_ERROR`，前端只能显示「服务器内部错误，请稍后重试」——这对用户是误导，应改成明确文案。这个问题留到打开支付时一起修。
+
+### 42.5 开试用之后（2026-12-15 23:45 复测）
+按产品决策把线上 `PAID_ONLY_MODE` 改为 `false` 并重新部署（`scholarmind-dbfd61v1o`）。复测同一链路：
+
+| 步骤 | 改之前 | 改之后 |
+| --- | --- | --- |
+| 发起诊断 | 402 `PAYMENT_REQUIRED` | **202** `task_3b62b440…` |
+| 任务运行 120 秒 | — | `recoverable` |
+| 终态 | — | **`MODEL_UNAVAILABLE`**：`provider deepseek / model deepseek-v4-flash / reason quota`，「调用配额已用尽」 |
+
+也就是说：**付费门禁已经让开，现在卡在模型额度**。线上 `.env` 的 `DEEPSEEK_API_KEY` 已经用完（本地能跑是因为本地用的是 360 网关的 key，`LLM_PROVIDER=zhinao`）。
+
+两条路：给 DeepSeek 账号充值，或把线上也临时切到 360 网关（`LLM_PROVIDER=zhinao` + `ZHINAO_API_KEY`，代码里 `src/backend/config.py` 已有这条覆盖逻辑，删掉这两个变量即回官方）。这类凭据配置需要产品侧点头，我没有擅自改。
+
+## 四十三、切 360 网关后的线上全链测试（2026-12-16）
+
+### 43.1 切法（无代码改动，纯环境变量）
+线上 `DEEPSEEK_*` 指向 360 网关：
+`DEEPSEEK_BASE_URL=https://api.360.cn/v1`、`DEEPSEEK_API_KEY=<360 key>`、`DEEPSEEK_MODEL=deepseek/deepseek-v4.1-flash`、`DEEPSEEK_MODEL_FLASH=deepseek/deepseek-v4.1-flash`、`DEEPSEEK_MODEL_PRO=deepseek/deepseek-v4-pro`、`LLM_DISABLE_THINKING=true`。
+重部署 `scholarmind-g5h08zhle`。回退办法：把 `DEEPSEEK_BASE_URL/API_KEY/MODEL*` 改回 DeepSeek 官方值（或删掉 `LLM_DISABLE_THINKING`）。
+注意：360 的 pro 实际 id 是 `deepseek/deepseek-v4-pro`（不是 v4.1-pro，后者 400），`deepseek/deepseek-v4.1-flash` 与 `deepseek/deepseek-v4-pro` 实测都返回 `stop` 且有正文；必须关 thinking，否则 content 为空。
+
+### 43.2 线上全链实测（www.quannengyanjiu.cn，真库）
+| 步骤 | 结果 |
+| --- | --- |
+| 注册 / 建项目 / 上传 | 200 / 201 / 201 |
+| 发起诊断（review） | 202，**3 秒** succeeded，9 条 findings（首条 `critical`） |
+| 修订提案（revision） | 202，succeeded，`prop_0f438690…` 1 个补丁 |
+| 采纳 apply | 200，`ver_74be2785…` |
+| 撤销 revert | 200，`ver_a519861c…`，当前版本与之一致 |
+| 二次撤销 | 409 `PROPOSAL_ALREADY_REVERTED` |
+| 带诊断摘要导出 docx | 200，**37,971 B**（`PK` 头） |
+| 带诊断摘要导出 pdf | 200，**4,541 B**（`%PDF` 头） |
+
+**结论：诊断 → 批注 → 修订 → 采纳 → 撤销 → 导出 在线上完整跑通。**
+
+### 43.3 查到的堵点与卡点
+1. **试用=全站免费**：`PAID_ONLY_MODE=false` 后，`entitlement_service.py:282` 直接放行，review 没有次数上限（实测同账号第 2 次 review 也 202+succeeded）；`FREE_TRIAL_GENERATION_CREDITS=1` 只作用于 generation/revision 计数，不限制 review。当前线上所有诊断不收费、不限次。
+2. **支付关闭时的报错是误导**：`POST /payment/orders` 返回 `503 INTERNAL_ERROR`「服务器内部错误，请稍后重试」，实际是 `PAYMENT_ENABLED=false`；应返回明确文案（`PAYMENT_DISABLED`）。因此付费墙目前只能「看得见、点不动」。
+3. **并发上限 1**：同账号在上一任务未结束时再建任务 → 429 `CONCURRENCY_LIMIT`（文案已可读：「你已有进行中的研究任务，请等待其结束后再提交」）。
+4. 360 网关按 360 账户计费，本次全链测试消耗的是 360 额度。
