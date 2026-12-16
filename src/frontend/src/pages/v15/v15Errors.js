@@ -10,6 +10,7 @@ const BY_CODE = {
   UNAUTHORIZED: ['登录已过期', '重新登录后回来，稿件还在'],
   FORBIDDEN: ['这篇不在你的权限内', '换一个账号或回到工作台'],
   PAYMENT_REQUIRED: ['这篇还没解锁', '先在解锁页买单篇，再回来采纳'],
+  PAYMENT_DISABLED: ['支付还没开放', '稿子先存着，开了就能直接付'],
   ENTITLEMENT_REQUIRED: ['这个动作要额度', '单篇 4.99 元，或月付 39.90 元'],
   NOT_FOUND: ['这个任务找不到了', '可能已被清理，回工作台重新上传'],
   PAYLOAD_TOO_LARGE: ['文件太大', '单篇 20 MB 以内，先拆分再传'],

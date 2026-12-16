@@ -17,7 +17,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import settings
 from ..core.dependencies import get_db, require_admin
+from ..core.exceptions import AppException
 from ..core.logging_config import get_logger
+from ..models.error_codes import ErrorCode
 from ..models.orm import Order, User, UserQuota
 from ..services.entitlement_service import (
     PRODUCTS,
@@ -152,9 +154,13 @@ async def create_order(
     支付宝/微信回调 + 轮询双重保障，无需人工介入。
     """
     if not settings.PAYMENT_ENABLED:
-        raise HTTPException(
+        # 这里是「功能没开」而不是「服务器坏了」：前者要把原因说明白，
+        # 否则前端只会看到 INTERNAL_ERROR，用户以为系统故障。
+        raise AppException(
+            message="支付还没开放，稿子先存着，开了就能直接付",
+            code=ErrorCode.PAYMENT_DISABLED,
             status_code=503,
-            detail="支付尚未启用。请在服务端配置商户凭证并设置 PAYMENT_ENABLED=true",
+            details={"payment_enabled": False},
         )
 
     product = PRODUCTS.get(req.product_id)

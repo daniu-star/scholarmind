@@ -334,3 +334,25 @@ async def test_alipay_notify_app_id_mismatch_rejected(payment_client: AsyncClien
     response = await payment_client.post("/api/v1/payment/alipay/notify", data=form)
     assert response.status_code == 200
     assert response.text == "failure", f"expected 'failure' for app_id mismatch, got: {response.text!r}"
+
+
+@pytest.mark.asyncio
+async def test_create_order_reports_payment_disabled(
+    authed_async_client: AsyncClient, monkeypatch
+):
+    """PAYMENT_ENABLED=False：下单给的是可解释的 PAYMENT_DISABLED，不是 INTERNAL_ERROR。
+
+    线上回归过：这里曾经返回 {"code": "INTERNAL_ERROR", "message": "服务器内部错误"}，
+    用户以为系统坏了；功能没开必须说明白。
+    """
+    monkeypatch.setattr("src.backend.config.settings.PAYMENT_ENABLED", False)
+    response = await authed_async_client.post(
+        "/api/v1/payment/orders",
+        json={"product_id": "paper_once", "payment_method": "alipay"},
+    )
+    assert response.status_code == 503
+    body = response.json()
+    assert body["success"] is False
+    assert body["error"]["code"] == "PAYMENT_DISABLED"
+    assert "支付还没开放" in body["error"]["message"]
+    assert body["error"]["details"]["payment_enabled"] is False
