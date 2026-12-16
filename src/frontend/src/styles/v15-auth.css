@@ -1,0 +1,340 @@
+/* V15 登录 / 注册（#auth）—— 与校样室同一套坐标：x/1440→var(--u)，y/1024→var(--u) */
+
+body .page-container:has(> .page.active.v15-auth) {
+  max-width: none;
+  padding: 0;
+}
+
+body .page.active.v15-auth {
+  --u: min(calc(100vw / 1440), calc(100vh / 1024));
+  --paper: #f2ebdc;
+  --dim: #a9a392;
+  --seal: #8a2e21;
+  --warm: #eb9e85;
+  position: relative;
+  left: calc((100vw - 1440 * var(--u)) / 2);
+  top: calc((100vh - 1024 * var(--u)) / 2);
+  box-sizing: border-box;
+  height: calc(1024 * var(--u));
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  background: #0c0d0d url("/curated/v15/plate-workbench-2880.webp") center / cover no-repeat;
+  color: var(--paper);
+  font-family: "Noto Serif SC v15", "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 右侧表单要坐着读，所以压暗从中间往右加深；左侧留给标题 */
+body .page.active.v15-auth > .v15-auth-veil {
+  position: absolute;
+  inset: 0;
+  background:
+    /* 标题压在书堆上方，先在这里压一块暗，避免一条亮带横穿白字 */
+    radial-gradient(64% 58% at 30% 44%, rgba(8, 9, 9, 0.90) 0%, rgba(8, 9, 9, 0.68) 52%, rgba(8, 9, 9, 0) 100%),
+    linear-gradient(90deg, rgba(8, 9, 9, 0.86) 0%, rgba(8, 9, 9, 0.70) 42%, rgba(8, 9, 9, 0.88) 72%, rgba(8, 9, 9, 0.92) 100%),
+    linear-gradient(180deg, rgba(8, 9, 9, 0.72) 0%, rgba(8, 9, 9, 0.18) 34%, rgba(8, 9, 9, 0.86) 100%);
+  pointer-events: none;
+}
+
+body .page.active.v15-auth > .v15-auth-kicker {
+  position: absolute;
+  left: calc(120 * var(--u));
+  top: calc(250 * var(--u));
+  font-family: Inter, "Noto Sans SC v15", sans-serif;
+  font-size: calc(13 * var(--u));
+  letter-spacing: calc(3.2 * var(--u));
+  color: var(--warm);
+  white-space: nowrap;
+}
+
+body .page.active.v15-auth > .v15-auth-title {
+  position: absolute;
+  left: calc(112 * var(--u));
+  top: calc(290 * var(--u));
+  width: calc(760 * var(--u));
+  margin: 0;
+  padding: 0;
+  font-family: "Noto Serif SC v15", "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
+  font-size: calc(96 * var(--u));
+  font-weight: 700;
+  line-height: 1.28;
+  letter-spacing: calc(3 * var(--u));
+  color: #fffcf4;
+}
+
+body .page.active.v15-auth > .v15-auth-lede {
+  position: absolute;
+  left: calc(120 * var(--u));
+  top: calc(450 * var(--u));
+  width: calc(580 * var(--u));
+  margin: 0;
+  font-size: calc(19 * var(--u));
+  font-weight: 400;
+  line-height: 1.9;
+  color: rgba(237, 229, 214, 0.78);
+}
+body .page.active.v15-auth > .v15-auth-lede b {
+  color: #fffcf4;
+  font-weight: 600;
+}
+
+/* ── 表单 ─────────────────────────────────────────────── */
+body .page.active.v15-auth > .v15-auth-form {
+  position: absolute;
+  left: calc(880 * var(--u));
+  top: calc(250 * var(--u));
+  width: calc(440 * var(--u));
+  margin: 0;
+}
+
+body .page.active.v15-auth .v15-auth-tabs {
+  display: flex;
+  gap: calc(30 * var(--u));
+  margin-bottom: calc(34 * var(--u));
+  border-bottom: 1px solid rgba(239, 230, 211, 0.14);
+}
+
+body .page.active.v15-auth .v15-auth-tab {
+  position: relative;
+  padding: 0 0 calc(12 * var(--u));
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-family: Inter, "Noto Sans SC v15", sans-serif;
+  font-size: calc(13 * var(--u));
+  letter-spacing: calc(2.4 * var(--u));
+  color: var(--dim);
+  transition: color 0.18s ease;
+}
+body .page.active.v15-auth .v15-auth-tab:hover { color: #d8cfbd; }
+body .page.active.v15-auth .v15-auth-tab.is-on { color: #fffcf4; }
+body .page.active.v15-auth .v15-auth-tab.is-on::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--warm);
+}
+body .page.active.v15-auth .v15-auth-tab:focus-visible {
+  outline: 1px solid rgba(239, 230, 211, 0.72);
+  outline-offset: 4px;
+}
+
+body .page.active.v15-auth .v15-auth-field {
+  display: block;
+  position: relative;
+  margin: 0 0 calc(26 * var(--u));
+}
+body .page.active.v15-auth .v15-auth-field[hidden] { display: none; }
+body .page.active.v15-auth .v15-auth-field > span {
+  display: block;
+  margin-bottom: calc(6 * var(--u));
+  font-family: Inter, "Noto Sans SC v15", sans-serif;
+  font-size: calc(11 * var(--u));
+  letter-spacing: calc(2.2 * var(--u));
+  color: var(--dim);
+}
+
+body .page.active.v15-auth .v15-auth-input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: calc(8 * var(--u)) 0 calc(12 * var(--u));
+  border: 0;
+  border-bottom: 1px solid rgba(239, 230, 211, 0.26);
+  border-radius: 0;
+  background: transparent;
+  color: var(--paper);
+  font-family: "Noto Serif SC v15", "Noto Serif SC", serif;
+  font-size: calc(20 * var(--u));
+  line-height: 1.4;
+  outline: none;
+  transition: border-color 0.18s ease;
+}
+body .page.active.v15-auth .v15-auth-input::placeholder {
+  color: rgba(169, 163, 146, 0.62);
+}
+body .page.active.v15-auth .v15-auth-input:focus {
+  border-bottom-color: var(--warm);
+}
+body .page.active.v15-auth .v15-auth-input:-webkit-autofill {
+  -webkit-text-fill-color: var(--paper);
+  transition: background-color 9999s ease-out;
+}
+
+body .page.active.v15-auth .v15-auth-send {
+  position: absolute;
+  right: 0;
+  bottom: calc(10 * var(--u));
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-family: Inter, "Noto Sans SC v15", sans-serif;
+  font-size: calc(12 * var(--u));
+  letter-spacing: calc(1.2 * var(--u));
+  color: var(--warm);
+}
+body .page.active.v15-auth .v15-auth-send:hover { color: #f6b9a4; }
+body .page.active.v15-auth .v15-auth-send:disabled {
+  color: rgba(169, 163, 146, 0.72);
+  cursor: default;
+}
+body .page.active.v15-auth .v15-auth-send:focus-visible {
+  outline: 1px solid rgba(239, 230, 211, 0.72);
+  outline-offset: 4px;
+}
+
+body .page.active.v15-auth .v15-auth-note {
+  min-height: calc(24 * var(--u));
+  margin: calc(2 * var(--u)) 0 calc(14 * var(--u));
+  font-size: calc(14 * var(--u));
+  line-height: 1.55;
+  color: #f2c4b2;
+}
+body .page.active.v15-auth .v15-auth-note.is-ok { color: #a7d6a2; }
+
+body .page.active.v15-auth .v15-auth-actions {
+  display: flex;
+  align-items: center;
+  gap: calc(24 * var(--u));
+}
+
+body .page.active.v15-auth .v15-auth-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: calc(212 * var(--u));
+  height: calc(58 * var(--u));
+  border: 0;
+  border-radius: 0;
+  background: var(--seal);
+  color: #fff7ed;
+  font-family: "Noto Sans SC v15", "Noto Sans SC", sans-serif;
+  font-size: calc(16 * var(--u));
+  letter-spacing: calc(1 * var(--u));
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.18s ease;
+}
+body .page.active.v15-auth .v15-auth-cta:hover { background: #9a3826; }
+body .page.active.v15-auth .v15-auth-cta:disabled {
+  background: rgba(138, 46, 33, 0.55);
+  cursor: default;
+}
+body .page.active.v15-auth .v15-auth-cta:focus-visible {
+  outline: 2px solid #efe6d3;
+  outline-offset: 3px;
+}
+
+body .page.active.v15-auth .v15-auth-switch {
+  padding: calc(6 * var(--u)) 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-family: "Noto Serif SC v15", "Noto Serif SC", serif;
+  font-size: calc(14 * var(--u));
+  color: #c9bea8;
+  text-decoration: underline;
+  text-underline-offset: calc(5 * var(--u));
+  text-decoration-color: rgba(201, 190, 168, 0.5);
+}
+body .page.active.v15-auth .v15-auth-switch:hover { color: #fffcf4; }
+body .page.active.v15-auth .v15-auth-switch:focus-visible {
+  outline: 1px solid rgba(239, 230, 211, 0.72);
+  outline-offset: 3px;
+}
+
+body .page.active.v15-auth > .v15-auth-meta {
+  position: absolute;
+  left: calc(120 * var(--u));
+  top: calc(916 * var(--u));
+  font-family: Inter, "Noto Sans SC v15", sans-serif;
+  font-size: calc(13 * var(--u));
+  letter-spacing: calc(0.6 * var(--u));
+  color: #8f897a;
+  white-space: nowrap;
+}
+
+body .page.active.v15-auth > .v15-auth-folio {
+  position: absolute;
+  right: calc(120 * var(--u));
+  top: calc(916 * var(--u));
+  font-family: Inter, "Noto Sans SC v15", sans-serif;
+  font-size: calc(11 * var(--u));
+  letter-spacing: calc(3 * var(--u));
+  color: #8f897a;
+  white-space: nowrap;
+}
+
+/* 已登录态：标题更长，说明文字往下让一点，不压按钮 */
+body .page.active.v15-auth > .v15-auth-title + .v15-auth-lede { top: calc(470 * var(--u)); }
+
+/* ── 窄屏：单列，从顶部往下读 ─────────────────────────── */
+@media (max-width: 900px) {
+  body .page.active.v15-auth {
+    left: 0;
+    top: 0;
+    height: auto;
+    min-height: 100vh;
+    padding: 92px 24px 40px;
+    overflow: visible;
+    background-position: center top;
+  }
+  body .page.active.v15-auth > .v15-auth-kicker,
+  body .page.active.v15-auth > .v15-auth-title,
+  body .page.active.v15-auth > .v15-auth-lede,
+  body .page.active.v15-auth > .v15-auth-form,
+  body .page.active.v15-auth > .v15-auth-meta,
+  body .page.active.v15-auth > .v15-auth-folio {
+    position: static;
+    width: auto;
+    margin-left: 0;
+    margin-right: 0;
+  }
+  body .page.active.v15-auth > .v15-auth-kicker { margin-bottom: 14px; }
+  body .page.active.v15-auth > .v15-auth-title {
+    font-size: 44px;
+    letter-spacing: 1px;
+    line-height: 1.25;
+    margin-bottom: 18px;
+  }
+  body .page.active.v15-auth > .v15-auth-lede {
+    font-size: 16px;
+    line-height: 1.8;
+    margin-bottom: 30px;
+  }
+  body .page.active.v15-auth > .v15-auth-form { margin-top: 8px; }
+  body .page.active.v15-auth .v15-auth-input { font-size: 18px; }
+  body .page.active.v15-auth .v15-auth-cta {
+    width: 100%;
+    height: 54px;
+    font-size: 16px;
+  }
+  body .page.active.v15-auth .v15-auth-actions {
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+  body .page.active.v15-auth > .v15-auth-meta {
+    margin-top: 34px;
+    white-space: normal;
+    line-height: 1.7;
+  }
+  body .page.active.v15-auth > .v15-auth-folio { margin-top: 10px; }
+}
+
+/* 窄屏下字号不再跟着 --u 缩小（390 宽时 --u≈0.27，13px 会变成 3.5px） */
+@media (max-width: 900px) {
+  body .page.active.v15-auth > .v15-auth-kicker { font-size: 12px; letter-spacing: 2.6px; }
+  body .page.active.v15-auth > .v15-auth-meta { font-size: 13px; letter-spacing: 0.4px; }
+  body .page.active.v15-auth > .v15-auth-folio { font-size: 11px; letter-spacing: 2.4px; margin-top: 8px; }
+  body .page.active.v15-auth .v15-auth-tab { font-size: 13px; letter-spacing: 2px; }
+  body .page.active.v15-auth .v15-auth-field { margin-bottom: 22px; }
+  body .page.active.v15-auth .v15-auth-field > span { font-size: 11px; letter-spacing: 1.8px; margin-bottom: 4px; }
+  body .page.active.v15-auth .v15-auth-send { font-size: 12px; letter-spacing: 1px; bottom: 9px; }
+  body .page.active.v15-auth .v15-auth-note { font-size: 14px; min-height: 22px; margin: 2px 0 12px; }
+  body .page.active.v15-auth .v15-auth-switch { font-size: 14px; }
+}

@@ -79,7 +79,10 @@ function readUser() {
   return {
     on: true,
     name: String(u.nickname || u.name || '未命名'),
-    phone: phone ? phone.replace(/^(\d{3})\d{4}(\d{4})/, '$1****$2') : '',
+    /* 后端存的手机号是 E.164（+86 开头），旧的掩码只认 11 位纯数字 */
+    phone: phone ? (phone.includes('@')
+      ? phone.replace(/^(.{2}).*(@.*)$/, '$1***$2')
+      : phone.replace(/^(\+?86)?(\d{3})\d{4}(\d{4})$/, '$1$2****$3') || phone) : '',
   };
 }
 

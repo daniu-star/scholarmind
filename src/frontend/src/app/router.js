@@ -54,7 +54,7 @@ const pageLoaders = {
   'custom-agent':   () => import('../pages/AgentPage.js').then(m => m.AgentPage),
   'external-reviewer': () => import('../pages/AgentPage.js').then(m => m.AgentPage),
   'settings':       () => import('../pages/v15/InfoPages.js').then(m => m.V15Settings),
-  'auth':           () => import('../pages/AuthPage.js').then(m => m.AuthPage),
+  'auth':           () => import('../pages/v15/V15Auth.js').then(m => m.V15Auth),
   'pricing':        () => import('../pages/v15/PricingPage.js').then(m => m.V15Pricing),
   'writing':        () => import('../pages/WritingWorkspace.js').then(m => m.WritingWorkspace),
   'computational':  () => import('../pages/ComputationalPage.js').then(m => m.ComputationalPage),
@@ -113,7 +113,7 @@ let prevPageId = 'landing';
 
 // 旧链接兼容：#agent 曾与 #researcher 完全同页同参（同一个 AgentPage、同一个 agentId），
 // 是两套入口暴露同一页面造成的重复。保留别名把老链接导到目标页，不再维护第二份路由。
-const ROUTE_ALIASES = { agent: 'researcher' };
+const ROUTE_ALIASES = { agent: 'researcher', homepage: 'landing' };
 
 export function resolveRouteId(pageId) {
   return ROUTE_ALIASES[pageId] || pageId;
@@ -136,6 +136,14 @@ export function initRouter(container) {
   // 首屏也要走别名归一：store 里 currentPage 直接取自 hash，
   // 老书签打开 #agent 时必须落到 researcher，否则查不到 routes 会渲染 404。
   state.currentPage = resolveRouteId(state.currentPage);
+  /* 别名归一后把地址栏也改对：老书签 #homepage 现在显示的是校样室首屏，
+     地址栏留着 #homepage 会让人以为「两个页面」，也容易刷新回旧入口。 */
+  try {
+    const h = window.location.hash.slice(1);
+    if (h && h !== state.currentPage) {
+      window.history.replaceState(null, '', '#' + state.currentPage);
+    }
+  } catch (e) { /* 忽略 */ }
 
   const renderCurrent = () => {
     const pageId = state.currentPage;
@@ -269,7 +277,11 @@ export function initRouter(container) {
   renderCurrent();
 
   window.addEventListener('hashchange', () => {
-    const pageId = resolveRouteId(window.location.hash.slice(1) || 'homepage');
+    const raw = window.location.hash.slice(1) || 'homepage';
+    const pageId = resolveRouteId(raw);
+    if (pageId !== raw) {
+      try { window.history.replaceState(null, '', '#' + pageId); } catch (e) { /* 忽略 */ }
+    }
     state.currentPage = pageId;
   });
 

@@ -19,6 +19,7 @@ export const V15_PAGES = Object.freeze([
   'pricing',
   'about',
   'settings',
+  'auth',
 ]);
 
 /** 当前页是不是 V15 自己的页面 */

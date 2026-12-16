@@ -110,7 +110,22 @@ export function wirePay(root) {
   if (!cta || cta.dataset.payWired === '1') return;
   cta.dataset.payWired = '1';
 
-  const st = { order: null, url: null, timer: 0, started: 0 };
+  const st = { order: null, url: null, timer: 0, started: 0, disabled: false };
+
+  // 支付开关在服务端（PAYMENT_ENABLED）。开着的时候这个请求没人注意；
+  // 关着的时候不能再让按钮看着像能付 —— 点下去才报「支付还没开放」是骗点击。
+  queueMicrotask(() => {
+    paymentApi.listPackages().then((res) => {
+      if (!root.isConnected || !res) return;
+      if (res.payment_enabled !== false) return;
+      st.disabled = true;
+      cta.classList.add('is-off');
+      cta.dataset.payDisabled = '1';
+      const label = cta.querySelector('.v15-cta-text') || cta;
+      label.textContent = '支付暂未开放';
+      note(root, '支付还没开放 · 稿子先存着，开了就能直接付', '');
+    }).catch(() => { /* 读不到目录就按可付处理，点下去仍会拿到准确报错 */ });
+  });
 
   // 跨屏回来还在同一笔下：订单号存在 sessionStorage，
   // 付款仍在进行时切走再回来不能再下一单（会变成两张待支付）。
@@ -161,6 +176,10 @@ export function wirePay(root) {
 
   const go = async (e) => {
     e.preventDefault();
+    if (st.disabled) {
+      note(root, '支付还没开放 · 稿子先存着，开了就能直接付', '');
+      return;
+    }
     if (!token()) {
       // 没登录就不该看到「已解锁」那一屏，直接回工作台走登录
       note(root, '先登录 · 登录后回到这一篇', '');
