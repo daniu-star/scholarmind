@@ -20,6 +20,8 @@ export const V15_PAGES = Object.freeze([
   'about',
   'settings',
   'auth',
+  'consult-external',
+  'consult-assets',
 ]);
 
 /** 当前页是不是 V15 自己的页面 */

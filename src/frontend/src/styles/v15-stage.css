@@ -19,7 +19,8 @@ body .page.active.v15-wb,
 body .page.active.v15-scr,
 body .page.active.v15-pr,
 body .page.active.v15-info,
-body .page.active.v15-auth {
+body .page.active.v15-auth,
+body .page.active.v15-consult {
   --u: min(calc(100vw / 1440), calc(100vh / 1024));
   position: relative;
   left: calc((100vw - 1440 * var(--u)) / 2);
@@ -44,7 +45,8 @@ body .page.active.v15-page > .v15-acts {
 }
 /* 窄屏：登录/注册页走单列从上往下读，不再套 1440 画框的居中偏移 */
 @media (max-width: 900px) {
-  body .page.active.v15-auth {
+  body .page.active.v15-auth,
+  body .page.active.v15-consult {
     left: 0;
     top: 0;
   }

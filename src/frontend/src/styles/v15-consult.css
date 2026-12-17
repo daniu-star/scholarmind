@@ -1,0 +1,528 @@
+/* V15 咨询（#consult-external / #consult-assets）
+   与校样室同一套坐标：设计 px * var(--u)；左侧标题/示例，右侧对话。 */
+
+body .page-container:has(> .page.active.v15-consult) {
+  max-width: none;
+  padding: 0;
+}
+
+body .page.active.v15-consult {
+  --u: min(calc(100vw / 1440), calc(100vh / 1024));
+  --paper: #f2ebdc;
+  --dim: #a9a392;
+  --seal: #8a2e21;
+  --warm: #eb9e85;
+  position: relative;
+  left: calc((100vw - 1440 * var(--u)) / 2);
+  top: calc((100vh - 1024 * var(--u)) / 2);
+  box-sizing: border-box;
+  height: calc(1024 * var(--u));
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  background: #0c0d0d url("/curated/v15/plate-workbench-2880.webp") center / cover no-repeat;
+  color: var(--paper);
+  font-family: "Noto Serif SC v15", "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+body .page.active.v15-consult [hidden] { display: none !important; }
+
+/* 左侧留字、右侧对话坐得住：左半压暗，右半更深一档 */
+body .page.active.v15-consult > .v15-consult-veil {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(60% 56% at 30% 44%, rgba(8, 9, 9, 0.92) 0%, rgba(8, 9, 9, 0.70) 54%, rgba(8, 9, 9, 0) 100%),
+    linear-gradient(90deg, rgba(8, 9, 9, 0.88) 0%, rgba(8, 9, 9, 0.72) 40%, rgba(8, 9, 9, 0.86) 64%, rgba(8, 9, 9, 0.93) 100%),
+    linear-gradient(180deg, rgba(8, 9, 9, 0.74) 0%, rgba(8, 9, 9, 0.20) 34%, rgba(8, 9, 9, 0.88) 100%);
+  pointer-events: none;
+}
+
+body .page.active.v15-consult > .v15-consult-kicker {
+  position: absolute;
+  left: calc(120 * var(--u));
+  top: calc(250 * var(--u));
+  font-family: Inter, "Noto Sans SC v15", sans-serif;
+  font-size: calc(13 * var(--u));
+  letter-spacing: calc(3.2 * var(--u));
+  color: var(--warm);
+  white-space: nowrap;
+}
+
+body .page.active.v15-consult > .v15-consult-title {
+  position: absolute;
+  left: calc(112 * var(--u));
+  top: calc(290 * var(--u));
+  width: calc(620 * var(--u));
+  margin: 0;
+  padding: 0;
+  font-family: "Noto Serif SC v15", "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
+  font-size: calc(96 * var(--u));
+  font-weight: 700;
+  line-height: 1.28;
+  letter-spacing: calc(3 * var(--u));
+  color: #fffcf4;
+  white-space: nowrap;
+}
+
+body .page.active.v15-consult > .v15-consult-lede {
+  position: absolute;
+  left: calc(120 * var(--u));
+  top: calc(452 * var(--u));
+  width: calc(540 * var(--u));
+  margin: 0;
+  font-size: calc(17 * var(--u));
+  font-weight: 400;
+  line-height: 1.9;
+  color: rgba(237, 229, 214, 0.78);
+}
+
+/* 两个对象：外审专家 / 素材收集师（下划线式页签，与登录页同族） */
+body .page.active.v15-consult > .v15-consult-tabs {
+  position: absolute;
+  left: calc(120 * var(--u));
+  top: calc(566 * var(--u));
+  display: flex;
+  align-items: baseline;
+  gap: calc(32 * var(--u));
+  z-index: 3;
+}
+
+body .page.active.v15-consult .v15-consult-tab {
+  position: relative;
+  margin: 0;
+  padding: 0 0 calc(9 * var(--u));
+  border: 0;
+  background: transparent;
+  font-family: "Noto Serif SC v15", "Noto Serif SC", "Songti SC", STSong, SimSun, serif;
+  font-size: calc(19 * var(--u));
+  font-weight: 400;
+  letter-spacing: calc(1.6 * var(--u));
+  color: #a9a392;
+  cursor: pointer;
+  transition: color 0.18s ease;
+}
+
+body .page.active.v15-consult .v15-consult-tab:hover { color: #d8cfbd; }
+body .page.active.v15-consult .v15-consult-tab.is-on { color: #fffcf4; }
+body .page.active.v15-consult .v15-consult-tab.is-on::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(2 * var(--u));
+  background: var(--seal);
+}
+body .page.active.v15-consult .v15-consult-tab:focus-visible {
+  outline: calc(2 * var(--u)) solid #efe6d3;
+  outline-offset: calc(4 * var(--u));
+}
+
+body .page.active.v15-consult > .v15-consult-ask {
+  position: absolute;
+  left: calc(120 * var(--u));
+  top: calc(630 * var(--u));
+  font-family: Inter, "Noto Sans SC v15", sans-serif;
+  font-size: calc(11 * var(--u));
+  letter-spacing: calc(2.4 * var(--u));
+  color: rgba(169, 163, 146, 0.85);
+}
+
+body .page.active.v15-consult > .v15-consult-chips {
+  position: absolute;
+  left: calc(120 * var(--u));
+  top: calc(660 * var(--u));
+  width: calc(560 * var(--u));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  z-index: 2;
+}
+
+body .page.active.v15-consult .v15-consult-chips li + li { margin-top: calc(14 * var(--u)); }
+
+body .page.active.v15-consult .v15-consult-chip {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font-family: "Noto Serif SC v15", "Noto Serif SC", "Songti SC", STSong, SimSun, serif;
+  font-size: calc(15 * var(--u));
+  line-height: 1.6;
+  letter-spacing: calc(0.4 * var(--u));
+  color: #cfc5b1;
+  cursor: pointer;
+  border-bottom: calc(1 * var(--u)) solid transparent;
+  transition: color 0.18s ease, border-color 0.18s ease;
+}
+
+body .page.active.v15-consult .v15-consult-chip:hover {
+  color: #fffcf4;
+  border-bottom-color: rgba(235, 158, 133, 0.55);
+}
+body .page.active.v15-consult .v15-consult-chip:focus-visible {
+  outline: calc(2 * var(--u)) solid #efe6d3;
+  outline-offset: calc(3 * var(--u));
+}
+
+/* 右栏：消息列表 + 提示 + 输入条 */
+body .page.active.v15-consult > .v15-consult-panel {
+  position: absolute;
+  /* 右栏离大标题留出 ~80px，避免「眼」字顶到对话起头 */
+  left: calc(818 * var(--u));
+  /* 顶栏导航与左侧 kicker 同高（250）；对话栏从 292 开始，给它让出 20px 的呼吸带 */
+  top: calc(292 * var(--u));
+  width: calc(502 * var(--u));
+  height: calc(600 * var(--u));
+  display: flex;
+  flex-direction: column;
+  z-index: 3;
+}
+
+body .page.active.v15-consult .v15-consult-log {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0 calc(8 * var(--u)) 0 0;
+  list-style: none;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(239, 230, 211, 0.28) transparent;
+  /* 滚到顶部时行会被切一半；加一道很轻的渐隐，让它读作「上面还有」而不是重影 */
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, rgba(0, 0, 0, 0.35) 7px, #000 16px);
+  mask-image: linear-gradient(to bottom, transparent 0, rgba(0, 0, 0, 0.35) 7px, #000 16px);
+}
+
+body .page.active.v15-consult .v15-consult-log::-webkit-scrollbar { width: 4px; }
+body .page.active.v15-consult .v15-consult-log::-webkit-scrollbar-thumb {
+  background: rgba(239, 230, 211, 0.26);
+  border-radius: 2px;
+}
+
+body .page.active.v15-consult .v15-consult-hint {
+  padding-top: calc(6 * var(--u));
+  font-size: calc(15 * var(--u));
+  line-height: 1.8;
+  color: rgba(169, 163, 146, 0.75);
+}
+
+body .page.active.v15-consult .v15-consult-msg {
+  margin: 0 0 calc(20 * var(--u));
+  padding: 0;
+}
+
+body .page.active.v15-consult .v15-consult-who {
+  display: block;
+  margin-bottom: calc(6 * var(--u));
+  font-family: Inter, "Noto Sans SC v15", sans-serif;
+  font-size: calc(10.5 * var(--u));
+  letter-spacing: calc(2.4 * var(--u));
+  color: rgba(169, 163, 146, 0.88);
+}
+
+body .page.active.v15-consult .v15-consult-body {
+  font-size: calc(16 * var(--u));
+  line-height: 1.86;
+  letter-spacing: calc(0.2 * var(--u));
+  color: #efe6d3;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+body .page.active.v15-consult .v15-consult-msg.is-user .v15-consult-body {
+  padding-left: calc(14 * var(--u));
+  border-left: calc(2 * var(--u)) solid rgba(235, 158, 133, 0.72);
+  color: #fffcf4;
+}
+
+body .page.active.v15-consult .v15-consult-msg.is-ai .v15-consult-body {
+  color: #f2ead8;
+}
+
+
+/* 模型回答是 Markdown：done 之后渲染成 HTML，这里只补窄栏里的基础排版 */
+body .page.active.v15-consult .v15-consult-body.is-md {
+  white-space: normal;
+}
+body .page.active.v15-consult .v15-consult-body.is-md > :first-child { margin-top: 0; }
+body .page.active.v15-consult .v15-consult-body.is-md > :last-child { margin-bottom: 0; }
+body .page.active.v15-consult .v15-consult-body.is-md p { margin: 0 0 calc(9 * var(--u)); }
+body .page.active.v15-consult .v15-consult-body.is-md strong { color: #fffcf4; font-weight: 700; }
+body .page.active.v15-consult .v15-consult-body.is-md em { color: #fffcf4; font-style: normal; border-bottom: calc(1 * var(--u)) solid rgba(235, 158, 133, 0.5); }
+body .page.active.v15-consult .v15-consult-body.is-md h1,
+body .page.active.v15-consult .v15-consult-body.is-md h2,
+body .page.active.v15-consult .v15-consult-body.is-md h3,
+body .page.active.v15-consult .v15-consult-body.is-md h4 {
+  margin: calc(14 * var(--u)) 0 calc(6 * var(--u));
+  font-size: calc(16.5 * var(--u));
+  font-weight: 700;
+  line-height: 1.5;
+  color: #fffcf4;
+}
+body .page.active.v15-consult .v15-consult-body.is-md ul,
+body .page.active.v15-consult .v15-consult-body.is-md ol {
+  margin: 0 0 calc(9 * var(--u));
+  padding-left: calc(22 * var(--u));
+}
+body .page.active.v15-consult .v15-consult-body.is-md li { margin: 0 0 calc(4 * var(--u)); }
+body .page.active.v15-consult .v15-consult-body.is-md code {
+  padding: calc(1 * var(--u)) calc(5 * var(--u));
+  background: rgba(255, 255, 255, 0.08);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+  color: #f4ecdb;
+}
+body .page.active.v15-consult .v15-consult-body.is-md pre {
+  margin: 0 0 calc(9 * var(--u));
+  padding: calc(10 * var(--u)) calc(12 * var(--u));
+  background: rgba(0, 0, 0, 0.34);
+  overflow-x: auto;
+}
+body .page.active.v15-consult .v15-consult-body.is-md pre code { padding: 0; background: transparent; }
+body .page.active.v15-consult .v15-consult-body.is-md blockquote {
+  margin: 0 0 calc(9 * var(--u));
+  padding-left: calc(12 * var(--u));
+  border-left: calc(2 * var(--u)) solid rgba(235, 158, 133, 0.6);
+  color: #cfc5b1;
+}
+body .page.active.v15-consult .v15-consult-body.is-md table {
+  width: 100%;
+  margin: 0 0 calc(10 * var(--u));
+  border-collapse: collapse;
+  font-size: calc(13.5 * var(--u));
+  line-height: 1.6;
+}
+body .page.active.v15-consult .v15-consult-body.is-md th,
+body .page.active.v15-consult .v15-consult-body.is-md td {
+  padding: calc(5 * var(--u)) calc(8 * var(--u));
+  border: calc(1 * var(--u)) solid rgba(239, 230, 211, 0.20);
+  text-align: left;
+  vertical-align: top;
+}
+body .page.active.v15-consult .v15-consult-body.is-md th { color: #fffcf4; font-weight: 600; }
+body .page.active.v15-consult .v15-consult-body.is-md a { color: #eb9e85; }
+body .page.active.v15-consult .v15-consult-body.is-md hr {
+  margin: calc(12 * var(--u)) 0;
+  border: 0;
+  border-top: calc(1 * var(--u)) solid rgba(239, 230, 211, 0.18);
+}
+
+body .page.active.v15-consult .v15-consult-msg.is-err .v15-consult-body {
+  color: #f2c4b2;
+}
+
+body .page.active.v15-consult .v15-consult-msg.is-streaming .v15-consult-body::after {
+  content: "▍";
+  margin-left: calc(2 * var(--u));
+  color: var(--warm);
+  animation: v15-consult-blink 1s steps(2, start) infinite;
+}
+
+@keyframes v15-consult-blink {
+  to { visibility: hidden; }
+}
+
+body .page.active.v15-consult .v15-consult-note {
+  flex: 0 0 auto;
+  min-height: calc(26 * var(--u));
+  margin: calc(8 * var(--u)) 0 0;
+  font-size: calc(13 * var(--u));
+  line-height: 1.6;
+  color: var(--warm);
+}
+body .page.active.v15-consult .v15-consult-note.is-bad { color: #f2c4b2; }
+body .page.active.v15-consult .v15-consult-link {
+  color: #f4ecdb;
+  text-decoration: underline;
+  text-underline-offset: calc(3 * var(--u));
+}
+body .page.active.v15-consult .v15-consult-link:hover { color: #fff; }
+
+body .page.active.v15-consult .v15-consult-composer {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: stretch;
+  gap: calc(12 * var(--u));
+  margin: 0;
+}
+
+body .page.active.v15-consult .v15-consult-input {
+  flex: 1 1 auto;
+  box-sizing: border-box;
+  height: calc(58 * var(--u));
+  padding: calc(16 * var(--u)) calc(16 * var(--u));
+  border: calc(1 * var(--u)) solid rgba(239, 230, 211, 0.30);
+  border-radius: 0;
+  background: rgba(10, 11, 12, 0.62);
+  color: #f4ecdb;
+  font-family: "Noto Serif SC v15", "Noto Serif SC", "Songti SC", STSong, SimSun, serif;
+  font-size: calc(15 * var(--u));
+  line-height: 1.6;
+  resize: none;
+  outline: none;
+  transition: border-color 0.18s ease;
+}
+body .page.active.v15-consult .v15-consult-input::placeholder { color: rgba(169, 163, 146, 0.72); }
+body .page.active.v15-consult .v15-consult-input:focus {
+  border-color: rgba(235, 158, 133, 0.85);
+}
+
+body .page.active.v15-consult .v15-consult-send {
+  flex: 0 0 auto;
+  width: calc(96 * var(--u));
+  margin: 0;
+  padding: 0;
+  border: calc(1 * var(--u)) solid transparent;
+  border-radius: 0;
+  background: var(--seal);
+  color: #fcf7ee;
+  font-family: "Noto Sans SC v15", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: calc(15 * var(--u));
+  font-weight: 500;
+  letter-spacing: calc(1 * var(--u));
+  cursor: pointer;
+  transition: background-color 0.18s ease;
+}
+body .page.active.v15-consult .v15-consult-send:hover { background: #9a3826; }
+body .page.active.v15-consult .v15-consult-send:disabled {
+  background: transparent;
+  border-color: rgba(239, 230, 211, 0.34);
+  color: #a9a392;
+  cursor: default;
+}
+body .page.active.v15-consult .v15-consult-send:focus-visible {
+  outline: calc(2 * var(--u)) solid #efe6d3;
+  outline-offset: calc(3 * var(--u));
+}
+
+/* 未登录：不说「发不出去」，直接告诉先登录，并留出去处 */
+body .page.active.v15-consult .v15-consult-gate {
+  flex: 0 0 auto;
+  padding: calc(18 * var(--u)) 0 0;
+  border-top: calc(1 * var(--u)) solid rgba(239, 230, 211, 0.18);
+}
+body .page.active.v15-consult .v15-consult-gate p {
+  margin: 0 0 calc(14 * var(--u));
+  font-size: calc(16 * var(--u));
+  color: #e6dcc6;
+}
+body .page.active.v15-consult .v15-consult-go {
+  margin: 0;
+  padding: calc(11 * var(--u)) calc(22 * var(--u));
+  border: calc(1 * var(--u)) solid rgba(235, 158, 133, 0.7);
+  border-radius: 0;
+  background: transparent;
+  color: #eb9e85;
+  font-family: "Noto Sans SC v15", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: calc(14 * var(--u));
+  letter-spacing: calc(1 * var(--u));
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+body .page.active.v15-consult .v15-consult-go:hover {
+  background: rgba(235, 158, 133, 0.14);
+  color: #fffcf4;
+}
+body .page.active.v15-consult .v15-consult-go:focus-visible {
+  outline: calc(2 * var(--u)) solid #efe6d3;
+  outline-offset: calc(3 * var(--u));
+}
+
+/* 页脚：与其它屏同族的说明 + 页码 */
+body .page.active.v15-consult > .v15-consult-meta {
+  position: absolute;
+  left: calc(120 * var(--u));
+  top: calc(916 * var(--u));
+  font-family: "Noto Serif SC v15", "Noto Serif SC", "Songti SC", STSong, SimSun, serif;
+  font-size: calc(14 * var(--u));
+  letter-spacing: calc(0.8 * var(--u));
+  color: rgba(219, 204, 179, 0.55);
+  white-space: nowrap;
+}
+
+body .page.active.v15-consult > .v15-consult-folio {
+  position: absolute;
+  left: calc(1232 * var(--u));
+  top: calc(916 * var(--u));
+  font-family: Inter, "Noto Sans SC v15", sans-serif;
+  font-size: calc(11 * var(--u));
+  letter-spacing: calc(3 * var(--u));
+  color: rgba(219, 204, 179, 0.55);
+  white-space: nowrap;
+}
+
+/* 右上角导航：与首屏同位（kicker 那一行右端） */
+body .page.active.v15-consult > .v15-topnav {
+  position: absolute;
+  left: calc(120 * var(--u));
+  right: calc(120 * var(--u));
+  top: calc(250 * var(--u));
+  z-index: 5;
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: calc(32 * var(--u));
+  font-family: Inter, "Noto Sans SC v15", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: calc(13 * var(--u));
+  font-weight: 400;
+  line-height: calc(20 * var(--u));
+  letter-spacing: calc(3.2 * var(--u));
+  color: #a9a392;
+}
+body .page.active.v15-consult > .v15-topnav .v15-topnav-link {
+  color: inherit;
+  text-decoration: none;
+  padding: 0;
+  border-bottom: calc(1 * var(--u)) solid transparent;
+  transition: color 0.18s ease, border-color 0.18s ease;
+}
+body .page.active.v15-consult > .v15-topnav .v15-topnav-link:hover {
+  color: #efe6d3;
+  border-bottom-color: rgba(239, 230, 211, 0.42);
+}
+body .page.active.v15-consult > .v15-topnav .v15-topnav-link:focus-visible {
+  outline: calc(2 * var(--u)) solid #efe6d3;
+  outline-offset: calc(3 * var(--u));
+}
+body .page.active.v15-consult > .v15-topnav .is-account { color: #eb9e84; }
+
+/* 窄屏：左右栏叠成竖排，对话区给足高度 */
+@media (max-width: 900px) {
+  body .page.active.v15-consult {
+    height: auto;
+    min-height: 100vh;
+    overflow: visible;
+    left: 0;
+    top: 0;
+    padding: 0 0 40px;
+  }
+  body .page.active.v15-consult > .v15-consult-kicker { left: 24px; top: 92px; font-size: 12px; letter-spacing: 2.6px; }
+  body .page.active.v15-consult > .v15-topnav { left: 24px; right: 24px; top: 92px; font-size: 12px; letter-spacing: 2px; gap: 18px; }
+  body .page.active.v15-consult > .v15-consult-title { left: 22px; top: 120px; width: auto; font-size: 46px; letter-spacing: 2px; white-space: normal; }
+  /* 用 padding 而不是 margin：整页第一个流内元素的 margin-top 会塌陷穿到 body，
+     把整页往下推 210px（实测 body y=210）。 */
+  body .page.active.v15-consult > .v15-consult-lede { position: static; width: auto; margin: 0 24px; padding-top: 210px; font-size: 15px; line-height: 1.85; }
+  body .page.active.v15-consult > .v15-consult-tabs { position: static; margin: 18px 24px 0; gap: 24px; }
+  body .page.active.v15-consult .v15-consult-tab { font-size: 16px; }
+  body .page.active.v15-consult > .v15-consult-ask { position: static; margin: 22px 24px 0; }
+  body .page.active.v15-consult > .v15-consult-chips { position: static; width: auto; margin: 8px 24px 0; }
+  body .page.active.v15-consult .v15-consult-chip { font-size: 14px; }
+  body .page.active.v15-consult > .v15-consult-panel { position: static; width: auto; height: auto; margin: 26px 24px 0; }
+  body .page.active.v15-consult .v15-consult-log { flex: none; max-height: 46vh; overflow-y: auto; }
+  body .page.active.v15-consult .v15-consult-body { font-size: 15px; }
+  body .page.active.v15-consult .v15-consult-input { height: 48px; padding: 12px; font-size: 15px; }
+  body .page.active.v15-consult .v15-consult-send { width: 76px; font-size: 14px; }
+  body .page.active.v15-consult > .v15-consult-meta { position: static; margin: 26px 24px 0; font-size: 12px; white-space: normal; }
+  body .page.active.v15-consult > .v15-consult-folio { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body .page.active.v15-consult .v15-consult-msg.is-streaming .v15-consult-body::after { animation: none; }
+  body .page.active.v15-consult .v15-consult-tab,
+  body .page.active.v15-consult .v15-consult-chip,
+  body .page.active.v15-consult .v15-consult-send,
+  body .page.active.v15-consult .v15-consult-input { transition: none; }
+}

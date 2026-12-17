@@ -12,6 +12,7 @@
 import { createElement } from './dom.js';
 
 const LINKS = [
+  { label: '咨询', page: 'consult-external' },
   { label: '价格', page: 'pricing' },
   { label: '关于', page: 'about' },
 ];

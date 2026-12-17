@@ -40,28 +40,14 @@ function PageErrorPage(onRetry) {
 // Code-split page loaders — each page dynamically imported
 const pageLoaders = {
   'landing':        () => import('../pages/LandingPage.js').then(m => m.LandingPage),
-  'homepage':       () => import('../pages/HomePage.js').then(m => m.HomePage),
-  'engineering':    () => import('../pages/ResearchTypePage.js').then(m => m.ResearchTypePage),
-  'science':        () => import('../pages/ResearchTypePage.js').then(m => m.ResearchTypePage),
-  'humanities':     () => import('../pages/ResearchTypePage.js').then(m => m.ResearchTypePage),
-  'interdisciplinary': () => import('../pages/ResearchTypePage.js').then(m => m.ResearchTypePage),
-  'readiness':      () => import('../pages/ReadinessPage.js').then(m => m.ReadinessPage),
-  'researcher':     () => import('../pages/AgentPage.js').then(m => m.AgentPage),
-  'reviewer':       () => import('../pages/AgentPage.js').then(m => m.AgentPage),
-  'architect':      () => import('../pages/AgentPage.js').then(m => m.AgentPage),
-  'synthesizer':    () => import('../pages/AgentPage.js').then(m => m.AgentPage),
-  'polisher':       () => import('../pages/AgentPage.js').then(m => m.AgentPage),
-  'custom-agent':   () => import('../pages/AgentPage.js').then(m => m.AgentPage),
-  'external-reviewer': () => import('../pages/AgentPage.js').then(m => m.AgentPage),
   'settings':       () => import('../pages/v15/InfoPages.js').then(m => m.V15Settings),
   'auth':           () => import('../pages/v15/V15Auth.js').then(m => m.V15Auth),
   'pricing':        () => import('../pages/v15/PricingPage.js').then(m => m.V15Pricing),
-  'writing':        () => import('../pages/WritingWorkspace.js').then(m => m.WritingWorkspace),
-  'computational':  () => import('../pages/ComputationalPage.js').then(m => m.ComputationalPage),
   'about':          () => import('../pages/v15/InfoPages.js').then(m => m.V15About),
-  'research':       () => import('../pages/ResearchWorkspace.js').then(m => m.ResearchWorkspace),
-  'asset-collector': () => import('../pages/AgentPage.js').then(m => m.AgentPage),
   'workspace':      () => import('../pages/v15/WorkbenchPage.js').then(m => m.V15Workbench),
+
+  'consult-external': () => import('../pages/v15/ConsultPage.js').then(m => m.V15Consult),
+  'consult-assets':   () => import('../pages/v15/ConsultPage.js').then(m => m.V15Consult),
 
   'review-overview': () => import('../pages/v15/V15Screens.js').then(m => m.V15Review),
   'diagnosing':      () => import('../pages/v15/V15Screens.js').then(m => m.V15Diagnosing),
@@ -76,6 +62,8 @@ const pageLoaders = {
 const routes = {
   'landing':        { title: 'ScholarMind', props: {} },
   'workspace':      { title: '工作台', props: {} },
+  'consult-external': { title: '外审专家', props: { agentId: 'external_reviewer' } },
+  'consult-assets':   { title: '素材收集师', props: { agentId: 'asset_collector' } },
   'review-overview': { title: '批注总览', props: {} },
   'diagnosing':      { title: '诊断中', props: {} },
   'adopt':           { title: '逐条采纳', props: {} },
@@ -84,27 +72,10 @@ const routes = {
   'empty':           { title: '空态', props: {} },
   'paywall':         { title: '付费墙', props: {} },
   'order':           { title: '下单回执', props: {} },
-  'homepage':       { title: 'ScholarMind · 工作台', props: {} },
-  'engineering':    { title: '工科',     props: { discipline: 'engineering' } },
-  'science':        { title: '理科',     props: { discipline: 'science' } },
-  'humanities':     { title: '人文社科', props: { discipline: 'humanities' } },
-  'interdisciplinary': { title: '交叉学科', props: { discipline: 'interdisciplinary' } },
-  'readiness':      { title: '研究准备度', props: {} },
-  'researcher':     { title: '研究员对话', props: { agentId: 'researcher' } },
-  'reviewer':       { title: '审查员对话', props: { agentId: 'reviewer' } },
-  'architect':      { title: '架构师对话', props: { agentId: 'architect' } },
-  'synthesizer':    { title: '综述员对话', props: { agentId: 'synthesizer' } },
-  'polisher':       { title: '润色员对话', props: { agentId: 'polisher' } },
-  'custom-agent':   { title: '自定义Agent', props: { agentId: 'custom' } },
-  'external-reviewer': { title: '外审专家对话', props: { agentId: 'external_reviewer' } },
   'settings':       { title: '设置', props: {} },
   'auth':           { title: '登录', props: {} },
   'pricing':        { title: '套餐', props: {} },
-  'writing':        { title: '写作工作台', props: {} },
-  'computational':  { title: '计算社会科学', props: {} },
   'about':          { title: '关于 · 校对室', props: {} },
-  'research':       { title: '研究工作区', props: {} },
-  'asset-collector': { title: '素材收集师', props: { agentId: 'asset_collector' } },
 };
 
 // Track navigation direction for transitions
@@ -119,11 +90,28 @@ let prevPageId = 'landing';
 //   #writing（旧的写作工作台，最终产出就是带批注的稿子）→ #export（导出版本）
 // 这样「旧地址」不会再把人带进另一套界面。
 const ROUTE_ALIASES = {
+  // 旧地址一律归到校样室的对应屏，不再把人带进另一套界面。
+  // 仍保留的旧链接：agent / researcher / research → 工作台；writing → 导出版本；
+  // homepage → 首屏；两个还有价值的对话（外审专家、素材收集师）→ 咨询屏；
+  // 其余旧外壳页面全部下线，旧书签照样能落到最接近的一屏。
   agent: 'researcher',
   researcher: 'workspace',
   research: 'workspace',
   writing: 'export',
   homepage: 'landing',
+  reviewer: 'review-overview',
+  'external-reviewer': 'consult-external',
+  'asset-collector': 'consult-assets',
+  architect: 'workspace',
+  synthesizer: 'workspace',
+  polisher: 'adopt',
+  'custom-agent': 'workspace',
+  computational: 'workspace',
+  readiness: 'landing',
+  engineering: 'landing',
+  science: 'landing',
+  humanities: 'landing',
+  interdisciplinary: 'landing',
 };
 
 export function resolveRouteId(pageId) {
