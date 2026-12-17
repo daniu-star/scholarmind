@@ -2035,3 +2035,65 @@ export function resolveRouteId(pageId) {
 剩下 13 条旧外壳路由没有校样室对应屏（沟通类 7 个：审查员 / 架构师 / 综述员 / 润色员 / 自定义 / 外审专家 / 素材收集师；
 计算社会科学、研究准备度、四个学科页）。它们现在只能通过旧地址进入，页面内没有指向它们的入口，
 全局导航在所有旧页面上都带「校样室」按钮可以回校样室。下一步二选一：在 V15 里重做，或者把旧地址也归一后下线这些页面。
+
+## 四十七、把外审专家和素材收集师接进校样室（旧地址全部归一）
+
+这两条对话原来藏在旧外壳里（`#external-reviewer`、`#asset-collector`），是旧路由里最后
+「页面上还有正经东西」的两条。这次把它们搬进 V15：一屏两页签，旧地址直接指过来；
+剩下没搬的旧路由一并归一，旧页面不再可达。
+
+| 页签 | 路由 | 对应旧地址 | 用哪个 agent | 谁能用 |
+|---|---|---|---|---|
+| 外审专家 | `#consult-external` | `#external-reviewer` | `external_reviewer` | 进阶包 / 月度会员 |
+| 素材收集师 | `#consult-assets` | `#asset-collector` | `asset_collector` | 已付费账号 |
+
+### 47.1 这屏做什么
+
+- 左边问题、右边回答；两个页签各有自己的示例问题和独立会话（切页签不会把上一个 agent 的对话带过去）。
+- 未登录时输入框收起，换成「先登录，再问作者怎么想」+「去登录 →」，登录后回这一屏。
+- 回答流式返回，结束后渲染成 Markdown（标题、列表、表格、加粗、行内代码、链接）。
+- 错误说清楚怎么办：401 回登录页；402/403 原样显示后台文案并给「看价格」；429 让你慢一点；断网说没连上。
+- 素材收集师这边**没有做检索面板**：素材库检索现在外网超时（openverse 连不上），硬塞一个空列表是骗人。
+  文案里写明了「不会凭空给链接，检索与许可核对仍以素材库为准」。
+
+### 47.2 旧路由归一表（18 条）
+
+| 旧地址 | 落到 | 旧地址 | 落到 |
+|---|---|---|---|
+| `#external-reviewer` | `#consult-external` | `#asset-collector` | `#consult-assets` |
+| `#reviewer` | `#review-overview` | `#polisher` | `#adopt` |
+| `#architect` `#synthesizer` `#custom-agent` `#computational` | `#workspace` | `#readiness` `#engineering` `#science` `#humanities` `#interdisciplinary` | `#landing` |
+| `#researcher` `#research` `#agent` | `#workspace` | `#writing` | `#export` |
+| `#homepage` | `#landing` | — | — |
+
+地址栏也会改写：进来是 `#external-reviewer`，停稳后显示 `#consult-external`。旧路由（`homepage`/`researcher`/`reviewer` 等 13 条）
+已从 `router.js` 的 `pageLoaders` 与 `routes` 里删掉，旧页面文件保留但不可达 —— 站内再没有「点一下掉回旧外壳」的口子。
+
+### 47.3 过程中修掉的三个真问题
+
+| 现象 | 根因 | 修法 |
+|---|---|---|
+| 390 宽整页下移 210px | 窄屏 `.v15-consult-lede` 的 `margin-top:210px` 与 body 外边距塌陷 | 改 `padding-top` |
+| 顶栏导航压住对话栏第一行 | 两者都从 y=250 起；标题右缘顶到右栏 | 对话栏下移到 292，右栏移到 x=818、宽 502 |
+| 回答里原样显示 `**` 和 `|` | 源码直跑没有打包器，`import('marked')` 裸导入会失败 | `mdToHtml` 兜底渲染器，`onDone` 后渲染 |
+
+### 47.4 实测
+
+| 项 | 结果 |
+|---|---|
+| 几何（1440×1024） | kicker `[120,250]`、标题 `[112,291,620,123]`、页签 `y572`、示例 `y677`、右栏 `[818,292,502,600]`、meta `y931` |
+| 未登录 | gate 可见、输入框隐藏、导航「咨询 价格 关于 登录」；点「去登录」落 `#auth` 并记 `sm_after_login` |
+| 外审专家回答 | 409 字，约 3 秒；素材收集师 301 字，约 2.9 秒；Markdown 已渲染、无残留 `**` |
+| 切页签 | 标题/眉标/提示随之切换，两 agent 消息互不串；0 console error |
+| 390 宽 | `scrollWidth=390`、无横向溢出；标题 `[22,120,288,59]` |
+| 18 条旧地址 | 全部落到预期 V15 屏，`bad: []`、`errs: []` |
+| 线上（部署 `scholarmind-fmoc2tg21`） | 门禁正常、`#external-reviewer`→`#consult-external`、`#asset-collector`→`#consult-assets`、`#reviewer`→`#review-overview`、`#polisher`→`#adopt`、`#computational`→`#workspace`，0 console error |
+
+证据图：`shots/consult/consult-gate.png`（未登录）、`consult-external.png`、`consult-assets.png`、`consult-390.png`、`consult-prod-gate.png`。
+
+### 47.5 还没做
+
+- 外审专家 / 素材收集师只做了对话；素材库检索面板、外审报告导出还没做。
+- 回答没有「重新生成」，也没有中断正在生成的按钮。
+- 对话历史只保在当前页面内存里，刷新即清（后端有历史接口，但没有接「历史回看」）。
+- 其余旧页面（计算社会科学、研究准备度、四个学科页）已经下线归一，能力本身没搬进 V15。
