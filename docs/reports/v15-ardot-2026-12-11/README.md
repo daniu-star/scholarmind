@@ -1969,3 +1969,69 @@ Ardot 的每一屏都是 **1440 × 1024**（1.406 : 1）。实现里把横坐标
 - 改密码 / 忘记密码（后端有发送验证码，没有重置密码端点）。
 - 第三方登录（微信 / GitHub 未接）。
 - 登录后回到「刚才那一屏」只覆盖了 `sm_after_login` 一条；从合作者链接 / 分享进来触发的登录还没有回跳参数。
+
+## 四十六、旧入口的最后一公里：researcher / writing / research / agent 归一到校样室
+
+`#homepage` 归一之后，旧外壳里还剩两个「只认旧地址」的入口：`#researcher`（研究员对话）与
+`#writing`（写作工作台）。它们不是导航项，只能靠书签或外部链接进来，一进来就是另一套界面。
+这一轮把这两个（连同与它们同源的 `#research`、`#agent`）接到校样室的对应屏。
+
+### 46.1 映射
+
+| 旧地址 | 是什么 | 现在落到 |
+|---|---|---|
+| `#researcher` | 研究员对话（旧 AgentPage） | `#workspace` 稿件工作台 |
+| `#research` | 研究工作区（旧 ResearchWorkspace） | `#workspace` 稿件工作台 |
+| `#agent` | 曾与 `#researcher` 同页的别名 | `#workspace`（经 researcher 链式归一） |
+| `#writing` | 写作工作台（旧 WritingWorkspace） | `#export` 带批注出稿 |
+| `#homepage` | 旧首页 | `#landing` 批注落到行（上一轮已做） |
+
+### 46.2 别名改成链式解析
+
+原来 `resolveRouteId` 只查一跳，所以 `agent → researcher` 认，`agent → researcher → workspace` 不认。
+改成逐跳解析（最多 8 跳，防误配成环），`#agent` 才能一路落到 `#workspace`：
+
+```js
+export function resolveRouteId(pageId) {
+  let current = pageId;
+  for (let hop = 0; hop < 8; hop += 1) {
+    const next = ROUTE_ALIASES[current];
+    if (!next || next === current) return current;
+    current = next;
+  }
+  return current;
+}
+```
+
+`initRouter` 与 `hashchange` 都会把地址栏用 `replaceState` 改写成归一后的 hash，所以打开
+`#agent` 后地址栏显示的是 `#workspace`，刷新也不会跳回旧入口。
+
+### 46.3 全站路由审计（32 条）
+
+| 类别 | 条数 | 路由 | 渲染结果 |
+|---|---|---|---|
+| 校样室屏 | 14 | landing / workspace / review-overview / diagnosing / adopt / evidence / export / empty / paywall / order / pricing / about / settings / auth | 全部 `v15-*`，全局导航隐藏 |
+| 旧地址别名 | 5 | researcher / research / agent / writing / homepage | 分别落到 workspace ×3、export、landing |
+| 旧外壳（仍在） | 13 | reviewer / architect / synthesizer / polisher / custom-agent / external-reviewer / asset-collector / computational / readiness / engineering / science / humanities / interdisciplinary | 仍是旧界面，`top-nav` 可见，页面内有「校样室」按钮可回校样室 |
+
+审计脚本 `tmp/v15/auth/route_audit.py` 逐条打开 32 个地址，记录最终 hash、`.page.active` 的 class、
+全局导航显隐与 console error；结果：前 19 条 0 报错，后 13 条 0 报错（只有无后端时的 health 404 被过滤）。
+
+### 46.4 实测
+
+| 地址 | 最终 hash | 页面 class | 标题 |
+|---|---|---|---|
+| `#researcher` | `#workspace` | `v15-wb` | 稿件工作台 |
+| `#research` | `#workspace` | `v15-wb` | 稿件工作台 |
+| `#agent` | `#workspace` | `v15-wb` | 稿件工作台 |
+| `#writing` | `#export` | `v15-scr v15-export` | （导出屏） |
+| `#homepage` | `#landing` | `v15-page` | 批注落到行 |
+
+本地与线上（`www.quannengyanjiu.cn`，部署 `scholarmind-oy4drzthw`）结果一致，五次跳转 0 console error。
+线上截图 `shots/auth/alias-researcher.png`（`#researcher` → 工作台）、`alias-writing.png`（`#writing` → 导出版本）。
+
+### 46.5 还没做
+
+剩下 13 条旧外壳路由没有校样室对应屏（沟通类 7 个：审查员 / 架构师 / 综述员 / 润色员 / 自定义 / 外审专家 / 素材收集师；
+计算社会科学、研究准备度、四个学科页）。它们现在只能通过旧地址进入，页面内没有指向它们的入口，
+全局导航在所有旧页面上都带「校样室」按钮可以回校样室。下一步二选一：在 V15 里重做，或者把旧地址也归一后下线这些页面。
