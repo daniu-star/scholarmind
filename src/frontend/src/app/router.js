@@ -113,10 +113,29 @@ let prevPageId = 'landing';
 
 // 旧链接兼容：#agent 曾与 #researcher 完全同页同参（同一个 AgentPage、同一个 agentId），
 // 是两套入口暴露同一页面造成的重复。保留别名把老链接导到目标页，不再维护第二份路由。
-const ROUTE_ALIASES = { agent: 'researcher', homepage: 'landing' };
+//
+// 校样室上线后，旧外壳里还在被外部链接/bookmark 命中的入口一并接到 V15 的对应屏：
+//   #researcher / #research（旧的研究员对话与研究工作区）→ #workspace（稿件工作台）
+//   #writing（旧的写作工作台，最终产出就是带批注的稿子）→ #export（导出版本）
+// 这样「旧地址」不会再把人带进另一套界面。
+const ROUTE_ALIASES = {
+  agent: 'researcher',
+  researcher: 'workspace',
+  research: 'workspace',
+  writing: 'export',
+  homepage: 'landing',
+};
 
 export function resolveRouteId(pageId) {
-  return ROUTE_ALIASES[pageId] || pageId;
+  // 别名可以链式（#agent → researcher → workspace），逐跳解析到稳定值；
+  // 限制跳数，防止误配成环时死循环。
+  let current = pageId;
+  for (let hop = 0; hop < 8; hop += 1) {
+    const next = ROUTE_ALIASES[current];
+    if (!next || next === current) return current;
+    current = next;
+  }
+  return current;
 }
 
 export function navigateTo(pageId, extraState = {}) {
